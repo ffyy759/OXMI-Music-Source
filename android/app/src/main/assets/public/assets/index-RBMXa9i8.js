@@ -8678,27 +8678,20 @@ function pickBestLrcMatch(records, cleanTitle, expectedSec) {
   }).filter((x2) => x2 !== null).sort((a, b2) => b2.score - a.score);
   return ((_a2 = scored[0]) == null ? void 0 : _a2.text) ?? null;
 }
+async function fetchWithTimeout(url, timeoutMs = 6e3) {
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}
 async function fetchLyrics(song) {
-  var _a2, _b2, _c2;
+  var _a2;
   const { title: cleanTitle, altArtist } = cleanTitleForLyrics(song.title);
   const cleanArtist = cleanArtistForLyrics(song.artist) || altArtist;
-  if (cleanTitle && cleanArtist) {
-    try {
-      const params = new URLSearchParams({
-        track_name: cleanTitle,
-        artist_name: cleanArtist
-      });
-      if (song.durationSeconds) params.set("duration", String(song.durationSeconds));
-      const res = await fetch(`https://lrclib.net/api/get?${params.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        const hit = ((_a2 = data.syncedLyrics) == null ? void 0 : _a2.trim()) || ((_b2 = data.plainLyrics) == null ? void 0 : _b2.trim());
-        if (hit) return hit;
-      }
-    } catch {
-    }
-  }
-  const queries = Array.from(
+  const searchQueries = Array.from(
     new Set(
       [
         `${cleanTitle} ${altArtist}`.trim(),
@@ -8706,26 +8699,66 @@ async function fetchLyrics(song) {
         cleanTitle
       ].filter((q) => q.length >= 2)
     )
-  );
-  for (const q of queries) {
-    try {
-      const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`);
-      if (!res.ok) continue;
-      const list = await res.json();
-      const best = pickBestLrcMatch(list, cleanTitle, song.durationSeconds);
-      if (best) return best;
-    } catch {
+  ).slice(0, 3);
+  const tasks = [];
+  if (cleanTitle && cleanArtist) {
+    tasks.push(
+      (async () => {
+        var _a3, _b2;
+        try {
+          const params = new URLSearchParams({
+            track_name: cleanTitle,
+            artist_name: cleanArtist
+          });
+          if (song.durationSeconds) params.set("duration", String(song.durationSeconds));
+          const res = await fetchWithTimeout(`https://lrclib.net/api/get?${params.toString()}`, 5500);
+          if (!res.ok) return null;
+          const data = await res.json();
+          return ((_a3 = data.syncedLyrics) == null ? void 0 : _a3.trim()) || ((_b2 = data.plainLyrics) == null ? void 0 : _b2.trim()) || null;
+        } catch {
+          return null;
+        }
+      })()
+    );
+  }
+  for (const q of searchQueries) {
+    tasks.push(
+      (async () => {
+        try {
+          const res = await fetchWithTimeout(
+            `https://lrclib.net/api/search?q=${encodeURIComponent(q)}`,
+            6e3
+          );
+          if (!res.ok) return null;
+          const list = await res.json();
+          return pickBestLrcMatch(list, cleanTitle, song.durationSeconds);
+        } catch {
+          return null;
+        }
+      })()
+    );
+  }
+  const results = await Promise.allSettled(tasks);
+  let plainFallback = null;
+  for (const r of results) {
+    if (r.status === "fulfilled" && r.value) {
+      if (/\[\d+:\d{1,2}[.:]\d{1,3}\]/.test(r.value)) {
+        return r.value;
+      }
+      if (!plainFallback) plainFallback = r.value;
     }
   }
+  if (plainFallback) return plainFallback;
   const ovhArtist = altArtist || cleanArtist;
   if (cleanTitle && ovhArtist) {
     try {
-      const res = await fetch(
-        `https://api.lyrics.ovh/v1/${encodeURIComponent(ovhArtist)}/${encodeURIComponent(cleanTitle)}`
+      const res = await fetchWithTimeout(
+        `https://api.lyrics.ovh/v1/${encodeURIComponent(ovhArtist)}/${encodeURIComponent(cleanTitle)}`,
+        5e3
       );
       if (res.ok) {
         const data = await res.json();
-        const txt = (_c2 = data.lyrics) == null ? void 0 : _c2.trim();
+        const txt = (_a2 = data.lyrics) == null ? void 0 : _a2.trim();
         if (txt) return txt;
       }
     } catch {
@@ -58102,7 +58135,8 @@ const EMPTY_PRIVACY = {
   lockedChats: {},
   hiddenChats: {},
   hiddenUsers: {},
-  blockedUsers: {}
+  blockedUsers: {},
+  clearedChats: {}
 };
 const EMPTY_DB = {
   currentUid: null,
@@ -58390,7 +58424,8 @@ function OxmiProvider({ children }) {
                 lockedChats: data.lockedChats ?? {},
                 hiddenChats: data.hiddenChats ?? {},
                 hiddenUsers: data.hiddenUsers ?? {},
-                blockedUsers: data.blockedUsers ?? {}
+                blockedUsers: data.blockedUsers ?? {},
+                clearedChats: data.clearedChats ?? {}
               }
             }
           }));
@@ -58953,10 +58988,21 @@ function OxmiProvider({ children }) {
   const savePrivacy = reactExports.useCallback(
     async (next) => {
       if (!currentUid) return;
+      setDb((prev) => ({
+        ...prev,
+        privacySettings: {
+          ...prev.privacySettings,
+          [currentUid]: next
+        }
+      }));
       try {
-        await setDoc(Ye(db, "users", currentUid, "privacy", "settings"), next);
+        await setDoc(Ye(db, "users", currentUid, "privacy", "settings"), next, { merge: true });
       } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, `users/${currentUid}/privacy/settings`);
+        try {
+          handleFirestoreError(err, OperationType.WRITE, `users/${currentUid}/privacy/settings`);
+        } catch {
+        }
+        throw new Error(friendlyWriteError(err, "Unable to update privacy settings."));
       }
     },
     [currentUid]
@@ -59044,6 +59090,7 @@ function OxmiProvider({ children }) {
   }, [visibleConversations, currentUid, privacy.blockedUsers]);
   const ensureConversation = reactExports.useCallback(
     async (peerUid) => {
+      var _a2;
       if (!currentUid) return "";
       const chatId = createChatId(currentUid, peerUid);
       if (db$1.chats[chatId]) return chatId;
@@ -59053,30 +59100,34 @@ function OxmiProvider({ children }) {
       try {
         const snap = await getDoc(chatRef);
         if (!snap.exists()) {
-          await setDoc(chatRef, {
-            chatId,
-            participants: [currentUid, peerUid],
-            participantMeta: {
-              [currentUid]: {
-                uid: currentUid,
-                fullName: (me2 == null ? void 0 : me2.fullName) ?? "OXMI User",
-                username: (me2 == null ? void 0 : me2.username) ?? "user",
-                photoUrl: (me2 == null ? void 0 : me2.photoUrl) ?? ""
+          await setDoc(
+            chatRef,
+            {
+              chatId,
+              participants: [currentUid, peerUid].sort(),
+              participantMeta: {
+                [currentUid]: {
+                  uid: currentUid,
+                  fullName: (me2 == null ? void 0 : me2.fullName) ?? ((_a2 = auth.currentUser) == null ? void 0 : _a2.displayName) ?? "OXMI User",
+                  username: (me2 == null ? void 0 : me2.username) ?? "user",
+                  photoUrl: (me2 == null ? void 0 : me2.photoUrl) ?? ""
+                },
+                [peerUid]: {
+                  uid: peerUid,
+                  fullName: (peer == null ? void 0 : peer.fullName) ?? "OXMI User",
+                  username: (peer == null ? void 0 : peer.username) ?? "user",
+                  photoUrl: (peer == null ? void 0 : peer.photoUrl) ?? ""
+                }
               },
-              [peerUid]: {
-                uid: peerUid,
-                fullName: (peer == null ? void 0 : peer.fullName) ?? "OXMI User",
-                username: (peer == null ? void 0 : peer.username) ?? "user",
-                photoUrl: (peer == null ? void 0 : peer.photoUrl) ?? ""
-              }
+              lastMessage: "",
+              lastMessageId: "",
+              lastMessageSenderId: "",
+              lastMessageAt: serverTimestamp$1(),
+              unreadCounts: { [currentUid]: 0, [peerUid]: 0 },
+              disappearingMode: "28d"
             },
-            lastMessage: "",
-            lastMessageId: "",
-            lastMessageSenderId: "",
-            lastMessageAt: serverTimestamp$1(),
-            unreadCounts: { [currentUid]: 0, [peerUid]: 0 },
-            disappearingMode: "28d"
-          });
+            { merge: true }
+          );
         }
       } catch (err) {
         try {
@@ -59094,14 +59145,17 @@ function OxmiProvider({ children }) {
   );
   const getMessages = reactExports.useCallback(
     (chatId) => {
+      var _a2;
       const now = Date.now();
+      const clearedAt = ((_a2 = privacy.clearedChats) == null ? void 0 : _a2[chatId]) ?? 0;
       return (db$1.messages[chatId] ?? []).filter((m) => {
         if (currentUid && m.deletedFor.includes(currentUid)) return false;
+        if (clearedAt > 0 && m.createdAt <= clearedAt) return false;
         if (m.expiresAt && m.expiresAt <= now) return false;
         return true;
       });
     },
-    [db$1.messages, currentUid]
+    [db$1.messages, currentUid, privacy.clearedChats]
   );
   const hasMoreMessages = reactExports.useCallback(
     (chatId) => Boolean(hasMoreByChat[chatId]),
@@ -59286,6 +59340,27 @@ function OxmiProvider({ children }) {
         };
       });
       const chatRef = Ye(db, "chats", chatId);
+      const sortedParticipants = [currentUid, peerUid].sort();
+      if (!chat || !Array.isArray(chat.participants) || !chat.participants.includes(peerUid)) {
+        try {
+          await setDoc(
+            chatRef,
+            {
+              chatId,
+              participants: sortedParticipants,
+              participantMeta: baseMeta,
+              lastMessage: trimmed,
+              lastMessageId: msgRef.id,
+              lastMessageSenderId: currentUid,
+              lastMessageAt: serverTimestamp$1(),
+              unreadCounts: { [currentUid]: 0, [peerUid]: 0 },
+              disappearingMode: mode
+            },
+            { merge: true }
+          );
+        } catch {
+        }
+      }
       let delivered = false;
       let lastErr = null;
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -59319,39 +59394,23 @@ function OxmiProvider({ children }) {
       }
       setLocalTyping(chatId, false);
       try {
-        if (chat) {
-          await updateDoc(chatRef, {
-            lastMessage: trimmed,
-            lastMessageId: msgRef.id,
-            lastMessageSenderId: currentUid,
-            lastMessageAt: serverTimestamp$1(),
-            [`unreadCounts.${currentUid}`]: 0,
-            [`unreadCounts.${peerUid}`]: increment(1)
-          });
-        } else {
-          await setDoc(
-            chatRef,
-            {
-              chatId,
-              participants: [currentUid, peerUid],
-              participantMeta: baseMeta,
-              lastMessage: trimmed,
-              lastMessageId: msgRef.id,
-              lastMessageSenderId: currentUid,
-              lastMessageAt: serverTimestamp$1(),
-              unreadCounts: { [currentUid]: 0, [peerUid]: 1 },
-              disappearingMode: mode
-            },
-            { merge: true }
-          );
-        }
+        await updateDoc(chatRef, {
+          participants: sortedParticipants,
+          participantMeta: baseMeta,
+          lastMessage: trimmed,
+          lastMessageId: msgRef.id,
+          lastMessageSenderId: currentUid,
+          lastMessageAt: serverTimestamp$1(),
+          [`unreadCounts.${currentUid}`]: 0,
+          [`unreadCounts.${peerUid}`]: increment(1)
+        });
       } catch {
         try {
           await setDoc(
             chatRef,
             {
               chatId,
-              participants: [currentUid, peerUid],
+              participants: sortedParticipants,
               participantMeta: baseMeta,
               lastMessage: trimmed,
               lastMessageId: msgRef.id,
@@ -59406,60 +59465,114 @@ function OxmiProvider({ children }) {
   );
   const editMessage = reactExports.useCallback(
     async (chatId, messageId, newText) => {
-      var _a2;
       const trimmed = newText.trim();
       if (!trimmed) return;
+      const now = Date.now();
+      const prevMsgs = db$1.messages[chatId] ?? [];
+      const prevChat = db$1.chats[chatId];
+      setDb((prev) => {
+        var _a2;
+        return {
+          ...prev,
+          messages: {
+            ...prev.messages,
+            [chatId]: (prev.messages[chatId] ?? []).map(
+              (m) => m.id === messageId ? { ...m, text: trimmed, isEdited: true, editedAt: now } : m
+            )
+          },
+          chats: ((_a2 = prev.chats[chatId]) == null ? void 0 : _a2.lastMessageId) === messageId ? { ...prev.chats, [chatId]: { ...prev.chats[chatId], lastMessage: trimmed } } : prev.chats
+        };
+      });
       try {
-        const batch = writeBatch(db);
-        batch.update(Ye(db, "chats", chatId, "messages", messageId), {
+        await updateDoc(Ye(db, "chats", chatId, "messages", messageId), {
           text: trimmed,
           isEdited: true,
           editedAt: serverTimestamp$1()
         });
-        if (((_a2 = db$1.chats[chatId]) == null ? void 0 : _a2.lastMessageId) === messageId) {
-          batch.update(Ye(db, "chats", chatId), { lastMessage: trimmed });
-        }
-        await batch.commit();
       } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, `chats/${chatId}/messages/${messageId}`);
+        setDb((prev) => ({
+          ...prev,
+          messages: { ...prev.messages, [chatId]: prevMsgs },
+          chats: prevChat ? { ...prev.chats, [chatId]: prevChat } : prev.chats
+        }));
+        throw new Error(friendlyWriteError(err, "Unable to edit message."));
+      }
+      if ((prevChat == null ? void 0 : prevChat.lastMessageId) === messageId) {
+        void updateDoc(Ye(db, "chats", chatId), { lastMessage: trimmed }).catch(() => {
+        });
       }
     },
-    [db$1.chats]
+    [db$1.chats, db$1.messages]
   );
   const unsendMessage = reactExports.useCallback(
     async (chatId, messageId) => {
       var _a2;
+      const now = Date.now();
+      const prevMsgs = db$1.messages[chatId] ?? [];
+      const prevChat = db$1.chats[chatId];
+      setDb((prev) => {
+        var _a3;
+        return {
+          ...prev,
+          messages: {
+            ...prev.messages,
+            [chatId]: (prev.messages[chatId] ?? []).map(
+              (m) => m.id === messageId ? { ...m, text: "Message unsent", isUnsent: true, unsentAt: now, reactions: {} } : m
+            )
+          },
+          chats: prev.chats[chatId] ? {
+            ...prev.chats,
+            [chatId]: {
+              ...prev.chats[chatId],
+              lastMessage: prev.chats[chatId].lastMessageId === messageId ? "Message unsent" : prev.chats[chatId].lastMessage,
+              pinnedMessage: ((_a3 = prev.chats[chatId].pinnedMessage) == null ? void 0 : _a3.messageId) === messageId ? null : prev.chats[chatId].pinnedMessage
+            }
+          } : prev.chats
+        };
+      });
       try {
-        const batch = writeBatch(db);
-        batch.update(Ye(db, "chats", chatId, "messages", messageId), {
+        await updateDoc(Ye(db, "chats", chatId, "messages", messageId), {
           text: "Message unsent",
           isUnsent: true,
           unsentAt: serverTimestamp$1(),
           reactions: {}
         });
-        const chat = db$1.chats[chatId];
-        const chatUpdates = {};
-        if ((chat == null ? void 0 : chat.lastMessageId) === messageId) chatUpdates.lastMessage = "Message unsent";
-        if (((_a2 = chat == null ? void 0 : chat.pinnedMessage) == null ? void 0 : _a2.messageId) === messageId) chatUpdates.pinnedMessage = null;
-        if (Object.keys(chatUpdates).length > 0) {
-          batch.update(Ye(db, "chats", chatId), chatUpdates);
-        }
-        await batch.commit();
       } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, `chats/${chatId}/messages/${messageId}`);
+        setDb((prev) => ({
+          ...prev,
+          messages: { ...prev.messages, [chatId]: prevMsgs },
+          chats: prevChat ? { ...prev.chats, [chatId]: prevChat } : prev.chats
+        }));
+        throw new Error(friendlyWriteError(err, "Unable to unsend message."));
+      }
+      const chatUpdates = {};
+      if ((prevChat == null ? void 0 : prevChat.lastMessageId) === messageId) chatUpdates.lastMessage = "Message unsent";
+      if (((_a2 = prevChat == null ? void 0 : prevChat.pinnedMessage) == null ? void 0 : _a2.messageId) === messageId) chatUpdates.pinnedMessage = null;
+      if (Object.keys(chatUpdates).length > 0) {
+        void updateDoc(Ye(db, "chats", chatId), chatUpdates).catch(() => {
+        });
       }
     },
-    [db$1.chats]
+    [db$1.chats, db$1.messages]
   );
   const deleteMessageForMe = reactExports.useCallback(
     async (chatId, messageId) => {
       if (!currentUid) return;
+      setDb((prev) => ({
+        ...prev,
+        messages: {
+          ...prev.messages,
+          [chatId]: (prev.messages[chatId] ?? []).map(
+            (m) => m.id === messageId && !m.deletedFor.includes(currentUid) ? { ...m, deletedFor: [...m.deletedFor, currentUid] } : m
+          )
+        }
+      }));
       try {
         await updateDoc(Ye(db, "chats", chatId, "messages", messageId), {
           deletedFor: arrayUnion(currentUid)
         });
       } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, `chats/${chatId}/messages/${messageId}`);
+        throw new Error(friendlyWriteError(err, "Unable to delete message."));
       }
     },
     [currentUid]
@@ -59467,14 +59580,32 @@ function OxmiProvider({ children }) {
   const toggleReaction = reactExports.useCallback(
     async (chatId, messageId, emoji) => {
       if (!currentUid) return;
-      const msg = (db$1.messages[chatId] ?? []).find((m) => m.id === messageId);
+      const prevMsgs = db$1.messages[chatId] ?? [];
+      const msg = prevMsgs.find((m) => m.id === messageId);
       const nextVal = (msg == null ? void 0 : msg.reactions[currentUid]) === emoji ? "" : emoji;
+      setDb((prev) => ({
+        ...prev,
+        messages: {
+          ...prev.messages,
+          [chatId]: (prev.messages[chatId] ?? []).map((m) => {
+            if (m.id !== messageId) return m;
+            const nextReactions = { ...m.reactions };
+            if (nextVal) nextReactions[currentUid] = nextVal;
+            else delete nextReactions[currentUid];
+            return { ...m, reactions: nextReactions };
+          })
+        }
+      }));
       try {
         await updateDoc(Ye(db, "chats", chatId, "messages", messageId), {
           [`reactions.${currentUid}`]: nextVal
         });
       } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, `chats/${chatId}/messages/${messageId}`);
+        setDb((prev) => ({
+          ...prev,
+          messages: { ...prev.messages, [chatId]: prevMsgs }
+        }));
+        throw new Error(friendlyWriteError(err, "Unable to react to message."));
       }
     },
     [currentUid, db$1.messages]
@@ -59483,44 +59614,81 @@ function OxmiProvider({ children }) {
     async (chatId, message) => {
       if (!currentUid) return;
       const sender = db$1.users[message.senderId];
+      const prevChat = db$1.chats[chatId];
+      const pinData = {
+        messageId: message.id,
+        text: message.text,
+        senderId: message.senderId,
+        senderName: (sender == null ? void 0 : sender.fullName) ?? "User",
+        pinnedBy: currentUid,
+        pinnedAt: Date.now()
+      };
+      setDb(
+        (prev) => prev.chats[chatId] ? { ...prev, chats: { ...prev.chats, [chatId]: { ...prev.chats[chatId], pinnedMessage: pinData } } } : prev
+      );
       try {
         await updateDoc(Ye(db, "chats", chatId), {
-          pinnedMessage: {
-            messageId: message.id,
-            text: message.text,
-            senderId: message.senderId,
-            senderName: (sender == null ? void 0 : sender.fullName) ?? "User",
-            pinnedBy: currentUid,
-            pinnedAt: serverTimestamp$1()
-          }
+          pinnedMessage: { ...pinData, pinnedAt: serverTimestamp$1() }
         });
       } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, `chats/${chatId}`);
+        if (prevChat) {
+          setDb((prev) => ({ ...prev, chats: { ...prev.chats, [chatId]: prevChat } }));
+        }
+        throw new Error(friendlyWriteError(err, "Unable to pin message."));
       }
     },
-    [currentUid, db$1.users]
+    [currentUid, db$1.chats, db$1.users]
   );
-  const unpinMessage = reactExports.useCallback(async (chatId) => {
-    try {
-      await updateDoc(Ye(db, "chats", chatId), { pinnedMessage: null });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `chats/${chatId}`);
-    }
-  }, []);
+  const unpinMessage = reactExports.useCallback(
+    async (chatId) => {
+      const prevChat = db$1.chats[chatId];
+      setDb(
+        (prev) => prev.chats[chatId] ? { ...prev, chats: { ...prev.chats, [chatId]: { ...prev.chats[chatId], pinnedMessage: null } } } : prev
+      );
+      try {
+        await updateDoc(Ye(db, "chats", chatId), { pinnedMessage: null });
+      } catch (err) {
+        if (prevChat) {
+          setDb((prev) => ({ ...prev, chats: { ...prev.chats, [chatId]: prevChat } }));
+        }
+        throw new Error(friendlyWriteError(err, "Unable to unpin message."));
+      }
+    },
+    [db$1.chats]
+  );
   const setDisappearingMode = reactExports.useCallback(
     async (chatId, mode) => {
       if (!currentUid) return;
+      const prevChat = db$1.chats[chatId];
+      setDb(
+        (prev) => prev.chats[chatId] ? { ...prev, chats: { ...prev.chats, [chatId]: { ...prev.chats[chatId], disappearingMode: mode } } } : prev
+      );
       try {
         await updateDoc(Ye(db, "chats", chatId), {
           disappearingMode: mode,
           disappearingUpdatedBy: currentUid,
           disappearingUpdatedAt: serverTimestamp$1()
         });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, `chats/${chatId}`);
+      } catch {
+        try {
+          await setDoc(
+            Ye(db, "chats", chatId),
+            {
+              disappearingMode: mode,
+              disappearingUpdatedBy: currentUid,
+              disappearingUpdatedAt: serverTimestamp$1()
+            },
+            { merge: true }
+          );
+        } catch (err) {
+          if (prevChat) {
+            setDb((prev) => ({ ...prev, chats: { ...prev.chats, [chatId]: prevChat } }));
+          }
+          throw new Error(friendlyWriteError(err, "Unable to update timer."));
+        }
       }
     },
-    [currentUid]
+    [currentUid, db$1.chats]
   );
   const markChatRead = reactExports.useCallback(
     async (chatId) => {
@@ -59601,24 +59769,34 @@ function OxmiProvider({ children }) {
   );
   const clearChatForMe = reactExports.useCallback(
     async (chatId) => {
+      var _a2;
       if (!currentUid) return;
       const msgs = db$1.messages[chatId] ?? [];
-      if (msgs.length === 0) return;
-      try {
-        const batch = writeBatch(db);
-        msgs.forEach((m) => {
-          if (!m.deletedFor.includes(currentUid)) {
-            batch.update(Ye(db, "chats", chatId, "messages", m.id), {
+      const latestMsgTs = msgs.reduce((max, m) => Math.max(max, m.createdAt || 0), 0);
+      const chatLastTs = ((_a2 = db$1.chats[chatId]) == null ? void 0 : _a2.lastMessageAt) || 0;
+      const clearedAt = Math.max(latestMsgTs, chatLastTs) || Date.now() - 2e3;
+      olderMessagesRef.current[chatId] = [];
+      pendingMessagesRef.current[chatId] = [];
+      oldestCursorRef.current[chatId] = null;
+      setHasMoreByChat((prev) => ({ ...prev, [chatId]: false }));
+      await savePrivacy({
+        ...privacy,
+        clearedChats: {
+          ...privacy.clearedChats ?? {},
+          [chatId]: clearedAt
+        }
+      });
+      if (msgs.length > 0) {
+        void Promise.allSettled(
+          msgs.filter((m) => !m.deletedFor.includes(currentUid)).slice(-40).map(
+            (m) => updateDoc(Ye(db, "chats", chatId, "messages", m.id), {
               deletedFor: arrayUnion(currentUid)
-            });
-          }
-        });
-        await batch.commit();
-      } catch (err) {
-        throw new Error(friendlyWriteError(err, "Unable to clear chat."));
+            })
+          )
+        );
       }
     },
-    [currentUid, db$1.messages]
+    [currentUid, db$1.chats, db$1.messages, privacy, savePrivacy]
   );
   const flushAfterViewMessages = reactExports.useCallback(async (chatId, viewedIds) => {
     if (viewedIds.length === 0) return;
@@ -61464,44 +61642,38 @@ function ChatRoom({
       }
     ) });
   }
-  const handleSubmit = async (e2) => {
+  const handleSubmit = (e2) => {
     e2.preventDefault();
     const trimmed = text.trim();
-    if (!trimmed || sending) return;
+    if (!trimmed) return;
     setLocalTyping(chatId, false);
     setEmojiOpen(false);
-    setSending(true);
     if (editingMsg) {
+      if (sending) return;
       const target = editingMsg;
       setEditingMsg(null);
       setText("");
-      try {
-        await editMessage(chatId, target.id, trimmed);
-      } catch (err) {
+      setSending(true);
+      void editMessage(chatId, target.id, trimmed).catch((err) => {
         setEditingMsg(target);
         setText(trimmed);
         showToast(err instanceof Error ? err.message : "Unable to edit message", "error");
-      } finally {
+      }).finally(() => {
         setSending(false);
-      }
+      });
     } else {
       const targetReply = replyTo;
       setReplyTo(null);
       setText("");
       setShowScrollBottom(false);
       window.requestAnimationFrame(() => {
-        var _a3;
+        var _a3, _b3;
         (_a3 = bottomRef.current) == null ? void 0 : _a3.scrollIntoView({ behavior: "smooth" });
+        (_b3 = inputRef.current) == null ? void 0 : _b3.focus();
       });
-      try {
-        await sendMessage(chatId, peerUid, trimmed, targetReply);
-      } catch (err) {
-        setText(trimmed);
-        setReplyTo(targetReply);
+      void sendMessage(chatId, peerUid, trimmed, targetReply).catch((err) => {
         showToast(err instanceof Error ? err.message : "Unable to send message", "error");
-      } finally {
-        setSending(false);
-      }
+      });
     }
   };
   const jumpToMessage = (id) => {
@@ -61819,7 +61991,7 @@ function ChatRoom({
             "button",
             {
               type: "submit",
-              disabled: !text.trim() || sending,
+              disabled: !text.trim() || Boolean(editingMsg && sending),
               "aria-label": "Send message",
               className: "flex h-10 w-10 shrink-0 items-center justify-center rounded-full oxmi-brand-gradient text-white shadow-md shadow-[#7C3AED]/25 transition hover:opacity-95 disabled:opacity-40",
               children: /* @__PURE__ */ jsxRuntimeExports.jsx(Send, { className: "h-4 w-4" })
@@ -62928,7 +63100,8 @@ function Lyrics3DStage({
   onTogglePlay,
   onPrev,
   onNext,
-  onCloseFullscreen
+  onCloseFullscreen,
+  onRetry
 }) {
   const effectiveIdx = reactExports.useMemo(() => {
     if (lines.length === 0) return -1;
@@ -63046,7 +63219,16 @@ function Lyrics3DStage({
       ] }) : lines.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-col items-center gap-2.5 px-4 text-center", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-[#93C5FD]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-6 w-6" }) }),
         /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "font-display text-sm font-bold text-white/90", children: "No lyrics found for this track" }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "max-w-xs text-xs text-white/55", children: "Instrumental or new release — enjoy the beat!" })
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "max-w-xs text-xs text-white/55", children: "Instrumental or new release — enjoy the beat!" }),
+        onRetry && /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: onRetry,
+            className: "mt-1 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-white/20 active:scale-95",
+            children: "Retry lyrics"
+          }
+        )
       ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "oxmi-lyrics-plane relative flex h-full w-full items-center justify-center", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx(
           "div",
@@ -63593,10 +63775,29 @@ function FullPlayerModal() {
   const [showSleep, setShowSleep] = reactExports.useState(false);
   const [lyricsRaw, setLyricsRaw] = reactExports.useState(null);
   const [lyricsLoading, setLyricsLoading] = reactExports.useState(false);
-  const [lyricsForId, setLyricsForId] = reactExports.useState(null);
+  const lyricsForIdRef = React.useRef(null);
+  const lyricsReqSeqRef = React.useRef(0);
   const ytContainerRef = React.useRef(null);
   const modalScrollRef = React.useRef(null);
   const modalHeaderRef = React.useRef(null);
+  const loadLyrics = React.useCallback(
+    (song, force = false) => {
+      if (!force && lyricsForIdRef.current === song.id) return;
+      lyricsForIdRef.current = song.id;
+      const reqId = ++lyricsReqSeqRef.current;
+      setLyricsRaw(null);
+      setLyricsLoading(true);
+      getLyricsFor(song).then((res) => {
+        if (lyricsReqSeqRef.current !== reqId) return;
+        setLyricsRaw(res);
+        setLyricsLoading(false);
+      }).catch(() => {
+        if (lyricsReqSeqRef.current !== reqId) return;
+        setLyricsLoading(false);
+      });
+    },
+    [getLyricsFor]
+  );
   reactExports.useEffect(() => {
     if (playerOpen && !showLyrics && !lyricsFullscreen && !showSleep && playbackSource === "youtube" && ytContainerRef.current) {
       registerYtSlot({
@@ -63612,23 +63813,8 @@ function FullPlayerModal() {
   reactExports.useEffect(() => {
     if (!playerOpen || !currentSong) return;
     if (!showLyrics && !lyricsFullscreen) return;
-    if (lyricsForId === currentSong.id) return;
-    let active = true;
-    setLyricsForId(currentSong.id);
-    setLyricsRaw(null);
-    setLyricsLoading(true);
-    getLyricsFor(currentSong).then((res) => {
-      if (!active) return;
-      setLyricsRaw(res);
-      setLyricsLoading(false);
-    }).catch(() => {
-      if (!active) return;
-      setLyricsLoading(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, [playerOpen, showLyrics, lyricsFullscreen, currentSong, lyricsForId, getLyricsFor]);
+    loadLyrics(currentSong, false);
+  }, [playerOpen, showLyrics, lyricsFullscreen, currentSong, loadLyrics]);
   if (!playerOpen || !currentSong) return null;
   const liked = isLiked(currentSong.id);
   const saved = isSaved(currentSong.id);
@@ -63741,7 +63927,8 @@ function FullPlayerModal() {
               positionSec,
               durationSec,
               onSeek: seek,
-              onToggleFullscreen: () => setLyricsFullscreen(true)
+              onToggleFullscreen: () => setLyricsFullscreen(true),
+              onRetry: () => loadLyrics(currentSong, true)
             }
           ),
           /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-6 w-full text-center", children: [
@@ -63973,7 +64160,8 @@ function FullPlayerModal() {
             onTogglePlay: togglePlay,
             onPrev: previous,
             onNext: next,
-            onCloseFullscreen: () => setLyricsFullscreen(false)
+            onCloseFullscreen: () => setLyricsFullscreen(false),
+            onRetry: () => loadLyrics(currentSong, true)
           }
         )
       ]

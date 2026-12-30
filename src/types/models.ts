@@ -129,6 +129,7 @@ export interface ChatPrivacySettings {
   hiddenChats: Record<string, string>; // chatId -> salt$hash
   hiddenUsers: Record<string, string>; // peerUid -> salt$hash
   blockedUsers: Record<string, boolean>; // peerUid -> true
+  clearedChats?: Record<string, number>; // chatId -> clearedAtMs (per user, local view filter)
 }
 
 export type AppNotificationType = 'message' | 'follow';

@@ -299,31 +299,22 @@ function pickBestLrcMatch(records: LrcLibRecord[], cleanTitle: string, expectedS
   return scored[0]?.text ?? null;
 }
 
+async function fetchWithTimeout(url: string, timeoutMs = 6000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}
+
 export async function fetchLyrics(song: MusicSong): Promise<string | null> {
   const { title: cleanTitle, altArtist } = cleanTitleForLyrics(song.title);
   const cleanArtist = cleanArtistForLyrics(song.artist) || altArtist;
 
-  // 1) Exact LRCLIB lookup with cleaned title + artist
-  if (cleanTitle && cleanArtist) {
-    try {
-      const params = new URLSearchParams({
-        track_name: cleanTitle,
-        artist_name: cleanArtist,
-      });
-      if (song.durationSeconds) params.set('duration', String(song.durationSeconds));
-      const res = await fetch(`https://lrclib.net/api/get?${params.toString()}`);
-      if (res.ok) {
-        const data = (await res.json()) as LrcLibRecord;
-        const hit = data.syncedLyrics?.trim() || data.plainLyrics?.trim();
-        if (hit) return hit;
-      }
-    } catch {
-      // continue to fuzzy search
-    }
-  }
-
-  // 2) Fuzzy LRCLIB search (works brilliantly for Bollywood / YouTube titles!)
-  const queries = Array.from(
+  // Build focused query list (never hang waiting for one dead query)
+  const searchQueries = Array.from(
     new Set(
       [
         `${cleanTitle} ${altArtist}`.trim(),
@@ -331,25 +322,69 @@ export async function fetchLyrics(song: MusicSong): Promise<string | null> {
         cleanTitle,
       ].filter((q) => q.length >= 2)
     )
-  );
-  for (const q of queries) {
-    try {
-      const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`);
-      if (!res.ok) continue;
-      const list = (await res.json()) as LrcLibRecord[];
-      const best = pickBestLrcMatch(list, cleanTitle, song.durationSeconds);
-      if (best) return best;
-    } catch {
-      // continue
-    }
+  ).slice(0, 3);
+
+  // 1) Try exact LRCLIB lookup & fuzzy search in parallel for instant response
+  const tasks: Array<Promise<string | null>> = [];
+
+  if (cleanTitle && cleanArtist) {
+    tasks.push(
+      (async () => {
+        try {
+          const params = new URLSearchParams({
+            track_name: cleanTitle,
+            artist_name: cleanArtist,
+          });
+          if (song.durationSeconds) params.set('duration', String(song.durationSeconds));
+          const res = await fetchWithTimeout(`https://lrclib.net/api/get?${params.toString()}`, 5500);
+          if (!res.ok) return null;
+          const data = (await res.json()) as LrcLibRecord;
+          return data.syncedLyrics?.trim() || data.plainLyrics?.trim() || null;
+        } catch {
+          return null;
+        }
+      })()
+    );
   }
 
-  // 3) Secondary fallback: lyrics.ovh
+  for (const q of searchQueries) {
+    tasks.push(
+      (async () => {
+        try {
+          const res = await fetchWithTimeout(
+            `https://lrclib.net/api/search?q=${encodeURIComponent(q)}`,
+            6000
+          );
+          if (!res.ok) return null;
+          const list = (await res.json()) as LrcLibRecord[];
+          return pickBestLrcMatch(list, cleanTitle, song.durationSeconds);
+        } catch {
+          return null;
+        }
+      })()
+    );
+  }
+
+  // Prefer synced LRC if any parallel lookup returns one
+  const results = await Promise.allSettled(tasks);
+  let plainFallback: string | null = null;
+  for (const r of results) {
+    if (r.status === 'fulfilled' && r.value) {
+      if (/\[\d+:\d{1,2}[.:]\d{1,3}\]/.test(r.value)) {
+        return r.value;
+      }
+      if (!plainFallback) plainFallback = r.value;
+    }
+  }
+  if (plainFallback) return plainFallback;
+
+  // 2) Secondary fallback: lyrics.ovh (with short timeout)
   const ovhArtist = altArtist || cleanArtist;
   if (cleanTitle && ovhArtist) {
     try {
-      const res = await fetch(
-        `https://api.lyrics.ovh/v1/${encodeURIComponent(ovhArtist)}/${encodeURIComponent(cleanTitle)}`
+      const res = await fetchWithTimeout(
+        `https://api.lyrics.ovh/v1/${encodeURIComponent(ovhArtist)}/${encodeURIComponent(cleanTitle)}`,
+        5000
       );
       if (res.ok) {
         const data = (await res.json()) as { lyrics?: string };

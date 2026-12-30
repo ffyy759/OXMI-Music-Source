@@ -34,6 +34,7 @@ interface Lyrics3DStageProps {
   onPrev?: () => void;
   onNext?: () => void;
   onCloseFullscreen?: () => void;
+  onRetry?: () => void;
 }
 
 export function Lyrics3DStage({
@@ -52,6 +53,7 @@ export function Lyrics3DStage({
   onPrev,
   onNext,
   onCloseFullscreen,
+  onRetry,
 }: Lyrics3DStageProps) {
   const effectiveIdx = useMemo(() => {
     if (lines.length === 0) return -1;
@@ -195,6 +197,15 @@ export function Lyrics3DStage({
             <p className="max-w-xs text-xs text-white/55">
               Instrumental or new release — enjoy the beat!
             </p>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="mt-1 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-white/20 active:scale-95"
+              >
+                Retry lyrics
+              </button>
+            )}
           </div>
         ) : (
           <div className="oxmi-lyrics-plane relative flex h-full w-full items-center justify-center">

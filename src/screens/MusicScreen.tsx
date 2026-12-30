@@ -557,10 +557,32 @@ export function FullPlayerModal() {
   const [showSleep, setShowSleep] = useState(false);
   const [lyricsRaw, setLyricsRaw] = useState<string | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
-  const [lyricsForId, setLyricsForId] = useState<string | null>(null);
+  const lyricsForIdRef = React.useRef<string | null>(null);
+  const lyricsReqSeqRef = React.useRef(0);
   const ytContainerRef = React.useRef<HTMLDivElement | null>(null);
   const modalScrollRef = React.useRef<HTMLDivElement | null>(null);
   const modalHeaderRef = React.useRef<HTMLElement | null>(null);
+
+  const loadLyrics = React.useCallback(
+    (song: MusicSong, force = false) => {
+      if (!force && lyricsForIdRef.current === song.id) return;
+      lyricsForIdRef.current = song.id;
+      const reqId = ++lyricsReqSeqRef.current;
+      setLyricsRaw(null);
+      setLyricsLoading(true);
+      getLyricsFor(song)
+        .then((res) => {
+          if (lyricsReqSeqRef.current !== reqId) return;
+          setLyricsRaw(res);
+          setLyricsLoading(false);
+        })
+        .catch(() => {
+          if (lyricsReqSeqRef.current !== reqId) return;
+          setLyricsLoading(false);
+        });
+    },
+    [getLyricsFor]
+  );
 
   useEffect(() => {
     if (
@@ -585,25 +607,8 @@ export function FullPlayerModal() {
   useEffect(() => {
     if (!playerOpen || !currentSong) return;
     if (!showLyrics && !lyricsFullscreen) return;
-    if (lyricsForId === currentSong.id) return;
-    let active = true;
-    setLyricsForId(currentSong.id);
-    setLyricsRaw(null);
-    setLyricsLoading(true);
-    getLyricsFor(currentSong)
-      .then((res) => {
-        if (!active) return;
-        setLyricsRaw(res);
-        setLyricsLoading(false);
-      })
-      .catch(() => {
-        if (!active) return;
-        setLyricsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [playerOpen, showLyrics, lyricsFullscreen, currentSong, lyricsForId, getLyricsFor]);
+    loadLyrics(currentSong, false);
+  }, [playerOpen, showLyrics, lyricsFullscreen, currentSong, loadLyrics]);
 
   if (!playerOpen || !currentSong) return null;
 
@@ -733,6 +738,7 @@ export function FullPlayerModal() {
             durationSec={durationSec}
             onSeek={seek}
             onToggleFullscreen={() => setLyricsFullscreen(true)}
+            onRetry={() => loadLyrics(currentSong, true)}
           />
         )}
 
@@ -981,6 +987,7 @@ export function FullPlayerModal() {
           onPrev={previous}
           onNext={next}
           onCloseFullscreen={() => setLyricsFullscreen(false)}
+          onRetry={() => loadLyrics(currentSong, true)}
         />
       )}
     </div>

@@ -887,26 +887,27 @@ function ChatRoom({
     );
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = text.trim();
-    if (!trimmed || sending) return;
+    if (!trimmed) return;
     setLocalTyping(chatId, false);
     setEmojiOpen(false);
-    setSending(true);
     if (editingMsg) {
+      if (sending) return;
       const target = editingMsg;
       setEditingMsg(null);
       setText('');
-      try {
-        await editMessage(chatId, target.id, trimmed);
-      } catch (err) {
-        setEditingMsg(target);
-        setText(trimmed);
-        showToast(err instanceof Error ? err.message : 'Unable to edit message', 'error');
-      } finally {
-        setSending(false);
-      }
+      setSending(true);
+      void editMessage(chatId, target.id, trimmed)
+        .catch((err) => {
+          setEditingMsg(target);
+          setText(trimmed);
+          showToast(err instanceof Error ? err.message : 'Unable to edit message', 'error');
+        })
+        .finally(() => {
+          setSending(false);
+        });
     } else {
       const targetReply = replyTo;
       setReplyTo(null);
@@ -914,16 +915,12 @@ function ChatRoom({
       setShowScrollBottom(false);
       window.requestAnimationFrame(() => {
         bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+        inputRef.current?.focus();
       });
-      try {
-        await sendMessage(chatId, peerUid, trimmed, targetReply);
-      } catch (err) {
-        setText(trimmed);
-        setReplyTo(targetReply);
+      // Non-blocking optimistic send — user can immediately send the next message without waiting!
+      void sendMessage(chatId, peerUid, trimmed, targetReply).catch((err) => {
         showToast(err instanceof Error ? err.message : 'Unable to send message', 'error');
-      } finally {
-        setSending(false);
-      }
+      });
     }
   };
 
@@ -1286,7 +1283,7 @@ function ChatRoom({
           />
           <button
             type="submit"
-            disabled={!text.trim() || sending}
+            disabled={!text.trim() || Boolean(editingMsg && sending)}
             aria-label="Send message"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full oxmi-brand-gradient text-white shadow-md shadow-[#7C3AED]/25 transition hover:opacity-95 disabled:opacity-40"
           >
