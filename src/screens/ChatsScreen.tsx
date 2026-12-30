@@ -728,6 +728,9 @@ function ChatRoom({
     currentUid,
     getUser,
     getMessages,
+    loadOlderMessages,
+    hasMoreMessages,
+    isLoadingOlderMessages,
     sendMessage,
     editMessage,
     unsendMessage,
@@ -751,6 +754,8 @@ function ChatRoom({
   const peer = getUser(peerUid);
   const chat = db.chats[chatId];
   const messages = getMessages(chatId);
+  const canLoadOlder = hasMoreMessages(chatId);
+  const loadingOlder = isLoadingOlderMessages(chatId);
   const locked = isChatLocked(chatId);
   const blocked = isBlockedByMe(peerUid);
   const online = !blocked && (db.presence[peerUid]?.isOnline ?? false);
@@ -773,10 +778,13 @@ function ChatRoom({
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const lastBottomMsgIdRef = useRef<string | null>(null);
+  const isPrependingOlderRef = useRef(false);
 
   useEffect(() => {
     if (!unlocked) return;
     watchChat(chatId);
+    lastBottomMsgIdRef.current = null;
     return () => {
       setLocalTyping(chatId, false);
       watchChat(null);
@@ -803,17 +811,50 @@ function ChatRoom({
     };
   }, [chatId, flushAfterViewMessages]);
 
+  // Only auto-scroll to bottom when the latest (bottom) message changes or typing starts,
+  // NOT when older messages are prepended at the top!
   useEffect(() => {
-    if (!showScrollBottom) {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const latestId = messages.length > 0 ? messages[messages.length - 1].id : null;
+    const isInitialLoad = lastBottomMsgIdRef.current === null && latestId !== null;
+    const isNewLatest = latestId !== null && latestId !== lastBottomMsgIdRef.current;
+    lastBottomMsgIdRef.current = latestId;
+
+    if (isPrependingOlderRef.current) return;
+    if (isInitialLoad || ((isNewLatest || peerTyping) && !showScrollBottom)) {
+      bottomRef.current?.scrollIntoView({ behavior: isInitialLoad ? 'auto' : 'smooth' });
     }
-  }, [messages.length, peerTyping, showScrollBottom]);
+  }, [messages, peerTyping, showScrollBottom]);
+
+  const handleLoadOlder = async () => {
+    const el = scrollAreaRef.current;
+    if (!el || !canLoadOlder || loadingOlder || searchQuery.trim()) return;
+    const prevScrollHeight = el.scrollHeight;
+    const prevScrollTop = el.scrollTop;
+    isPrependingOlderRef.current = true;
+    const loaded = await loadOlderMessages(chatId);
+    if (loaded > 0) {
+      window.requestAnimationFrame(() => {
+        const node = scrollAreaRef.current;
+        if (node) {
+          node.scrollTop = node.scrollHeight - prevScrollHeight + prevScrollTop;
+        }
+        isPrependingOlderRef.current = false;
+      });
+    } else {
+      isPrependingOlderRef.current = false;
+    }
+  };
 
   const handleScroll = () => {
     const el = scrollAreaRef.current;
     if (!el) return;
     const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     setShowScrollBottom(distFromBottom > 180);
+
+    // Lazily fetch next 20 older messages ONLY when user scrolls near the top
+    if (el.scrollTop <= 80 && canLoadOlder && !loadingOlder && !searchQuery.trim()) {
+      void handleLoadOlder();
+    }
   };
 
   const startReply = (msg: ChatMessage) => {
@@ -1065,6 +1106,31 @@ function ChatRoom({
           />
         ) : (
           <div className="mx-auto flex max-w-2xl flex-col gap-2">
+            {/* Lazy pagination indicator at top */}
+            {!searchQuery && (
+              <div className="flex min-h-[28px] items-center justify-center py-1">
+                {loadingOlder ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-[#94A3B8]">
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#7C3AED]/30 border-t-[#7C3AED]" />
+                    Loading older messages…
+                  </span>
+                ) : canLoadOlder ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleLoadOlder()}
+                    className="rounded-full px-3 py-1 text-[11px] font-medium text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 dark:text-[#64748B] dark:hover:bg-[#151D30] dark:hover:text-[#CBD5E1]"
+                  >
+                    Scroll up for older messages
+                  </button>
+                ) : (
+                  displayedMessages.length >= 20 && (
+                    <span className="text-[11px] font-medium text-slate-400/80 dark:text-[#64748B]/80">
+                      Beginning of conversation
+                    </span>
+                  )
+                )}
+              </div>
+            )}
             {displayedMessages.map((msg, idx) => {
               const isMine = msg.senderId === currentUid;
               const prev = idx > 0 ? displayedMessages[idx - 1] : null;

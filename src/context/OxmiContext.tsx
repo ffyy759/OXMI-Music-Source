@@ -19,8 +19,10 @@ import {
   onSnapshot,
   orderBy,
   query,
+  type QueryDocumentSnapshot,
   serverTimestamp,
   setDoc,
+  startAfter,
   Timestamp,
   updateDoc,
   where,
@@ -63,6 +65,7 @@ import {
 
 const THEME_KEY = 'oxmi_chat_theme_v1';
 const LEGACY_MOCK_DB_KEY = 'oxmi_chat_db_v1';
+const MESSAGES_PAGE_SIZE = 20;
 
 export interface OxmiDatabase {
   currentUid: string | null;
@@ -315,6 +318,9 @@ export interface OxmiContextValue {
   visibleConversations: ChatConversation[];
   ensureConversation: (peerUid: string) => Promise<string>;
   getMessages: (chatId: string) => ChatMessage[];
+  loadOlderMessages: (chatId: string) => Promise<number>;
+  hasMoreMessages: (chatId: string) => boolean;
+  isLoadingOlderMessages: (chatId: string) => boolean;
   sendMessage: (
     chatId: string,
     peerUid: string,
@@ -358,6 +364,11 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<OxmiContextValue['toast']>(null);
   const typingTimerRef = useRef<number | null>(null);
   const pendingMessagesRef = useRef<Record<string, ChatMessage[]>>({});
+  const olderMessagesRef = useRef<Record<string, ChatMessage[]>>({});
+  const oldestCursorRef = useRef<Record<string, QueryDocumentSnapshot | null>>({});
+  const loadingOlderRef = useRef<Record<string, boolean>>({});
+  const [hasMoreByChat, setHasMoreByChat] = useState<Record<string, boolean>>({});
+  const [loadingOlderByChat, setLoadingOlderByChat] = useState<Record<string, boolean>>({});
 
   // Purge any leftover mock localStorage database from previous versions
   useEffect(() => {
@@ -397,6 +408,12 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (fbUser) => {
       if (!fbUser) {
+        pendingMessagesRef.current = {};
+        olderMessagesRef.current = {};
+        oldestCursorRef.current = {};
+        loadingOlderRef.current = {};
+        setHasMoreByChat({});
+        setLoadingOlderByChat({});
         setDb({ ...EMPTY_DB, currentUid: null });
         setTypingPeers({});
         setActiveChatId(null);
@@ -637,11 +654,12 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!authReady || !currentUid || !activeChatId) return;
 
-    // Fetch the 200 MOST RECENT messages (desc) then reverse to ascending display order
+    // Only listen to the 20 MOST RECENT messages to minimize Firestore reads.
+    // Older messages load lazily via loadOlderMessages() when the user scrolls up.
     const msgQuery = query(
       collection(firestore, 'chats', activeChatId, 'messages'),
       orderBy('createdAt', 'desc'),
-      limit(200)
+      limit(MESSAGES_PAGE_SIZE)
     );
     const unsubMsgs = onSnapshot(
       msgQuery,
@@ -650,14 +668,32 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
           .map((d) => mapMessageDoc(activeChatId, d.id, d.data() as Record<string, unknown>))
           .reverse();
         const remoteIds = new Set(remoteList.map((m) => m.id));
+
+        // Seed pagination cursor & hasMore only if user hasn't already loaded older pages
+        const hasLoadedOlder = (olderMessagesRef.current[activeChatId]?.length ?? 0) > 0;
+        if (!hasLoadedOlder) {
+          oldestCursorRef.current[activeChatId] =
+            snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
+          setHasMoreByChat((prev) => ({
+            ...prev,
+            [activeChatId]: snap.docs.length >= MESSAGES_PAGE_SIZE,
+          }));
+        }
+
+        // Remove any older cached messages that are now part of the latest live 20
+        const olderCached = (olderMessagesRef.current[activeChatId] ?? []).filter(
+          (om) => !remoteIds.has(om.id)
+        );
+        olderMessagesRef.current[activeChatId] = olderCached;
+
         const remainingPending = (pendingMessagesRef.current[activeChatId] ?? []).filter(
           (pm) => !remoteIds.has(pm.id)
         );
         pendingMessagesRef.current[activeChatId] = remainingPending;
-        const merged =
-          remainingPending.length > 0
-            ? [...remoteList, ...remainingPending].sort((a, b) => a.createdAt - b.createdAt)
-            : remoteList;
+
+        const merged = [...olderCached, ...remoteList, ...remainingPending].sort(
+          (a, b) => a.createdAt - b.createdAt
+        );
         setDb((prev) => ({
           ...prev,
           messages: { ...prev.messages, [activeChatId]: merged },
@@ -1290,6 +1326,76 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
       });
     },
     [db.messages, currentUid]
+  );
+
+  const hasMoreMessages = useCallback(
+    (chatId: string) => Boolean(hasMoreByChat[chatId]),
+    [hasMoreByChat]
+  );
+
+  const isLoadingOlderMessages = useCallback(
+    (chatId: string) => Boolean(loadingOlderByChat[chatId]),
+    [loadingOlderByChat]
+  );
+
+  const loadOlderMessages = useCallback(
+    async (chatId: string): Promise<number> => {
+      if (!currentUid || !chatId) return 0;
+      if (loadingOlderRef.current[chatId]) return 0;
+      const cursor = oldestCursorRef.current[chatId];
+      if (!cursor || hasMoreByChat[chatId] === false) return 0;
+
+      loadingOlderRef.current[chatId] = true;
+      setLoadingOlderByChat((prev) => ({ ...prev, [chatId]: true }));
+      try {
+        const olderQuery = query(
+          collection(firestore, 'chats', chatId, 'messages'),
+          orderBy('createdAt', 'desc'),
+          startAfter(cursor),
+          limit(MESSAGES_PAGE_SIZE)
+        );
+        const snap = await getDocs(olderQuery);
+        const fetched = snap.docs
+          .map((d) => mapMessageDoc(chatId, d.id, d.data() as Record<string, unknown>))
+          .reverse();
+
+        if (snap.docs.length > 0) {
+          oldestCursorRef.current[chatId] = snap.docs[snap.docs.length - 1];
+        }
+        setHasMoreByChat((prev) => ({
+          ...prev,
+          [chatId]: snap.docs.length >= MESSAGES_PAGE_SIZE,
+        }));
+
+        if (fetched.length > 0) {
+          const existingOlder = olderMessagesRef.current[chatId] ?? [];
+          const existingIds = new Set(existingOlder.map((m) => m.id));
+          const uniqueNew = fetched.filter((m) => !existingIds.has(m.id));
+          olderMessagesRef.current[chatId] = [...uniqueNew, ...existingOlder].sort(
+            (a, b) => a.createdAt - b.createdAt
+          );
+
+          setDb((prev) => {
+            const currentList = prev.messages[chatId] ?? [];
+            const curIds = new Set(currentList.map((m) => m.id));
+            const toPrepend = fetched.filter((m) => !curIds.has(m.id));
+            if (toPrepend.length === 0) return prev;
+            const merged = [...toPrepend, ...currentList].sort((a, b) => a.createdAt - b.createdAt);
+            return {
+              ...prev,
+              messages: { ...prev.messages, [chatId]: merged },
+            };
+          });
+        }
+        return fetched.length;
+      } catch {
+        return 0;
+      } finally {
+        loadingOlderRef.current[chatId] = false;
+        setLoadingOlderByChat((prev) => ({ ...prev, [chatId]: false }));
+      }
+    },
+    [currentUid, hasMoreByChat]
   );
 
   const setLocalTyping = useCallback(
@@ -1934,6 +2040,9 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
     visibleConversations,
     ensureConversation,
     getMessages,
+    loadOlderMessages,
+    hasMoreMessages,
+    isLoadingOlderMessages,
     sendMessage,
     editMessage,
     unsendMessage,

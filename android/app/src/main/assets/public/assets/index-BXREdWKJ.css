@@ -823,6 +823,10 @@
     min-height: 0;
   }
 
+  .min-h-\[28px\] {
+    min-height: 28px;
+  }
+
   .min-h-\[56px\] {
     min-height: 56px;
   }
@@ -1395,6 +1399,10 @@
     .border-white\/70 {
       border-color: color-mix(in oklab, var(--color-white) 70%, transparent);
     }
+  }
+
+  .border-t-\[\#7C3AED\] {
+    border-top-color: #7c3aed;
   }
 
   .bg-\[\#1B253D\] {
@@ -2130,6 +2138,16 @@
 
   .text-slate-400 {
     color: var(--color-slate-400);
+  }
+
+  .text-slate-400\/80 {
+    color: #90a1b9cc;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .text-slate-400\/80 {
+      color: color-mix(in oklab, var(--color-slate-400) 80%, transparent);
+    }
   }
 
   .text-slate-500 {
@@ -2873,6 +2891,10 @@
     color: #64748b;
   }
 
+  .dark\:text-\[\#64748B\]\/80:where(.dark, .dark *) {
+    color: oklab(55.4391% -.00887066 -.039739 / .8);
+  }
+
   .dark\:text-\[\#CBD5E1\]:where(.dark, .dark *) {
     color: #cbd5e1;
   }
@@ -2904,6 +2926,10 @@
 
     .dark\:hover\:text-\[\#60A5FA\]:where(.dark, .dark *):hover {
       color: #60a5fa;
+    }
+
+    .dark\:hover\:text-\[\#CBD5E1\]:where(.dark, .dark *):hover {
+      color: #cbd5e1;
     }
 
     .dark\:hover\:text-white:where(.dark, .dark *):hover {

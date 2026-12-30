@@ -2021,7 +2021,7 @@ function requireReactDom_production_min() {
         return false;
     }
   }
-  function he(a) {
+  function he2(a) {
     a = a.detail;
     return "object" === typeof a && "data" in a ? a.data : null;
   }
@@ -2029,7 +2029,7 @@ function requireReactDom_production_min() {
   function je(a, b2) {
     switch (a) {
       case "compositionend":
-        return he(b2);
+        return he2(b2);
       case "keypress":
         if (32 !== b2.which) return null;
         fe2 = true;
@@ -2542,7 +2542,7 @@ function requireReactDom_production_min() {
           ba = void 0;
         }
         else ie2 ? ge2(a, c) && (ba = "onCompositionEnd") : "keydown" === a && 229 === c.keyCode && (ba = "onCompositionStart");
-        ba && (de2 && "ko" !== c.locale && (ie2 || "onCompositionStart" !== ba ? "onCompositionEnd" === ba && ie2 && ($a = nd()) : (kd = e3, ld = "value" in kd ? kd.value : kd.textContent, ie2 = true)), xa = oe2(d2, ba), 0 < xa.length && (ba = new Ld(ba, a, null, c, e3), g3.push({ event: ba, listeners: xa }), $a ? ba.data = $a : ($a = he(c), null !== $a && (ba.data = $a))));
+        ba && (de2 && "ko" !== c.locale && (ie2 || "onCompositionStart" !== ba ? "onCompositionEnd" === ba && ie2 && ($a = nd()) : (kd = e3, ld = "value" in kd ? kd.value : kd.textContent, ie2 = true)), xa = oe2(d2, ba), 0 < xa.length && (ba = new Ld(ba, a, null, c, e3), g3.push({ event: ba, listeners: xa }), $a ? ba.data = $a : ($a = he2(c), null !== $a && (ba.data = $a))));
         if ($a = ce2 ? je(a, c) : ke2(a, c)) d2 = oe2(d2, "onBeforeInput"), 0 < d2.length && (e3 = new Ld("onBeforeInput", "beforeinput", null, c, e3), g3.push({ event: e3, listeners: d2 }), e3.data = $a);
       }
       se(g3, b2);
@@ -33531,6 +33531,9 @@ function de(e2, t) {
 function le(e2, t, n) {
   return new __PRIVATE_QueryImpl(e2.path, e2.collectionGroup, e2.explicitOrderBy.slice(), e2.filters.slice(), t, n, e2.startAt, e2.endAt);
 }
+function he(e2, t) {
+  return new __PRIVATE_QueryImpl(e2.path, e2.collectionGroup, e2.explicitOrderBy.slice(), e2.filters.slice(), e2.limit, e2.limitType, t, e2.endAt);
+}
 function __PRIVATE_queryEquals(e2, t) {
   return __PRIVATE_targetEquals(__PRIVATE_queryToTarget(e2), __PRIVATE_queryToTarget(t)) && e2.limitType === t.limitType;
 }
@@ -47273,6 +47276,69 @@ function limit(e2) {
     /* LimitType.First */
   );
 }
+class QueryStartAtConstraint extends QueryConstraint {
+  /**
+   * @internal
+   */
+  constructor(e2, t, n) {
+    super(), this.type = e2, this._docOrFields = t, this._inclusive = n;
+  }
+  static _create(e2, t, n) {
+    return new QueryStartAtConstraint(e2, t, n);
+  }
+  _apply(e2) {
+    const t = __PRIVATE_newQueryBoundFromDocOrFields(e2, this.type, this._docOrFields, this._inclusive);
+    return new ie(e2.firestore, e2.converter, he(e2._query, t));
+  }
+}
+function startAfter(...e2) {
+  return QueryStartAtConstraint._create(
+    "startAfter",
+    e2,
+    /*inclusive=*/
+    false
+  );
+}
+function __PRIVATE_newQueryBoundFromDocOrFields(e2, t, n, r) {
+  if (n[0] = getModularInstance(n[0]), n[0] instanceof fe) return (function __PRIVATE_newQueryBoundFromDocument(e3, t2, n2, r2, s) {
+    if (!r2) throw new J(K.NOT_FOUND, `Can't use a DocumentSnapshot that doesn't exist for ${n2}().`);
+    const a = [];
+    for (const n3 of ge(e3)) if (n3.field.isKeyField()) a.push(we(t2, r2.key));
+    else {
+      const e4 = r2.data.field(n3.field);
+      if (Ie(e4)) throw new J(K.INVALID_ARGUMENT, 'Invalid query. You are trying to start or end a query using a document for which the field "' + n3.field + '" is an uncommitted server timestamp. (Since the value of this field is unknown, you cannot start/end a query with it.)');
+      if (null === e4) {
+        const e5 = n3.field.canonicalString();
+        throw new J(K.INVALID_ARGUMENT, `Invalid query. You are trying to start or end a query using a document for which the field '${e5}' (used as the orderBy) does not exist.`);
+      }
+      a.push(e4);
+    }
+    return new Ae(a, s);
+  })(e2._query, e2.firestore._databaseId, t, n[0]._document, r);
+  {
+    const s = da(e2.firestore);
+    return (function __PRIVATE_newQueryBoundFromFields(e3, t2, n2, r2, s2, a) {
+      const o = e3.explicitOrderBy;
+      if (s2.length > o.length) throw new J(K.INVALID_ARGUMENT, `Too many arguments provided to ${r2}(). The number of arguments must be less than or equal to the number of orderBy() clauses`);
+      const i2 = [];
+      for (let a2 = 0; a2 < s2.length; a2++) {
+        const c = s2[a2];
+        if (o[a2].field.isKeyField()) {
+          if ("string" != typeof c) throw new J(K.INVALID_ARGUMENT, `Invalid query. Expected a string for document ID in ${r2}(), but got a ${typeof c}`);
+          if (!Te(e3) && -1 !== c.indexOf("/")) throw new J(K.INVALID_ARGUMENT, `Invalid query. When querying a collection and ordering by documentId(), the value passed to ${r2}() must be a plain document ID, but '${c}' contains a slash.`);
+          const n3 = e3.path.child(be.fromString(c));
+          if (!Ee.isDocumentKey(n3)) throw new J(K.INVALID_ARGUMENT, `Invalid query. When querying a collection group and ordering by documentId(), the value passed to ${r2}() must result in a valid document path, but '${n3}' is not because it contains an odd number of segments.`);
+          const s3 = new Ee(n3);
+          i2.push(we(t2, s3));
+        } else {
+          const e4 = me(n2, r2, c);
+          i2.push(e4);
+        }
+      }
+      return new Ae(i2, a);
+    })(e2._query, e2.firestore._databaseId, s, t, n, r);
+  }
+}
 function __PRIVATE_parseDocumentIdValue(e2, t, n) {
   if ("string" == typeof (n = getModularInstance(n))) {
     if ("" === n) throw new J(K.INVALID_ARGUMENT, "Invalid query. When querying with documentId(), you must provide a valid document ID, but it was an empty string.");
@@ -58031,6 +58097,7 @@ function friendlyAuthError(error2) {
 }
 const THEME_KEY = "oxmi_chat_theme_v1";
 const LEGACY_MOCK_DB_KEY = "oxmi_chat_db_v1";
+const MESSAGES_PAGE_SIZE = 20;
 const EMPTY_PRIVACY = {
   lockedChats: {},
   hiddenChats: {},
@@ -58197,6 +58264,11 @@ function OxmiProvider({ children }) {
   const [toast, setToast] = reactExports.useState(null);
   const typingTimerRef = reactExports.useRef(null);
   const pendingMessagesRef = reactExports.useRef({});
+  const olderMessagesRef = reactExports.useRef({});
+  const oldestCursorRef = reactExports.useRef({});
+  const loadingOlderRef = reactExports.useRef({});
+  const [hasMoreByChat, setHasMoreByChat] = reactExports.useState({});
+  const [loadingOlderByChat, setLoadingOlderByChat] = reactExports.useState({});
   reactExports.useEffect(() => {
     try {
       localStorage.removeItem(LEGACY_MOCK_DB_KEY);
@@ -58228,6 +58300,12 @@ function OxmiProvider({ children }) {
   reactExports.useEffect(() => {
     const unsub = onAuthStateChanged(auth, (fbUser) => {
       if (!fbUser) {
+        pendingMessagesRef.current = {};
+        olderMessagesRef.current = {};
+        oldestCursorRef.current = {};
+        loadingOlderRef.current = {};
+        setHasMoreByChat({});
+        setLoadingOlderByChat({});
         setDb({ ...EMPTY_DB, currentUid: null });
         setTypingPeers({});
         setActiveChatId(null);
@@ -58441,18 +58519,33 @@ function OxmiProvider({ children }) {
     const msgQuery = query(
       collection(db, "chats", activeChatId, "messages"),
       orderBy("createdAt", "desc"),
-      limit(200)
+      limit(MESSAGES_PAGE_SIZE)
     );
     const unsubMsgs = onSnapshot(
       msgQuery,
       (snap) => {
+        var _a2;
         const remoteList = snap.docs.map((d) => mapMessageDoc(activeChatId, d.id, d.data())).reverse();
         const remoteIds = new Set(remoteList.map((m) => m.id));
+        const hasLoadedOlder = (((_a2 = olderMessagesRef.current[activeChatId]) == null ? void 0 : _a2.length) ?? 0) > 0;
+        if (!hasLoadedOlder) {
+          oldestCursorRef.current[activeChatId] = snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
+          setHasMoreByChat((prev) => ({
+            ...prev,
+            [activeChatId]: snap.docs.length >= MESSAGES_PAGE_SIZE
+          }));
+        }
+        const olderCached = (olderMessagesRef.current[activeChatId] ?? []).filter(
+          (om) => !remoteIds.has(om.id)
+        );
+        olderMessagesRef.current[activeChatId] = olderCached;
         const remainingPending = (pendingMessagesRef.current[activeChatId] ?? []).filter(
           (pm) => !remoteIds.has(pm.id)
         );
         pendingMessagesRef.current[activeChatId] = remainingPending;
-        const merged = remainingPending.length > 0 ? [...remoteList, ...remainingPending].sort((a, b2) => a.createdAt - b2.createdAt) : remoteList;
+        const merged = [...olderCached, ...remoteList, ...remainingPending].sort(
+          (a, b2) => a.createdAt - b2.createdAt
+        );
         setDb((prev) => ({
           ...prev,
           messages: { ...prev.messages, [activeChatId]: merged }
@@ -59009,6 +59102,67 @@ function OxmiProvider({ children }) {
       });
     },
     [db$1.messages, currentUid]
+  );
+  const hasMoreMessages = reactExports.useCallback(
+    (chatId) => Boolean(hasMoreByChat[chatId]),
+    [hasMoreByChat]
+  );
+  const isLoadingOlderMessages = reactExports.useCallback(
+    (chatId) => Boolean(loadingOlderByChat[chatId]),
+    [loadingOlderByChat]
+  );
+  const loadOlderMessages = reactExports.useCallback(
+    async (chatId) => {
+      if (!currentUid || !chatId) return 0;
+      if (loadingOlderRef.current[chatId]) return 0;
+      const cursor = oldestCursorRef.current[chatId];
+      if (!cursor || hasMoreByChat[chatId] === false) return 0;
+      loadingOlderRef.current[chatId] = true;
+      setLoadingOlderByChat((prev) => ({ ...prev, [chatId]: true }));
+      try {
+        const olderQuery = query(
+          collection(db, "chats", chatId, "messages"),
+          orderBy("createdAt", "desc"),
+          startAfter(cursor),
+          limit(MESSAGES_PAGE_SIZE)
+        );
+        const snap = await getDocs(olderQuery);
+        const fetched = snap.docs.map((d) => mapMessageDoc(chatId, d.id, d.data())).reverse();
+        if (snap.docs.length > 0) {
+          oldestCursorRef.current[chatId] = snap.docs[snap.docs.length - 1];
+        }
+        setHasMoreByChat((prev) => ({
+          ...prev,
+          [chatId]: snap.docs.length >= MESSAGES_PAGE_SIZE
+        }));
+        if (fetched.length > 0) {
+          const existingOlder = olderMessagesRef.current[chatId] ?? [];
+          const existingIds = new Set(existingOlder.map((m) => m.id));
+          const uniqueNew = fetched.filter((m) => !existingIds.has(m.id));
+          olderMessagesRef.current[chatId] = [...uniqueNew, ...existingOlder].sort(
+            (a, b2) => a.createdAt - b2.createdAt
+          );
+          setDb((prev) => {
+            const currentList = prev.messages[chatId] ?? [];
+            const curIds = new Set(currentList.map((m) => m.id));
+            const toPrepend = fetched.filter((m) => !curIds.has(m.id));
+            if (toPrepend.length === 0) return prev;
+            const merged = [...toPrepend, ...currentList].sort((a, b2) => a.createdAt - b2.createdAt);
+            return {
+              ...prev,
+              messages: { ...prev.messages, [chatId]: merged }
+            };
+          });
+        }
+        return fetched.length;
+      } catch {
+        return 0;
+      } finally {
+        loadingOlderRef.current[chatId] = false;
+        setLoadingOlderByChat((prev) => ({ ...prev, [chatId]: false }));
+      }
+    },
+    [currentUid, hasMoreByChat]
   );
   const setLocalTyping = reactExports.useCallback(
     (chatId, isTyping) => {
@@ -59596,6 +59750,9 @@ function OxmiProvider({ children }) {
     visibleConversations,
     ensureConversation,
     getMessages,
+    loadOlderMessages,
+    hasMoreMessages,
+    isLoadingOlderMessages,
     sendMessage,
     editMessage,
     unsendMessage,
@@ -61160,6 +61317,9 @@ function ChatRoom({
     currentUid,
     getUser,
     getMessages,
+    loadOlderMessages,
+    hasMoreMessages,
+    isLoadingOlderMessages,
     sendMessage,
     editMessage,
     unsendMessage,
@@ -61182,6 +61342,8 @@ function ChatRoom({
   const peer = getUser(peerUid);
   const chat = db2.chats[chatId];
   const messages = getMessages(chatId);
+  const canLoadOlder = hasMoreMessages(chatId);
+  const loadingOlder = isLoadingOlderMessages(chatId);
   const locked = isChatLocked(chatId);
   const blocked = isBlockedByMe(peerUid);
   const online = !blocked && (((_a2 = db2.presence[peerUid]) == null ? void 0 : _a2.isOnline) ?? false);
@@ -61203,9 +61365,12 @@ function ChatRoom({
   const scrollAreaRef = reactExports.useRef(null);
   const bottomRef = reactExports.useRef(null);
   const inputRef = reactExports.useRef(null);
+  const lastBottomMsgIdRef = reactExports.useRef(null);
+  const isPrependingOlderRef = reactExports.useRef(false);
   reactExports.useEffect(() => {
     if (!unlocked) return;
     watchChat(chatId);
+    lastBottomMsgIdRef.current = null;
     return () => {
       setLocalTyping(chatId, false);
       watchChat(null);
@@ -61233,15 +61398,42 @@ function ChatRoom({
   }, [chatId, flushAfterViewMessages]);
   reactExports.useEffect(() => {
     var _a3;
-    if (!showScrollBottom) {
-      (_a3 = bottomRef.current) == null ? void 0 : _a3.scrollIntoView({ behavior: "smooth" });
+    const latestId = messages.length > 0 ? messages[messages.length - 1].id : null;
+    const isInitialLoad = lastBottomMsgIdRef.current === null && latestId !== null;
+    const isNewLatest = latestId !== null && latestId !== lastBottomMsgIdRef.current;
+    lastBottomMsgIdRef.current = latestId;
+    if (isPrependingOlderRef.current) return;
+    if (isInitialLoad || (isNewLatest || peerTyping) && !showScrollBottom) {
+      (_a3 = bottomRef.current) == null ? void 0 : _a3.scrollIntoView({ behavior: isInitialLoad ? "auto" : "smooth" });
     }
-  }, [messages.length, peerTyping, showScrollBottom]);
+  }, [messages, peerTyping, showScrollBottom]);
+  const handleLoadOlder = async () => {
+    const el = scrollAreaRef.current;
+    if (!el || !canLoadOlder || loadingOlder || searchQuery.trim()) return;
+    const prevScrollHeight = el.scrollHeight;
+    const prevScrollTop = el.scrollTop;
+    isPrependingOlderRef.current = true;
+    const loaded = await loadOlderMessages(chatId);
+    if (loaded > 0) {
+      window.requestAnimationFrame(() => {
+        const node = scrollAreaRef.current;
+        if (node) {
+          node.scrollTop = node.scrollHeight - prevScrollHeight + prevScrollTop;
+        }
+        isPrependingOlderRef.current = false;
+      });
+    } else {
+      isPrependingOlderRef.current = false;
+    }
+  };
   const handleScroll = () => {
     const el = scrollAreaRef.current;
     if (!el) return;
     const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     setShowScrollBottom(distFromBottom > 180);
+    if (el.scrollTop <= 80 && canLoadOlder && !loadingOlder && !searchQuery.trim()) {
+      void handleLoadOlder();
+    }
   };
   const startReply = (msg) => {
     setEditingMsg(null);
@@ -61482,6 +61674,18 @@ function ChatRoom({
             subtitle: searchQuery ? "Try a different keyword." : `Swipe right or tap reply on any message to tag it. Auto-deletes after ${DISAPPEARING_MODES[currentMode].label.toLowerCase()}.`
           }
         ) : /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mx-auto flex max-w-2xl flex-col gap-2", children: [
+          !searchQuery && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex min-h-[28px] items-center justify-center py-1", children: loadingOlder ? /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-[#94A3B8]", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#7C3AED]/30 border-t-[#7C3AED]" }),
+            "Loading older messages…"
+          ] }) : canLoadOlder ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              type: "button",
+              onClick: () => void handleLoadOlder(),
+              className: "rounded-full px-3 py-1 text-[11px] font-medium text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 dark:text-[#64748B] dark:hover:bg-[#151D30] dark:hover:text-[#CBD5E1]",
+              children: "Scroll up for older messages"
+            }
+          ) : displayedMessages.length >= 20 && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-medium text-slate-400/80 dark:text-[#64748B]/80", children: "Beginning of conversation" }) }),
           displayedMessages.map((msg, idx) => {
             const isMine = msg.senderId === currentUid;
             const prev = idx > 0 ? displayedMessages[idx - 1] : null;
