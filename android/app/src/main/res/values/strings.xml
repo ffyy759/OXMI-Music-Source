@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">OXMI CHAT</string>
+    <string name="title_activity_main">OXMI CHAT</string>
+    <string name="package_name">com.oxmi.oxmi_chat</string>
+    <string name="custom_url_scheme">com.oxmi.oxmi_chat</string>
+</resources>

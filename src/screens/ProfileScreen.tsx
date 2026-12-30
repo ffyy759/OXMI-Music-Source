@@ -1,0 +1,737 @@
+import React, { useState } from 'react';
+import {
+  ArrowLeft,
+  Ban,
+  Camera,
+  ChevronRight,
+  Edit3,
+  EyeOff,
+  LockOpen,
+  LogOut,
+  MessageSquare,
+  Moon,
+  Shield,
+  Sun,
+  UserCheck,
+  UserPlus,
+} from 'lucide-react';
+import { useOxmi } from '../context/OxmiContext';
+import { APP_CONSTANTS } from '../types/models';
+import { DateFormatter, Validators } from '../utils/helpers';
+import { EmptyState, OxmiAvatar } from '../components/Common';
+import { PasswordModal } from '../components/SecurityModal';
+
+type SubView = 'main' | 'edit' | 'blocked' | 'followers' | 'following';
+
+export function ProfileScreen({
+  uid,
+  openedViaHiddenPassword = false,
+  onBack,
+  onOpenChat,
+  onOpenProfile,
+}: {
+  uid: string;
+  openedViaHiddenPassword?: boolean;
+  onBack?: () => void;
+  onOpenChat: (chatId: string, peerUid: string) => void;
+  onOpenProfile: (uid: string) => void;
+}) {
+  const {
+    db,
+    theme,
+    toggleTheme,
+    currentUid,
+    getUser,
+    isFollowing,
+    toggleFollow,
+    isBlockedByMe,
+    isUserHidden,
+    blockUser,
+    unblockUser,
+    hideProfile,
+    matchingHiddenUserIds,
+    ensureConversation,
+    logout,
+    showToast,
+  } = useOxmi();
+
+  const [subView, setSubView] = useState<SubView>('main');
+  const [hideModalOpen, setHideModalOpen] = useState(false);
+
+  const user = getUser(uid);
+  const isOwn = currentUid === uid;
+
+  if (!user) {
+    return (
+      <EmptyState
+        icon={<Shield className="h-6 w-6" />}
+        title="User not found"
+        subtitle="This profile is no longer available."
+      />
+    );
+  }
+
+  if (subView === 'edit' && isOwn) {
+    return <EditProfileView onBack={() => setSubView('main')} />;
+  }
+  if (subView === 'blocked' && isOwn) {
+    return (
+      <BlockedUsersView
+        onBack={() => setSubView('main')}
+        onOpenProfile={onOpenProfile}
+      />
+    );
+  }
+  if (subView === 'followers' || subView === 'following') {
+    return (
+      <ConnectionsView
+        uid={uid}
+        initialTab={subView}
+        onBack={() => setSubView('main')}
+        onOpenProfile={onOpenProfile}
+      />
+    );
+  }
+
+  const following = isFollowing(uid);
+  const blocked = isBlockedByMe(uid);
+  const hidden = isUserHidden(uid);
+  const online = !blocked && (db.presence[uid]?.isOnline ?? false);
+  const statusText = blocked
+    ? 'Blocked'
+    : online
+      ? 'Online'
+      : DateFormatter.formatLastSeen(db.presence[uid]?.lastSeen);
+
+  return (
+    <div className="flex h-full flex-col overflow-y-auto bg-[#F8FAFC] dark:bg-[#070A14]">
+      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/85 px-4 py-3 backdrop-blur-md dark:border-[#24304A] dark:bg-[#0B0F1B]/85">
+        <div className="flex items-center gap-2.5">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Back"
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+          )}
+          <h1 className="font-display text-lg font-extrabold text-slate-900 dark:text-[#F8FAFC]">
+            {isOwn ? 'Profile' : 'User Profile'}
+          </h1>
+        </div>
+        <div className="flex items-center gap-1">
+          {isOwn && (
+            <>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                aria-label="Toggle theme"
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]"
+              >
+                {theme === 'dark' ? <Sun className="h-4.5 w-4.5" /> : <Moon className="h-4.5 w-4.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubView('edit')}
+                title="Edit Profile"
+                aria-label="Edit Profile"
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]"
+              >
+                <Edit3 className="h-4.5 w-4.5" />
+              </button>
+              <button
+                type="button"
+                onClick={logout}
+                title="Log Out"
+                aria-label="Log Out"
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-[#EF4444] hover:bg-red-500/10"
+              >
+                <LogOut className="h-4.5 w-4.5" />
+              </button>
+            </>
+          )}
+        </div>
+      </header>
+
+      <div className="mx-auto w-full max-w-2xl space-y-4 px-4 py-6 pb-28 md:pb-10">
+        {/* Profile Card */}
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center dark:border-[#24304A] dark:bg-[#151D30]">
+          <div className="flex justify-center">
+            <OxmiAvatar
+              name={user.fullName}
+              imageUrl={user.photoUrl}
+              size={92}
+              showStatus={!blocked}
+              isOnline={online}
+              showGradientRing={online}
+            />
+          </div>
+
+          <h2 className="mt-4 font-display text-2xl font-extrabold text-slate-900 dark:text-[#F8FAFC]">
+            {user.fullName}
+          </h2>
+          <p className="mt-0.5 text-sm font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+            @{user.username}
+          </p>
+          <p
+            className={`mt-1.5 text-xs font-medium ${
+              blocked ? 'text-[#EF4444]' : online ? 'text-[#22C55E]' : 'text-slate-500 dark:text-[#94A3B8]'
+            }`}
+          >
+            {statusText}
+          </p>
+
+          {user.bio && (
+            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-slate-600 dark:text-[#CBD5E1]">
+              {user.bio}
+            </p>
+          )}
+
+          {/* Followers / Following counters */}
+          <div className="mt-6 grid grid-cols-2 divide-x divide-slate-200 border-y border-slate-200 py-3 dark:divide-[#24304A] dark:border-[#24304A]">
+            <button
+              type="button"
+              onClick={() => setSubView('followers')}
+              className="rounded-xl py-1 transition hover:bg-slate-50 dark:hover:bg-[#1B253D]"
+            >
+              <span className="tabular-nums block font-display text-xl font-extrabold text-slate-900 dark:text-[#F8FAFC]">
+                {user.followersCount}
+              </span>
+              <span className="text-xs font-medium text-slate-500 dark:text-[#94A3B8]">
+                Followers
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubView('following')}
+              className="rounded-xl py-1 transition hover:bg-slate-50 dark:hover:bg-[#1B253D]"
+            >
+              <span className="tabular-nums block font-display text-xl font-extrabold text-slate-900 dark:text-[#F8FAFC]">
+                {user.followingCount}
+              </span>
+              <span className="text-xs font-medium text-slate-500 dark:text-[#94A3B8]">
+                Following
+              </span>
+            </button>
+          </div>
+
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            {isOwn ? (
+              <button
+                type="button"
+                onClick={() => setSubView('edit')}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 dark:border-[#24304A] dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]"
+              >
+                <Edit3 className="h-4 w-4" />
+                Edit Profile
+              </button>
+            ) : blocked ? (
+              <button
+                type="button"
+                onClick={() => {
+                  unblockUser(uid);
+                  showToast(`${user.fullName} has been unblocked`, 'success');
+                }}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-[#60A5FA] hover:bg-slate-50 dark:border-[#24304A] dark:hover:bg-[#1B253D]"
+              >
+                <LockOpen className="h-4 w-4" />
+                Unblock User
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => toggleFollow(uid)}
+                  className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition ${
+                    following
+                      ? 'border border-slate-300 text-slate-800 hover:bg-slate-50 dark:border-[#24304A] dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]'
+                      : 'oxmi-brand-gradient text-white shadow-md shadow-[#7C3AED]/25 hover:opacity-95'
+                  }`}
+                >
+                  {following ? <UserCheck className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
+                  {following ? 'Following' : 'Follow'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const chatId = ensureConversation(uid);
+                    onOpenChat(chatId, uid);
+                  }}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 dark:border-[#24304A] dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]"
+                >
+                  <MessageSquare className="h-4 w-4" />
+                  Message
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Own Profile Options */}
+        {isOwn ? (
+          <>
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#151D30]">
+              <button
+                type="button"
+                onClick={() => setSubView('blocked')}
+                className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50 dark:hover:bg-[#1B253D]"
+              >
+                <div className="flex items-center gap-3">
+                  <Ban className="h-5 w-5 text-[#EF4444]" />
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                      Blocked Users
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                      Manage blocked accounts and unblock anytime
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 text-slate-400" />
+              </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="flex w-full items-center justify-between gap-3 border-t border-slate-100 px-4 py-3.5 text-left transition hover:bg-slate-50 dark:border-[#24304A] dark:hover:bg-[#1B253D]"
+              >
+                <div className="flex items-center gap-3">
+                  {theme === 'dark' ? (
+                    <Moon className="h-5 w-5 text-[#60A5FA]" />
+                  ) : (
+                    <Sun className="h-5 w-5 text-[#F59E0B]" />
+                  )}
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                      Appearance
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                      {theme === 'dark' ? 'Dark theme active' : 'Light theme active'}
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 text-slate-400" />
+              </button>
+            </div>
+
+            <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-[#24304A] dark:bg-[#151D30]">
+              <Shield className="mt-0.5 h-5 w-5 shrink-0 text-[#60A5FA]" />
+              <p className="text-xs leading-relaxed text-slate-600 dark:text-[#94A3B8]">
+                Your email, phone number, date of birth, and address are kept private and visible only to you in Edit Profile.
+              </p>
+            </div>
+          </>
+        ) : (
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#151D30]">
+            {!hidden && !openedViaHiddenPassword && (
+              <button
+                type="button"
+                onClick={() => setHideModalOpen(true)}
+                className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm font-medium text-slate-800 hover:bg-slate-50 dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]"
+              >
+                <EyeOff className="h-4.5 w-4.5 text-[#7C3AED]" />
+                <span>Hide Profile</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (blocked) {
+                  unblockUser(uid);
+                  showToast(`${user.fullName} has been unblocked`, 'success');
+                } else {
+                  blockUser(uid);
+                  showToast(`${user.fullName} has been blocked`, 'info');
+                }
+              }}
+              className={`flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3.5 text-left text-sm font-medium hover:bg-slate-50 dark:border-[#24304A] dark:hover:bg-[#1B253D] ${
+                blocked ? 'text-[#60A5FA]' : 'text-[#EF4444]'
+              }`}
+            >
+              {blocked ? <LockOpen className="h-4.5 w-4.5" /> : <Ban className="h-4.5 w-4.5" />}
+              <span>{blocked ? 'Unblock User' : 'Block User'}</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      <PasswordModal
+        open={hideModalOpen}
+        mode="set"
+        title={`Hide ${user.fullName}`}
+        subtitle="Set a secret password to hide this profile everywhere. Type it in Search to open the profile directly."
+        confirmLabel="Hide"
+        onClose={() => setHideModalOpen(false)}
+        onConfirm={(pw) => {
+          if (matchingHiddenUserIds(pw).length > 0) {
+            showToast('This password is already used for another hidden profile.', 'error');
+            return;
+          }
+          hideProfile(uid, pw);
+          setHideModalOpen(false);
+          showToast('Profile hidden everywhere.', 'success');
+          onBack?.();
+        }}
+      />
+    </div>
+  );
+}
+
+function EditProfileView({ onBack }: { onBack: () => void }) {
+  const { currentUser, currentUid, getPrivateInfo, isUsernameAvailable, updateProfile, showToast } =
+    useOxmi();
+  const priv = currentUid ? getPrivateInfo(currentUid) : undefined;
+
+  const [fullName, setFullName] = useState(currentUser?.fullName ?? '');
+  const [username, setUsername] = useState(currentUser?.username ?? '');
+  const [bio, setBio] = useState(currentUser?.bio ?? '');
+  const [photoUrl, setPhotoUrl] = useState(currentUser?.photoUrl ?? '');
+  const [phone, setPhone] = useState(priv?.phoneNumber ?? '');
+  const [dob, setDob] = useState(priv?.dateOfBirth ?? '');
+  const [address, setAddress] = useState(priv?.address ?? '');
+
+  if (!currentUser) return null;
+
+  const normUsername = Validators.normalizeUsername(username);
+  const unchanged = normUsername === currentUser.username.toLowerCase();
+  const validFormat = Validators.isValidUsernameFormat(username);
+  const available = unchanged || (validFormat && isUsernameAvailable(username, currentUser.uid));
+
+  const handleAvatarUpload = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxDim = 256;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setPhotoUrl(canvas.toDataURL('image/jpeg', 0.8));
+      };
+      if (typeof reader.result === 'string') img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    const err =
+      Validators.fullName(fullName) ||
+      Validators.username(username) ||
+      Validators.bioOptional(bio) ||
+      (phone ? Validators.phone(phone) : null) ||
+      Validators.addressOptional(address);
+    if (err) {
+      showToast(err, 'error');
+      return;
+    }
+    try {
+      updateProfile({ fullName, username, bio, photoUrl, phoneNumber: phone, dateOfBirth: dob, address });
+      showToast('Profile saved successfully!', 'success');
+      onBack();
+    } catch (ex) {
+      showToast(ex instanceof Error ? ex.message : 'Unable to save profile', 'error');
+    }
+  };
+
+  return (
+    <div className="flex h-full flex-col overflow-y-auto bg-[#F8FAFC] dark:bg-[#070A14]">
+      <header className="sticky top-0 z-10 flex items-center gap-2.5 border-b border-slate-200 bg-white px-4 py-3 dark:border-[#24304A] dark:bg-[#0B0F1B]">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back"
+          className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+        <h1 className="font-display text-lg font-extrabold text-slate-900 dark:text-[#F8FAFC]">
+          Edit Profile
+        </h1>
+      </header>
+
+      <form onSubmit={handleSave} className="mx-auto w-full max-w-xl space-y-5 px-4 py-6 pb-28">
+        <div className="flex flex-col items-center gap-2">
+          <div className="relative">
+            <OxmiAvatar name={fullName} imageUrl={photoUrl} size={96} showGradientRing />
+            <label className="absolute bottom-0 right-0 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full oxmi-brand-gradient border-2 border-white text-white shadow-md dark:border-[#070A14]">
+              <Camera className="h-4 w-4" />
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleAvatarUpload(file);
+                }}
+              />
+            </label>
+          </div>
+          <span className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA]">
+            Change Profile Photo
+          </span>
+        </div>
+
+        <div className="space-y-3.5 rounded-2xl border border-slate-200 bg-white p-5 dark:border-[#24304A] dark:bg-[#151D30]">
+          <h2 className="text-xs font-bold text-slate-500 dark:text-[#94A3B8]">Public Profile</h2>
+          <Field label="Full Name" value={fullName} onChange={setFullName} />
+          <div>
+            <Field label="Username" value={username} onChange={setUsername} />
+            {!unchanged && username.trim().length > 0 && (
+              <p className={`mt-1 text-xs font-medium ${available ? 'text-[#22C55E]' : 'text-[#EF4444]'}`}>
+                {!validFormat ? 'Invalid username' : available ? 'Available' : 'Username already taken'}
+              </p>
+            )}
+          </div>
+          <label className="block">
+            <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-[#94A3B8]">
+              Bio ({bio.length}/{APP_CONSTANTS.maxBioLength})
+            </span>
+            <textarea
+              rows={3}
+              maxLength={APP_CONSTANTS.maxBioLength}
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder="Write something about yourself..."
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#111827] dark:text-[#F8FAFC]"
+            />
+          </label>
+        </div>
+
+        <div className="space-y-3.5 rounded-2xl border border-slate-200 bg-white p-5 dark:border-[#24304A] dark:bg-[#151D30]">
+          <h2 className="text-xs font-bold text-slate-500 dark:text-[#94A3B8]">
+            Private Information (Only You)
+          </h2>
+          {priv?.email && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 dark:border-[#24304A] dark:bg-[#111827]">
+              <p className="text-[11px] text-slate-500 dark:text-[#64748B]">Email (Private)</p>
+              <p className="text-sm text-slate-700 dark:text-[#CBD5E1]">{priv.email}</p>
+            </div>
+          )}
+          <Field label="Phone Number" value={phone} onChange={setPhone} />
+          <Field label="Date of Birth" type="date" value={dob} onChange={setDob} />
+          <Field label="Address (Optional)" value={address} onChange={setAddress} />
+        </div>
+
+        <button
+          type="submit"
+          className="w-full rounded-xl oxmi-brand-gradient py-3 text-sm font-bold text-white shadow-lg shadow-[#7C3AED]/25 transition hover:opacity-95"
+        >
+          Save Changes
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  value,
+  onChange,
+  type = 'text',
+}: {
+  label: string;
+  value: string;
+  onChange: (val: string) => void;
+  type?: string;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-[#94A3B8]">
+        {label}
+      </span>
+      <input
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#111827] dark:text-[#F8FAFC]"
+      />
+    </label>
+  );
+}
+
+function BlockedUsersView({
+  onBack,
+  onOpenProfile,
+}: {
+  onBack: () => void;
+  onOpenProfile: (uid: string) => void;
+}) {
+  const { privacy, isUserHidden, getUser, unblockUser, showToast } = useOxmi();
+  const ids = Object.keys(privacy.blockedUsers).filter(
+    (id) => privacy.blockedUsers[id] && !isUserHidden(id)
+  );
+
+  return (
+    <div className="flex h-full flex-col bg-[#F8FAFC] dark:bg-[#070A14]">
+      <header className="flex items-center gap-2.5 border-b border-slate-200 bg-white px-4 py-3 dark:border-[#24304A] dark:bg-[#0B0F1B]">
+        <button
+          type="button"
+          onClick={onBack}
+          className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+        <h1 className="font-display text-lg font-extrabold text-slate-900 dark:text-[#F8FAFC]">
+          Blocked Users
+        </h1>
+      </header>
+      <div className="mx-auto w-full max-w-2xl flex-1 overflow-y-auto p-4 pb-24">
+        {ids.length === 0 ? (
+          <EmptyState
+            icon={<Ban className="h-6 w-6" />}
+            title="No blocked users"
+            subtitle="Users you block will appear here so you can unblock them anytime."
+          />
+        ) : (
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#151D30]">
+            {ids.map((id, idx) => {
+              const user = getUser(id);
+              if (!user) return null;
+              return (
+                <div
+                  key={id}
+                  className={`flex items-center gap-3 px-4 py-3 ${
+                    idx > 0 ? 'border-t border-slate-100 dark:border-[#24304A]' : ''
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onOpenProfile(id)}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  >
+                    <OxmiAvatar name={user.fullName} imageUrl={user.photoUrl} size={44} />
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                        {user.fullName}
+                      </p>
+                      <p className="truncate text-xs text-slate-500 dark:text-[#94A3B8]">
+                        @{user.username}
+                      </p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      unblockUser(id);
+                      showToast(`${user.fullName} has been unblocked`, 'success');
+                    }}
+                    className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-semibold text-[#60A5FA] hover:bg-slate-50 dark:border-[#24304A] dark:hover:bg-[#1B253D]"
+                  >
+                    Unblock
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ConnectionsView({
+  uid,
+  initialTab,
+  onBack,
+  onOpenProfile,
+}: {
+  uid: string;
+  initialTab: 'followers' | 'following';
+  onBack: () => void;
+  onOpenProfile: (uid: string) => void;
+}) {
+  const { db, getFollowers, getFollowing, isUserHidden } = useOxmi();
+  const [tab, setTab] = useState<'followers' | 'following'>(initialTab);
+
+  const list = (tab === 'followers' ? getFollowers(uid) : getFollowing(uid)).filter(
+    (u) => !isUserHidden(u.uid)
+  );
+
+  return (
+    <div className="flex h-full flex-col bg-[#F8FAFC] dark:bg-[#070A14]">
+      <header className="border-b border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#0B0F1B]">
+        <div className="flex items-center gap-2.5 px-4 py-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <h1 className="font-display text-lg font-extrabold text-slate-900 dark:text-[#F8FAFC]">
+            Connections
+          </h1>
+        </div>
+        <div className="grid grid-cols-2 px-4">
+          {(['followers', 'following'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTab(t)}
+              className={`border-b-2 py-2.5 text-sm font-semibold capitalize transition ${
+                tab === t
+                  ? 'border-[#60A5FA] text-[#2563EB] dark:text-[#60A5FA]'
+                  : 'border-transparent text-slate-500 dark:text-[#94A3B8]'
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <div className="mx-auto w-full max-w-2xl flex-1 overflow-y-auto p-4 pb-24">
+        {list.length === 0 ? (
+          <EmptyState
+            icon={<UserCheck className="h-6 w-6" />}
+            title={tab === 'followers' ? 'No followers yet' : 'Not following anyone yet'}
+            subtitle={
+              tab === 'followers'
+                ? 'People who follow this account will appear here.'
+                : 'Accounts followed by this user will appear here.'
+            }
+          />
+        ) : (
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#151D30]">
+            {list.map((u, idx) => {
+              const online = db.presence[u.uid]?.isOnline ?? false;
+              return (
+                <button
+                  key={u.uid}
+                  type="button"
+                  onClick={() => onOpenProfile(u.uid)}
+                  className={`flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-slate-50 dark:hover:bg-[#1B253D] ${
+                    idx > 0 ? 'border-t border-slate-100 dark:border-[#24304A]' : ''
+                  }`}
+                >
+                  <OxmiAvatar
+                    name={u.fullName}
+                    imageUrl={u.photoUrl}
+                    size={44}
+                    showStatus
+                    isOnline={online}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                      {u.fullName}
+                    </p>
+                    <p className="truncate text-xs text-slate-500 dark:text-[#94A3B8]">
+                      @{u.username}
+                    </p>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-slate-400" />
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

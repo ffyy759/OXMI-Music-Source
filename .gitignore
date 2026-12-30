@@ -49,3 +49,12 @@ app.*.map.json
 
 # Local Flutter metadata
 .flutter-plugins
+
+# Node / Vite / Env
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+!.env.example
+

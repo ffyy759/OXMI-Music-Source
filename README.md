@@ -1,136 +1,63 @@
-# OXMI CHAT
+# OXMI CHAT (React Web App)
 
-A private, modern social networking and real-time messaging Android application built with **Flutter**, **Clean Architecture**, **Riverpod**, and **Firebase**.
+A React + Vite + TypeScript + Tailwind CSS rewrite of the **OXMI CHAT** social messaging and integrated music application.
 
-## Features Implemented
+## Features Ported
 
-- **Premium Dark UI**: Deep navy / near-black surfaces with deep purple → electric blue gradients, soft blue accents, rounded cards, smooth animations, and a light-theme foundation ready for future toggling.
-- **Custom Branding & Splash Screen**: Custom OXMI CHAT emblem, Android adaptive launcher icons, notification vector icon, and animated splash screen.
-- **Secure Authentication**: Full registration (Full Name, Date of Birth, Phone Number, Email Address, Password, Confirm Password, optional Address), login, logout, password reset, and strict input validation.
-- **Privacy by Design**:
-  - Public profiles live at `users/{uid}` (only `fullName`, `username`, `photoUrl`, `bio`, `followersCount`, `followingCount`).
-  - Private data lives strictly at `users/{uid}/private/info` (`email`, `phoneNumber`, `dateOfBirth`, `address`) and FCM tokens at `users/{uid}/private/tokens`.
-  - Firestore Security Rules guarantee **only the account owner** can read or write their private documents.
-- **Home Screen**: OXMI CHAT branding, search shortcut, suggested friends strip with live online dots, recent conversations, and 4-tab bottom navigation (`Home`, `Chats`, `Notifications`, `Profile`).
-- **User Profile System**: Unique usernames, avatar upload/change (resized and cached), bio editing, Followers/Following counts & lists, duplicate-proof Follow/Unfollow via Firestore transactions, and direct Message button.
-- **User Search**: Debounced search by name or `@username` powered by lowercase prefix tokens in Firestore with live online status.
-- **Real-Time 1-to-1 Chat**: Instant Firestore message streaming, deterministic chat IDs (no duplicate 1-to-1 chats), sent/received bubbles, day dividers, timestamps, pending write clock indicator, auto-scroll, unread counters, and cursor-based pagination for older chat history.
-- **Typing Indicator**: Real-time ephemeral three-dot `"typing..."` animation via Firebase Realtime Database with automatic stop timer and `onDisconnect().remove()` (never permanently stored).
-- **Online / Offline Presence**: Real-time green online / gray offline indicator using Firebase Realtime Database `.info/connected` and server-side `onDisconnect()`. Handles app backgrounding, crashes, airplane mode, and reconnections cleanly.
-- **Push Notifications**: Firebase Cloud Messaging (FCM) + `flutter_local_notifications` for foreground banners, high-importance Android channel, sender name/avatar/preview, duplicate prevention (message ID dedupe & Android notification tag), active-chat suppression, sender exclusion, and tap-to-open exact conversation.
+- **Brand & Dual Theme**: Dark navy / deep purple / electric blue OXMI CHAT design system with light mode toggle in Profile.
+- **Authentication**: Log in, create account (with live username availability checking and full validation), forgot password, and log out. A demo account is pre-filled for instant access (`demo@oxmichat.app` / `Password123`).
+- **Home**: Brand header, Music shortcut, Notifications badge, Search bar, Suggested Friends horizontal strip with online status indicators, and Recent Conversations.
+- **Real-Time Messaging & Privacy**:
+  - 1-to-1 conversations with day dividers, quoted replies with jump-to-message highlight, edit message (`Edited` label), unsend for everyone, delete for me, pin/unpin sticky banner, and quick emoji reactions.
+  - Disappearing message modes (`After viewing`, `24h`, `7d`, `28d`).
+  - Password-protected **Lock Chat** and **Hide Profile** (salted SHA-256 hash stored locally; typing a hidden profile's exact password in Search opens it directly).
+  - Block / Unblock users and Blocked Users management screen.
+- **Social Graph & Profile**: Public profiles, Followers / Following lists, Follow/Unfollow, Edit Profile with resized avatar upload and private-only fields (email, phone, DOB, address).
+- **Notifications**: Grouped unread message alerts and new follower notifications.
+- **OXMI Music**:
+  - Live search suggestions, search results, curated home shelves, Recently Played, Liked Songs, and Saved in OXMI library.
+  - Persistent mini-player bar and full-screen player with seek bar, shuffle, repeat (off / all / one), Up Next queue, sleep timer, and synced lyrics.
+  - Music settings for audio quality preference, auto radio, lyrics toggle, default sleep timer, Wi-Fi only preference, and clearing saved tracks.
 
-## Project Structure (Clean Architecture)
-
-```text
-lib/
-  main.dart                         # App entry, safe Firebase bootstrap, FCM background handler
-  app.dart                          # Root widget, splash, Firebase setup guard, auth gate
-  core/
-    config/firebase_config.dart     # Supports google-services.json or --dart-define (no hardcoded keys)
-    constants/app_constants.dart    # Paths, limits, pagination sizes, notification channel IDs
-    errors/app_exception.dart       # User-friendly Firebase error mapping
-    theme/                          # Dark default & light foundation palette/ThemeData
-    utils/                          # Validators, DateFormatter, ChatIdHelper
-    widgets/                        # Reusable avatar, logo, button, field, online badge, typing indicator
-  domain/
-    entities/                       # AppUser, PrivateUserData, ChatConversation, ChatMessage, UserPresence, AppNotification
-    repositories/                   # Abstract contracts for Auth, User, Social, Chat, Presence, Notifications
-  data/
-    repositories/                   # Firebase Auth, Firestore, Storage, RTDB & FCM implementations
-  presentation/
-    providers/                      # Riverpod DI, auth, social, chat, typing & presence providers
-    screens/                        # Splash, Setup, Auth, MainShell, Home, Chats, Search, Notifications, Profile
-functions/
-  index.js                          # Cloud Function sending FCM notifications on new messages
-  package.json
-firestore.rules                     # Strict Cloud Firestore security rules
-firestore.indexes.json              # Composite index for conversation list queries
-database.rules.json                 # Realtime Database rules for presence & typing
-storage.rules                       # Firebase Storage rules for profile pictures (<3 MB, images only)
-firebase.json
-```
-
-## Database Structure
-
-### Cloud Firestore
-- `users/{uid}` — Public profile only (`uid`, `fullName`, `fullNameLower`, `username`, `usernameLower`, `photoUrl`, `bio`, `followersCount`, `followingCount`, `searchPrefixes`, `createdAt`, `updatedAt`).
-- `users/{uid}/private/info` — Owner-only (`email`, `phoneNumber`, `dateOfBirth`, `address`).
-- `users/{uid}/private/tokens` — Owner-only (`tokens: string[]`, `updatedAt`).
-- `usernames/{usernameLower}` — Unique reservation (`uid`, `createdAt`).
-- `followers/{targetUid}/items/{followerUid}` — Follower edge (`uid`, `createdAt`).
-- `following/{followerUid}/items/{targetUid}` — Following edge (`uid`, `createdAt`).
-- `chats/{chatId}` — Deterministic ID (`minUid_maxUid`): `participants`, `participantMeta`, `lastMessage`, `lastMessageSenderId`, `lastMessageAt`, `unreadCounts`.
-- `chats/{chatId}/messages/{messageId}` — `chatId`, `senderId`, `recipientId`, `text`, `createdAt`, `readBy`.
-- `notifications/{recipientUid}/items/{id}` — `type` (`message` | `follow`), `senderId`, `senderName`, `senderUsername`, `senderPhotoUrl`, `chatId`, `preview`, `isRead`, `createdAt`.
-
-### Firebase Realtime Database
-- `presence/{uid}` — `{ isOnline: bool, lastSeen: ServerValue.timestamp }`
-- `typing/{chatId}/{uid}` — `{ isTyping: bool, updatedAt: ServerValue.timestamp }` (ephemeral, removed automatically on disconnect)
-
-### Firebase Storage
-- `profile_images/{uid}.jpg` — Optimized max 512px JPEG profile pictures (< 3 MB).
-
-## Firebase Configuration Steps
-
-> No API keys or secrets are hardcoded in this repository.
-
-1. Create a project in the [Firebase Console](https://console.firebase.google.com/).
-2. Register an **Android app** with package name:
-   ```text
-   com.oxmi.oxmi_chat
-   ```
-3. Enable these Firebase services:
-   - **Authentication** → Email/Password sign-in provider.
-   - **Cloud Firestore** → Production mode.
-   - **Realtime Database** → Create database (for presence & typing indicators).
-   - **Firebase Storage** → Default bucket (for profile pictures).
-   - **Cloud Messaging** → Enabled by default.
-4. Download `google-services.json` and place it at:
-   ```text
-   android/app/google-services.json
-   ```
-   *(Gradle automatically applies the `com.google.gms.google-services` plugin once this file exists.)*
-5. Deploy security rules, indexes, and push notification Cloud Function:
-   ```bash
-   npm install -g firebase-tools
-   firebase login
-   firebase use --add
-   cd functions && npm install && cd ..
-   firebase deploy --only firestore:rules,firestore:indexes,database,storage,functions
-   ```
-   *(Note: Deploying Cloud Functions requires the Blaze pay-as-you-go plan, which includes a generous free tier.)*
-
-### Alternative: Runtime `--dart-define` Configuration
-You can also pass Firebase options at build time without committing config files:
-```bash
-flutter build apk --release \
-  --dart-define=FIREBASE_API_KEY=... \
-  --dart-define=FIREBASE_APP_ID=... \
-  --dart-define=FIREBASE_MESSAGING_SENDER_ID=... \
-  --dart-define=FIREBASE_PROJECT_ID=... \
-  --dart-define=FIREBASE_DATABASE_URL=... \
-  --dart-define=FIREBASE_STORAGE_BUCKET=...
-```
-
-## Generating the Android APK
+## Running Locally
 
 ```bash
-flutter pub get
-flutter analyze
-flutter test
-flutter build apk --release
+npm install
+npm run dev
 ```
 
-Output APK location:
-```text
-build/app/outputs/flutter-apk/app-release.apk
+The Express + Vite server runs on `http://0.0.0.0:3000`.
+
+### Optional Environment Variables
+
+Copy `.env.example` to `.env` if you want to configure optional keys:
+
+- `YOUTUBE_API_KEY` (server-side): Uses official YouTube Data API v3 in `/api/music/resolve` instead of the default `yt-search` fallback.
+- `VITE_YOUTUBE_API_KEY` (client-side / APK): Enables direct full-track YouTube resolution inside standalone builds (such as the Android APK).
+- `VITE_API_BASE_URL` (client-side / APK): Points a standalone APK build at your hosted `server.ts` URL so `/api/music/resolve` can run remotely.
+
+## Building an Android APK with GitHub Actions
+
+This repo is pre-configured with Capacitor 8 (`capacitor.config.ts`), the generated `android/` Gradle project, and `.github/workflows/build-apk.yml`.
+
+1. Push the repository to GitHub on `main` or `master` (or trigger **Build Android APK** manually under the **Actions** tab).
+2. *(Optional for full YouTube playback inside the standalone APK)* Add repository secrets under **Settings → Secrets and variables → Actions**:
+   - `VITE_YOUTUBE_API_KEY` — YouTube Data API v3 key, **or**
+   - `VITE_API_BASE_URL` — URL of your deployed `server.ts` instance.
+3. Download **`oxmi-chat-debug-apk`** from the workflow run artifacts.
+
+To sync locally after web changes:
+
+```bash
+npm run apk:sync
 ```
 
-For Google Play Store releases, configure your production keystore signing in `android/app/build.gradle.kts` (`buildTypes.release.signingConfig`).
+## Notes on Web & APK Architecture
 
-## Security & Performance Notes
-
-- **Bounded Offline Cache**: Firestore persistence is enabled with a 50 MB cap for smooth startup on low-RAM Android phones.
-- **Image Optimization**: `image_picker` resizes uploads to 512×512 JPEG (quality 78); `CachedNetworkImage` sets `memCacheWidth` and `memCacheHeight`.
-- **Pagination**: Messages load in batches of 30 with cursor pagination (`startAfterDocument`).
-- **Pre-Firebase Safety**: If the APK is installed before adding `google-services.json`, the app gracefully displays a Firebase setup screen with instructions instead of crashing.
+- **Persistence & Auth**: Rewritten using a reactive client-side `localStorage` store seeded with sample friends, conversations, and notifications so every feature works immediately without external setup.
+- **Music Suggestions & Full-Track Playback**: Song suggestions, home shelves, and search continue to use the untouched **iTunes Search API** (and **LRCLIB** for synced lyrics). When you play a song, `src/services/fullTrackResolver.ts` resolves the full track via:
+  1. Direct official YouTube Data API v3 (if `VITE_YOUTUBE_API_KEY` is configured),
+  2. Server `/api/music/resolve` (YouTube Data API v3 or `yt-search` for the official YouTube IFrame Player API),
+  3. Direct **Audius** full-track audio stream on a strong title + artist match,
+  4. Fallback to the original iTunes 30-second preview if no full match is available.
+- **Offline Downloads**: Browser-safe library bookmarks are stored in `localStorage` rather than native device files.
