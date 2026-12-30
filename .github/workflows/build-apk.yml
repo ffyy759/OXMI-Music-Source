@@ -10,6 +10,20 @@ on:
       - main
       - master
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional release tag (e.g. v1.1.0)'
+        required: false
+        default: ''
+      force_update:
+        description: 'Require users to update (blocks older versions)'
+        required: false
+        type: boolean
+        default: false
+      release_notes:
+        description: 'Release notes / changelog (one line per bullet)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -144,3 +158,74 @@ jobs:
           name: OXMI-CHAT-release-apk
           path: OXMI-CHAT-release.apk
           retention-days: 30
+
+      - name: Publish APK to Public Releases Repository (Optional)
+        if: ${{ vars.RELEASES_REPO != '' && secrets.RELEASES_TOKEN != '' && github.event_name != 'pull_request' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          RELEASES_REPO: ${{ vars.RELEASES_REPO }}
+          INPUT_TAG: ${{ github.event.inputs.release_tag }}
+          INPUT_FORCE: ${{ github.event.inputs.force_update }}
+          INPUT_NOTES: ${{ github.event.inputs.release_notes }}
+        run: |
+          VERSION_NAME="$(grep -E 'versionName\s+"' android/app/build.gradle | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')"
+          VERSION_CODE="$(grep -E 'versionCode\s+[0-9]+' android/app/build.gradle | head -n 1 | sed -E 's/.*versionCode\s+([0-9]+).*/\1/')"
+          TAG="${INPUT_TAG:-v${VERSION_NAME}}"
+          APK_BYTES="$(wc -c < OXMI-CHAT-release.apk)"
+          APK_MB="$(node -e "console.log((Number(process.argv[1]) / (1024*1024)).toFixed(1) + ' MB')" "$APK_BYTES")"
+          FORCE_BOOL="false"
+          if [ "$INPUT_FORCE" = "true" ]; then
+            FORCE_BOOL="true"
+          fi
+          DATE_STR="$(date -u +%Y-%m-%d)"
+
+          echo "Publishing $TAG ($VERSION_NAME / build $VERSION_CODE, force=$FORCE_BOOL, $APK_MB) to $RELEASES_REPO"
+
+          # Create or update GitHub Release in the public releases repo
+          if gh release view "$TAG" --repo "$RELEASES_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" OXMI-CHAT-release.apk --repo "$RELEASES_REPO" --clobber
+          else
+            gh release create "$TAG" OXMI-CHAT-release.apk \
+              --repo "$RELEASES_REPO" \
+              --title "OXMI CHAT ${TAG}" \
+              --notes "${INPUT_NOTES:-OXMI CHAT ${TAG} release}" \
+              --latest
+          fi
+
+          # Update version.json in the public releases repo
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/${RELEASES_REPO}.git" "$RUNNER_TEMP/releases-repo"
+          cd "$RUNNER_TEMP/releases-repo"
+          V_NAME="$VERSION_NAME" V_CODE="$VERSION_CODE" FORCE_BOOL="$FORCE_BOOL" TAG="$TAG" DATE_STR="$DATE_STR" APK_MB="$APK_MB" node <<'NODE_EOF'
+          const fs = require('fs');
+          const path = 'version.json';
+          const prev = fs.existsSync(path) ? JSON.parse(fs.readFileSync(path, 'utf8')) : {};
+          const vCode = Number(process.env.V_CODE || 1);
+          const force = process.env.FORCE_BOOL === 'true';
+          const rawNotes = (process.env.INPUT_NOTES || '').trim();
+          const changelog = rawNotes
+            ? rawNotes.split(/\r?\n/).map((s) => s.replace(/^[-*•]\s*/, '').trim()).filter(Boolean)
+            : (Array.isArray(prev.changelog) ? prev.changelog : []);
+          const next = {
+            ...prev,
+            latestVersion: process.env.V_NAME,
+            latestVersionCode: vCode,
+            minSupportedVersion: force ? process.env.V_NAME : (prev.minSupportedVersion || '1.0.0'),
+            minSupportedVersionCode: force ? vCode : Math.max(1, Number(prev.minSupportedVersionCode || 1)),
+            forceUpdate: force,
+            title: 'OXMI CHAT ' + process.env.TAG + ' Available',
+            releaseDate: process.env.DATE_STR,
+            apkSize: process.env.APK_MB,
+            downloadUrl: 'https://github.com/' + process.env.RELEASES_REPO + '/releases/latest/download/OXMI-CHAT-release.apk',
+            releasePageUrl: 'https://github.com/' + process.env.RELEASES_REPO + '/releases/latest',
+            changelog,
+          };
+          fs.writeFileSync(path, JSON.stringify(next, null, 2) + '\n');
+          NODE_EOF
+          git config user.name "OXMI Release Bot"
+          git config user.email "release-bot@users.noreply.github.com"
+          git add version.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update version.json for ${TAG}"
+            git push origin HEAD
+          fi

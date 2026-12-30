@@ -1,0 +1,18 @@
+{
+  "latestVersion": "1.0.0",
+  "latestVersionCode": 1,
+  "minSupportedVersion": "1.0.0",
+  "minSupportedVersionCode": 1,
+  "forceUpdate": false,
+  "title": "OXMI CHAT v1.0.0",
+  "releaseDate": "2026-12-30",
+  "apkSize": "12 MB",
+  "downloadUrl": "https://github.com/ffyy759/OXMI-CHAT-Releases/releases/latest/download/OXMI-CHAT-release.apk",
+  "releasePageUrl": "https://github.com/ffyy759/OXMI-CHAT-Releases/releases/latest",
+  "changelog": [
+    "Real full-length offline song downloads",
+    "Offline app launch without mobile data after first login",
+    "Improved Android audio playback and equalizer fallback"
+  ],
+  "forceMessage": "Purana version band kar diya gaya hai. App use karne ke liye please naya version update karein."
+}

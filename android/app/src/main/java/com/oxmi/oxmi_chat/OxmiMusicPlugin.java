@@ -1,5 +1,11 @@
 package com.oxmi.oxmi_chat;
 
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -63,6 +69,53 @@ public class OxmiMusicPlugin extends Plugin {
         String owner;
         int seconds;
         int score;
+    }
+
+    @PluginMethod
+    public void getAppVersion(PluginCall call) {
+        try {
+            PackageManager pm = getContext().getPackageManager();
+            String pkg = getContext().getPackageName();
+            PackageInfo info = pm.getPackageInfo(pkg, 0);
+            long versionCode;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                versionCode = info.getLongVersionCode();
+            } else {
+                versionCode = info.versionCode;
+            }
+            JSObject out = new JSObject();
+            out.put("versionName", info.versionName != null ? info.versionName : "1.0.0");
+            out.put("versionCode", versionCode);
+            out.put("packageName", pkg);
+            call.resolve(out);
+        } catch (Exception e) {
+            call.reject("Unable to read app version: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void openExternalUrl(PluginCall call) {
+        String rawUrl = call.getString("url", "").trim();
+        if (rawUrl.isEmpty()) {
+            call.reject("Missing url");
+            return;
+        }
+        try {
+            Uri uri = Uri.parse(rawUrl);
+            String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase(Locale.ROOT) : "";
+            if (!"https".equals(scheme) && !"http".equals(scheme)) {
+                call.reject("Only https/http URLs are allowed");
+                return;
+            }
+            Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            JSObject out = new JSObject();
+            out.put("opened", true);
+            call.resolve(out);
+        } catch (Exception e) {
+            call.reject("Could not open link: " + e.getMessage());
+        }
     }
 
     @PluginMethod

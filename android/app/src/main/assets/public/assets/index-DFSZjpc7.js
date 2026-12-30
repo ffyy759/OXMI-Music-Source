@@ -7167,6 +7167,16 @@ const ArrowLeft = createLucideIcon("ArrowLeft", [
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
+const ArrowRight = createLucideIcon("ArrowRight", [
+  ["path", { d: "M5 12h14", key: "1ays0h" }],
+  ["path", { d: "m12 5 7 7-7 7", key: "xquz4c" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
 const ArrowUpDown = createLucideIcon("ArrowUpDown", [
   ["path", { d: "m21 16-4 4-4-4", key: "f6ql7i" }],
   ["path", { d: "M17 20V4", key: "1ejh1v" }],
@@ -7388,6 +7398,17 @@ const EllipsisVertical = createLucideIcon("EllipsisVertical", [
   ["circle", { cx: "12", cy: "12", r: "1", key: "41hilf" }],
   ["circle", { cx: "12", cy: "5", r: "1", key: "gxeob9" }],
   ["circle", { cx: "12", cy: "19", r: "1", key: "lyex9k" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const ExternalLink = createLucideIcon("ExternalLink", [
+  ["path", { d: "M15 3h6v6", key: "1q9fwt" }],
+  ["path", { d: "M10 14 21 3", key: "gplh6r" }],
+  ["path", { d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", key: "a6xqqp" }]
 ]);
 /**
  * @license lucide-react v0.469.0 - ISC
@@ -8080,6 +8101,23 @@ const Trash2 = createLucideIcon("Trash2", [
   ["path", { d: "M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2", key: "v07s0e" }],
   ["line", { x1: "10", x2: "10", y1: "11", y2: "17", key: "1uufr5" }],
   ["line", { x1: "14", x2: "14", y1: "11", y2: "17", key: "xtxkd" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const TriangleAlert = createLucideIcon("TriangleAlert", [
+  [
+    "path",
+    {
+      d: "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+      key: "wmoenq"
+    }
+  ],
+  ["path", { d: "M12 9v4", key: "juzpu7" }],
+  ["path", { d: "M12 17h.01", key: "p32p05" }]
 ]);
 /**
  * @license lucide-react v0.469.0 - ISC
@@ -64610,12 +64648,19 @@ function NotificationsScreen({
     }) }) })
   ] });
 }
+const APP_VERSION = "1.0.0";
+const APP_VERSION_CODE = 1;
+const DEFAULT_RELEASES_REPO = "ffyy759/OXMI-CHAT-Releases";
+const DEFAULT_UPDATE_MANIFEST_URL = `https://raw.githubusercontent.com/${DEFAULT_RELEASES_REPO}/main/version.json`;
+const DEFAULT_RELEASES_PAGE_URL = `https://github.com/${DEFAULT_RELEASES_REPO}/releases/latest`;
 function ProfileScreen({
   uid,
   openedViaHiddenPassword = false,
   onBack,
   onOpenChat,
-  onOpenProfile
+  onOpenProfile,
+  onCheckUpdates,
+  checkingUpdates = false
 }) {
   var _a2, _b2;
   const {
@@ -64886,6 +64931,27 @@ function ProfileScreen({
                   /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
                     /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]", children: "Appearance" }),
                     /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-slate-500 dark:text-[#94A3B8]", children: theme === "dark" ? "Dark theme active" : "Light theme active" })
+                  ] })
+                ] }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx(ChevronRight, { className: "h-4 w-4 text-slate-400" })
+              ]
+            }
+          ),
+          onCheckUpdates && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "button",
+            {
+              type: "button",
+              disabled: checkingUpdates,
+              onClick: () => {
+                void onCheckUpdates();
+              },
+              className: "flex w-full items-center justify-between gap-3 border-t border-slate-100 px-4 py-3.5 text-left transition hover:bg-slate-50 disabled:opacity-60 dark:border-[#24304A] dark:hover:bg-[#1B253D]",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3", children: [
+                  checkingUpdates ? /* @__PURE__ */ jsxRuntimeExports.jsx(RefreshCw, { className: "h-5 w-5 animate-spin text-[#7C3AED] dark:text-[#60A5FA]" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Download, { className: "h-5 w-5 text-[#7C3AED] dark:text-[#60A5FA]" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]", children: "Check for Updates" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "tabular-nums text-xs text-slate-500 dark:text-[#94A3B8]", children: checkingUpdates ? "Checking latest release..." : `Installed: v${APP_VERSION} (Build ${APP_VERSION_CODE})` })
                   ] })
                 ] }),
                 /* @__PURE__ */ jsxRuntimeExports.jsx(ChevronRight, { className: "h-4 w-4 text-slate-400" })
@@ -69414,13 +69480,458 @@ function PlayerToolButton({
     }
   );
 }
+const UPDATE_CACHE_KEY = "oxmi_update_cache_v1";
+function getNativePlugin() {
+  var _a2;
+  try {
+    if (!Capacitor.isNativePlatform()) return null;
+    const cap = window.Capacitor;
+    return ((_a2 = cap == null ? void 0 : cap.Plugins) == null ? void 0 : _a2.OxmiMusic) ?? null;
+  } catch {
+    return null;
+  }
+}
+function sanitizeExternalUrl(raw, fallback) {
+  if (typeof raw !== "string") return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.toString();
+    }
+  } catch {
+  }
+  return fallback;
+}
+function compareSemver(a, b2) {
+  const parse = (v2) => v2.trim().replace(/^v/i, "").split("-")[0].split(".").map((part) => {
+    const n = Number.parseInt(part.replace(/[^0-9]/g, ""), 10);
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+  });
+  const pa2 = parse(a);
+  const pb = parse(b2);
+  const len = Math.max(3, pa2.length, pb.length);
+  for (let i2 = 0; i2 < len; i2++) {
+    const va = pa2[i2] ?? 0;
+    const vb = pb[i2] ?? 0;
+    if (va > vb) return 1;
+    if (va < vb) return -1;
+  }
+  return 0;
+}
+async function getInstalledAppVersion() {
+  const plugin = getNativePlugin();
+  if (plugin) {
+    try {
+      const info = await plugin.getAppVersion();
+      const name2 = typeof info.versionName === "string" && info.versionName.trim() ? info.versionName.trim() : APP_VERSION;
+      const code = Number.isFinite(Number(info.versionCode)) && Number(info.versionCode) > 0 ? Math.floor(Number(info.versionCode)) : APP_VERSION_CODE;
+      return { versionName: name2, versionCode: code, isNativeAndroid: true };
+    } catch {
+    }
+  }
+  return {
+    versionName: APP_VERSION,
+    versionCode: APP_VERSION_CODE,
+    isNativeAndroid: Capacitor.isNativePlatform()
+  };
+}
+function normalizeManifest(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw;
+  const latestVersion = typeof obj.latestVersion === "string" && obj.latestVersion.trim() ? obj.latestVersion.trim() : "";
+  const latestVersionCode = Number(obj.latestVersionCode ?? 0);
+  if (!latestVersion && (!Number.isFinite(latestVersionCode) || latestVersionCode <= 0)) {
+    return null;
+  }
+  const minSupportedVersion = typeof obj.minSupportedVersion === "string" && obj.minSupportedVersion.trim() ? obj.minSupportedVersion.trim() : "1.0.0";
+  const minSupportedVersionCodeRaw = Number(obj.minSupportedVersionCode ?? 0);
+  const minSupportedVersionCode = Number.isFinite(minSupportedVersionCodeRaw) && minSupportedVersionCodeRaw > 0 ? Math.floor(minSupportedVersionCodeRaw) : 1;
+  const safeReleasePage = sanitizeExternalUrl(obj.releasePageUrl, DEFAULT_RELEASES_PAGE_URL);
+  const safeDownloadUrl = sanitizeExternalUrl(obj.downloadUrl, safeReleasePage);
+  const changelog = Array.isArray(obj.changelog) ? obj.changelog.filter((item) => typeof item === "string" && item.trim().length > 0).map((s) => s.trim()).slice(0, 12) : [];
+  return {
+    latestVersion: latestVersion || APP_VERSION,
+    latestVersionCode: Number.isFinite(latestVersionCode) && latestVersionCode > 0 ? Math.floor(latestVersionCode) : APP_VERSION_CODE,
+    minSupportedVersion,
+    minSupportedVersionCode,
+    forceUpdate: Boolean(obj.forceUpdate),
+    title: typeof obj.title === "string" && obj.title.trim() ? obj.title.trim() : `OXMI CHAT v${latestVersion || APP_VERSION} Available`,
+    releaseDate: typeof obj.releaseDate === "string" ? obj.releaseDate.trim() : void 0,
+    apkSize: typeof obj.apkSize === "string" ? obj.apkSize.trim() : void 0,
+    downloadUrl: safeDownloadUrl,
+    releasePageUrl: safeReleasePage,
+    changelog,
+    forceMessage: typeof obj.forceMessage === "string" && obj.forceMessage.trim() ? obj.forceMessage.trim() : "This version is no longer supported. Please update to the latest version to continue using OXMI CHAT."
+  };
+}
+function evaluateUpdate(current, manifest) {
+  const hasNewer = manifest.latestVersionCode > current.versionCode || compareSemver(manifest.latestVersion, current.versionName) > 0;
+  const belowMinimum = manifest.minSupportedVersionCode > current.versionCode || compareSemver(manifest.minSupportedVersion, current.versionName) > 0;
+  if (belowMinimum || manifest.forceUpdate && hasNewer) {
+    return "force";
+  }
+  if (hasNewer) {
+    return "optional";
+  }
+  return "none";
+}
+function readCachedManifest() {
+  try {
+    const raw = localStorage.getItem(UPDATE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const manifest = normalizeManifest(parsed.manifest);
+    if (!manifest) return null;
+    return {
+      manifest,
+      checkedAt: typeof parsed.checkedAt === "number" ? parsed.checkedAt : Date.now()
+    };
+  } catch {
+    return null;
+  }
+}
+function writeCachedManifest(manifest, checkedAt) {
+  try {
+    localStorage.setItem(UPDATE_CACHE_KEY, JSON.stringify({ manifest, checkedAt }));
+  } catch {
+  }
+}
+async function fetchJsonWithTimeout(url, timeoutMs = 5500) {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      cache: "no-store",
+      signal: controller.signal
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+function isStandaloneLocalCapacitor() {
+  if (!Capacitor.isNativePlatform()) return false;
+  const host = window.location.hostname;
+  return host === "localhost" || host === "127.0.0.1";
+}
+async function checkForAppUpdate() {
+  const current = await getInstalledAppVersion();
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    const cached2 = readCachedManifest();
+    if (!cached2) return null;
+    const mode = evaluateUpdate(current, cached2.manifest);
+    if (mode === "force") {
+      return {
+        mode,
+        current,
+        manifest: cached2.manifest,
+        checkedAt: cached2.checkedAt,
+        fromCache: true
+      };
+    }
+    return null;
+  }
+  const cacheBust = `t=${Date.now()}`;
+  const sep = DEFAULT_UPDATE_MANIFEST_URL.includes("?") ? "&" : "?";
+  const candidates = [`${DEFAULT_UPDATE_MANIFEST_URL}${sep}${cacheBust}`];
+  if (!isStandaloneLocalCapacitor()) {
+    candidates.push(`/api/app/version?${cacheBust}`);
+  }
+  for (const url of candidates) {
+    const raw = await fetchJsonWithTimeout(url);
+    const manifest = normalizeManifest(raw);
+    if (!manifest) continue;
+    const checkedAt = Date.now();
+    writeCachedManifest(manifest, checkedAt);
+    const mode = evaluateUpdate(current, manifest);
+    return {
+      mode,
+      current,
+      manifest,
+      checkedAt,
+      fromCache: false
+    };
+  }
+  const cached = readCachedManifest();
+  if (cached) {
+    const mode = evaluateUpdate(current, cached.manifest);
+    if (mode === "force") {
+      return {
+        mode,
+        current,
+        manifest: cached.manifest,
+        checkedAt: cached.checkedAt,
+        fromCache: true
+      };
+    }
+  }
+  return null;
+}
+async function openUpdateDownload(url) {
+  const safeUrl = sanitizeExternalUrl(url, DEFAULT_RELEASES_PAGE_URL);
+  const plugin = getNativePlugin();
+  if (plugin) {
+    try {
+      await plugin.openExternalUrl({ url: safeUrl });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+function UpdateModal({
+  update,
+  onDismissOptional,
+  onRecheck,
+  checking = false
+}) {
+  const [downloadHint, setDownloadHint] = reactExports.useState(false);
+  const isForce = update.mode === "force";
+  const { current, manifest } = update;
+  const handleDownloadClick = async (e2, url) => {
+    if (Capacitor.isNativePlatform()) {
+      e2.preventDefault();
+      const opened = await openUpdateDownload(url);
+      if (!opened) {
+        setDownloadHint(true);
+      }
+    }
+  };
+  return /* @__PURE__ */ jsxRuntimeExports.jsx(
+    "div",
+    {
+      className: `fixed inset-0 z-[9999] flex items-center justify-center p-4 pb-safe pt-safe ${isForce ? "bg-[#070A14] backdrop-blur-md" : "bg-slate-950/75 backdrop-blur-sm"}`,
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-labelledby": "oxmi-update-title",
+      children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-[#24304A] dark:bg-[#111827]", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "div",
+          {
+            className: `px-6 pb-5 pt-6 text-center ${isForce ? "bg-gradient-to-b from-red-500/15 via-red-500/5 to-transparent" : "bg-gradient-to-b from-[#7C3AED]/15 via-[#2563EB]/5 to-transparent"}`,
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "mx-auto mb-3 flex w-fit items-center justify-center", children: isForce ? /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-16 w-16 items-center justify-center rounded-2xl bg-red-500/15 text-red-500 ring-1 ring-red-500/30", children: /* @__PURE__ */ jsxRuntimeExports.jsx(TriangleAlert, { className: "h-8 w-8" }) }) : /* @__PURE__ */ jsxRuntimeExports.jsx(OxmiBrandLogo, { size: 58 }) }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "span",
+                {
+                  className: `inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide ${isForce ? "bg-red-500/15 text-red-600 dark:text-red-400" : "bg-[#7C3AED]/15 text-[#7C3AED] dark:text-[#A78BFA]"}`,
+                  children: isForce ? /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(TriangleAlert, { className: "h-3.5 w-3.5" }),
+                    "Update Required"
+                  ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(Sparkles, { className: "h-3.5 w-3.5" }),
+                    "New Update Available"
+                  ] })
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "h2",
+                {
+                  id: "oxmi-update-title",
+                  className: "mt-3 font-display text-xl font-extrabold text-slate-900 dark:text-[#F8FAFC]",
+                  children: isForce ? "Please Update OXMI CHAT" : manifest.title
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-3 inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-bold dark:border-[#24304A] dark:bg-[#151D30]", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "tabular-nums text-slate-500 dark:text-[#94A3B8]", children: [
+                  "v",
+                  current.versionName
+                ] }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx(ArrowRight, { className: "h-3.5 w-3.5 text-[#60A5FA]" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                  "span",
+                  {
+                    className: `tabular-nums ${isForce ? "text-red-500 dark:text-red-400" : "text-[#7C3AED] dark:text-[#60A5FA]"}`,
+                    children: [
+                      "v",
+                      manifest.latestVersion
+                    ]
+                  }
+                )
+              ] }),
+              (manifest.apkSize || manifest.releaseDate) && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "mt-2 text-[11px] font-medium text-slate-500 dark:text-[#94A3B8]", children: [manifest.releaseDate, manifest.apkSize].filter(Boolean).join(" · ") })
+            ]
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "max-h-[45dvh] overflow-y-auto px-6 pb-5", children: [
+          isForce && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mb-4 rounded-2xl border border-red-500/25 bg-red-500/10 p-3.5 text-xs leading-relaxed text-red-700 dark:text-red-300", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "font-semibold", children: manifest.forceMessage }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "mt-1 opacity-85", children: [
+              "Minimum supported version: v",
+              manifest.minSupportedVersion,
+              " (Build",
+              " ",
+              manifest.minSupportedVersionCode,
+              ")"
+            ] })
+          ] }),
+          manifest.changelog.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-[#94A3B8]", children: "What's New" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("ul", { className: "space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-[#24304A] dark:bg-[#151D30]", children: manifest.changelog.map((line, idx) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "li",
+              {
+                className: "flex items-start gap-2.5 text-xs leading-relaxed text-slate-700 dark:text-[#CBD5E1]",
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(CircleCheck, { className: "mt-0.5 h-3.5 w-3.5 shrink-0 text-[#22C55E]" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: line })
+                ]
+              },
+              `${idx}-${line.slice(0, 12)}`
+            )) })
+          ] }),
+          downloadHint && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "mt-3 rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300", children: [
+            "Browser could not open automatically. Please open: ",
+            manifest.releasePageUrl
+          ] })
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-2.5 border-t border-slate-200 bg-slate-50/70 px-6 py-4 dark:border-[#24304A] dark:bg-[#0B0F1B]/70", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "a",
+            {
+              href: manifest.downloadUrl,
+              target: "_blank",
+              rel: "noopener noreferrer",
+              onClick: (e2) => {
+                void handleDownloadClick(e2, manifest.downloadUrl);
+              },
+              className: "inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl oxmi-brand-gradient px-5 text-sm font-bold text-white shadow-lg shadow-[#7C3AED]/25 transition hover:opacity-95 active:scale-[0.99]",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(Download, { className: "h-4.5 w-4.5" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
+                  "Update Now (v",
+                  manifest.latestVersion,
+                  ")"
+                ] })
+              ]
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex items-center gap-2", children: isForce ? /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "button",
+              {
+                type: "button",
+                disabled: checking,
+                onClick: () => {
+                  void onRecheck();
+                },
+                className: "inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1] dark:hover:bg-[#1B253D]",
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(RefreshCw, { className: `h-3.5 w-3.5 ${checking ? "animate-spin" : ""}` }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: checking ? "Checking..." : "Check Again" })
+                ]
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "a",
+              {
+                href: manifest.releasePageUrl,
+                target: "_blank",
+                rel: "noopener noreferrer",
+                onClick: (e2) => {
+                  void handleDownloadClick(e2, manifest.releasePageUrl);
+                },
+                className: "inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 transition hover:bg-slate-100 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1] dark:hover:bg-[#1B253D]",
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(ExternalLink, { className: "h-3.5 w-3.5" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "Releases" })
+                ]
+              }
+            )
+          ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "button",
+              {
+                type: "button",
+                onClick: onDismissOptional,
+                className: "inline-flex min-h-[42px] flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 transition hover:bg-slate-100 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1] dark:hover:bg-[#1B253D]",
+                children: "Later"
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "a",
+              {
+                href: manifest.releasePageUrl,
+                target: "_blank",
+                rel: "noopener noreferrer",
+                onClick: (e2) => {
+                  void handleDownloadClick(e2, manifest.releasePageUrl);
+                },
+                className: "inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 transition hover:bg-slate-100 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1] dark:hover:bg-[#1B253D]",
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(ExternalLink, { className: "h-3.5 w-3.5" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "All Releases" })
+                ]
+              }
+            )
+          ] }) })
+        ] })
+      ] })
+    }
+  );
+}
 function AppShell() {
-  const { authReady, currentUid, unreadChatsCount, unreadNotifsCount, toast, dismissToast } = useOxmi();
+  const { authReady, currentUid, unreadChatsCount, unreadNotifsCount, toast, dismissToast, showToast } = useOxmi();
   const [tab, setTab] = reactExports.useState(
     () => typeof navigator !== "undefined" && !navigator.onLine ? "music" : "home"
   );
   const [overlay, setOverlay] = reactExports.useState(null);
   const [activeChat, setActiveChat] = reactExports.useState(null);
+  const [updateInfo, setUpdateInfo] = reactExports.useState(null);
+  const [dismissedOptional, setDismissedOptional] = reactExports.useState(false);
+  const [checkingUpdate, setCheckingUpdate] = reactExports.useState(false);
+  const runUpdateCheck = reactExports.useCallback(
+    async (manual = false) => {
+      setCheckingUpdate(true);
+      try {
+        const res = await checkForAppUpdate();
+        if (res) {
+          setUpdateInfo(res);
+          if (res.mode === "optional" && manual) {
+            setDismissedOptional(false);
+          } else if (res.mode === "none" && manual) {
+            showToast(`You are on the latest version (v${res.current.versionName})`, "success");
+          }
+        } else if (manual) {
+          showToast("Could not check for updates right now. Check your internet.", "info");
+        }
+      } finally {
+        setCheckingUpdate(false);
+      }
+    },
+    [showToast]
+  );
+  reactExports.useEffect(() => {
+    void runUpdateCheck(false);
+    const onOnline = () => {
+      void runUpdateCheck(false);
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [runUpdateCheck]);
+  const forceUpdateActive = (updateInfo == null ? void 0 : updateInfo.mode) === "force";
+  const showOptionalUpdate = (updateInfo == null ? void 0 : updateInfo.mode) === "optional" && !dismissedOptional;
+  if (forceUpdateActive && updateInfo) {
+    return /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        UpdateModal,
+        {
+          update: updateInfo,
+          onDismissOptional: () => {
+          },
+          onRecheck: () => runUpdateCheck(true),
+          checking: checkingUpdate
+        }
+      ),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(ToastBanner, { toast, onDismiss: dismissToast })
+    ] });
+  }
   if (!authReady) {
     return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex min-h-dvh flex-col items-center justify-center gap-5 bg-[#F8FAFC] px-6 dark:bg-[#070A14]", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsx(OxmiBrandLogo, { size: 72, showWordmark: true, axis: "vertical" }),
@@ -69430,6 +69941,15 @@ function AppShell() {
   if (!currentUid) {
     return /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
       /* @__PURE__ */ jsxRuntimeExports.jsx(AuthScreen, {}),
+      showOptionalUpdate && updateInfo && /* @__PURE__ */ jsxRuntimeExports.jsx(
+        UpdateModal,
+        {
+          update: updateInfo,
+          onDismissOptional: () => setDismissedOptional(true),
+          onRecheck: () => runUpdateCheck(true),
+          checking: checkingUpdate
+        }
+      ),
       /* @__PURE__ */ jsxRuntimeExports.jsx(ToastBanner, { toast, onDismiss: dismissToast })
     ] });
   }
@@ -69568,7 +70088,9 @@ function AppShell() {
         {
           uid: currentUid,
           onOpenChat: (chatId, peerUid) => openChat(chatId, peerUid, false),
-          onOpenProfile: (uid) => openProfile(uid, false)
+          onOpenProfile: (uid) => openProfile(uid, false),
+          onCheckUpdates: () => runUpdateCheck(true),
+          checkingUpdates: checkingUpdate
         }
       ) }),
       /* @__PURE__ */ jsxRuntimeExports.jsx(MusicMiniPlayer, {}),
@@ -69596,6 +70118,15 @@ function AppShell() {
       }) })
     ] }),
     /* @__PURE__ */ jsxRuntimeExports.jsx(FullPlayerModal, {}),
+    showOptionalUpdate && updateInfo && /* @__PURE__ */ jsxRuntimeExports.jsx(
+      UpdateModal,
+      {
+        update: updateInfo,
+        onDismissOptional: () => setDismissedOptional(true),
+        onRecheck: () => runUpdateCheck(true),
+        checking: checkingUpdate
+      }
+    ),
     /* @__PURE__ */ jsxRuntimeExports.jsx(ToastBanner, { toast, onDismiss: dismissToast })
   ] });
 }

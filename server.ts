@@ -1,4 +1,5 @@
 import express from 'express';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ytSearch from 'yt-search';
@@ -988,6 +989,18 @@ async function startServer() {
       } else {
         res.end();
       }
+    }
+  });
+
+  app.get('/api/app/version', async (_req, res) => {
+    try {
+      const candidatePath = path.join(__dirname, 'public', 'version.json');
+      const raw = await fs.readFile(candidatePath, 'utf-8');
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(parsed);
+    } catch {
+      res.status(404).json({ error: 'Version manifest not found' });
     }
   });
 

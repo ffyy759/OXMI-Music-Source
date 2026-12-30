@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Bell, Home, Loader2, MessageSquare, Music2, Search, User, X } from 'lucide-react';
 import { MusicProvider } from './context/MusicContext';
 import { OxmiProvider, useOxmi } from './context/OxmiContext';
@@ -10,6 +10,8 @@ import { NotificationsScreen } from './screens/NotificationsScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { FullPlayerModal, MusicMiniPlayer, MusicScreen } from './screens/MusicScreen';
 import { OxmiBrandLogo } from './components/Common';
+import { UpdateModal } from './components/UpdateModal';
+import { checkForAppUpdate, type UpdateCheckResult } from './services/updateChecker';
 
 type Tab = 'home' | 'chats' | 'music' | 'profile';
 type OverlayView =
@@ -19,7 +21,7 @@ type OverlayView =
   | { type: 'profile'; uid: string; hidden?: boolean };
 
 function AppShell() {
-  const { authReady, currentUid, unreadChatsCount, unreadNotifsCount, toast, dismissToast } = useOxmi();
+  const { authReady, currentUid, unreadChatsCount, unreadNotifsCount, toast, dismissToast, showToast } = useOxmi();
 
   const [tab, setTab] = useState<Tab>(() =>
     typeof navigator !== 'undefined' && !navigator.onLine ? 'music' : 'home'
@@ -30,6 +32,57 @@ function AppShell() {
     peerUid: string;
     unlocked: boolean;
   } | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [dismissedOptional, setDismissedOptional] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+
+  const runUpdateCheck = useCallback(
+    async (manual = false) => {
+      setCheckingUpdate(true);
+      try {
+        const res = await checkForAppUpdate();
+        if (res) {
+          setUpdateInfo(res);
+          if (res.mode === 'optional' && manual) {
+            setDismissedOptional(false);
+          } else if (res.mode === 'none' && manual) {
+            showToast(`You are on the latest version (v${res.current.versionName})`, 'success');
+          }
+        } else if (manual) {
+          showToast('Could not check for updates right now. Check your internet.', 'info');
+        }
+      } finally {
+        setCheckingUpdate(false);
+      }
+    },
+    [showToast]
+  );
+
+  useEffect(() => {
+    void runUpdateCheck(false);
+    const onOnline = () => {
+      void runUpdateCheck(false);
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [runUpdateCheck]);
+
+  const forceUpdateActive = updateInfo?.mode === 'force';
+  const showOptionalUpdate = updateInfo?.mode === 'optional' && !dismissedOptional;
+
+  if (forceUpdateActive && updateInfo) {
+    return (
+      <>
+        <UpdateModal
+          update={updateInfo}
+          onDismissOptional={() => {}}
+          onRecheck={() => runUpdateCheck(true)}
+          checking={checkingUpdate}
+        />
+        <ToastBanner toast={toast} onDismiss={dismissToast} />
+      </>
+    );
+  }
 
   if (!authReady) {
     return (
@@ -44,6 +97,14 @@ function AppShell() {
     return (
       <>
         <AuthScreen />
+        {showOptionalUpdate && updateInfo && (
+          <UpdateModal
+            update={updateInfo}
+            onDismissOptional={() => setDismissedOptional(true)}
+            onRecheck={() => runUpdateCheck(true)}
+            checking={checkingUpdate}
+          />
+        )}
         <ToastBanner toast={toast} onDismiss={dismissToast} />
       </>
     );
@@ -210,6 +271,8 @@ function AppShell() {
               uid={currentUid}
               onOpenChat={(chatId, peerUid) => openChat(chatId, peerUid, false)}
               onOpenProfile={(uid) => openProfile(uid, false)}
+              onCheckUpdates={() => runUpdateCheck(true)}
+              checkingUpdates={checkingUpdate}
             />
           )}
         </main>
@@ -251,6 +314,14 @@ function AppShell() {
       </div>
 
       <FullPlayerModal />
+      {showOptionalUpdate && updateInfo && (
+        <UpdateModal
+          update={updateInfo}
+          onDismissOptional={() => setDismissedOptional(true)}
+          onRecheck={() => runUpdateCheck(true)}
+          checking={checkingUpdate}
+        />
+      )}
       <ToastBanner toast={toast} onDismiss={dismissToast} />
     </div>
   );

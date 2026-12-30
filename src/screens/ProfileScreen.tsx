@@ -4,6 +4,7 @@ import {
   Ban,
   Camera,
   ChevronRight,
+  Download,
   Edit3,
   EyeOff,
   Loader2,
@@ -11,6 +12,7 @@ import {
   LogOut,
   MessageSquare,
   Moon,
+  RefreshCw,
   Shield,
   Sun,
   UserCheck,
@@ -18,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useOxmi } from '../context/OxmiContext';
 import { APP_CONSTANTS } from '../types/models';
+import { APP_VERSION, APP_VERSION_CODE } from '../config/appVersion';
 import { DateFormatter, Validators } from '../utils/helpers';
 import { EmptyState, OxmiAvatar } from '../components/Common';
 import { PasswordModal } from '../components/SecurityModal';
@@ -30,12 +33,16 @@ export function ProfileScreen({
   onBack,
   onOpenChat,
   onOpenProfile,
+  onCheckUpdates,
+  checkingUpdates = false,
 }: {
   uid: string;
   openedViaHiddenPassword?: boolean;
   onBack?: () => void;
   onOpenChat: (chatId: string, peerUid: string) => void;
   onOpenProfile: (uid: string) => void;
+  onCheckUpdates?: () => Promise<void> | void;
+  checkingUpdates?: boolean;
 }) {
   const {
     db,
@@ -339,6 +346,35 @@ export function ProfileScreen({
                 </div>
                 <ChevronRight className="h-4 w-4 text-slate-400" />
               </button>
+              {onCheckUpdates && (
+                <button
+                  type="button"
+                  disabled={checkingUpdates}
+                  onClick={() => {
+                    void onCheckUpdates();
+                  }}
+                  className="flex w-full items-center justify-between gap-3 border-t border-slate-100 px-4 py-3.5 text-left transition hover:bg-slate-50 disabled:opacity-60 dark:border-[#24304A] dark:hover:bg-[#1B253D]"
+                >
+                  <div className="flex items-center gap-3">
+                    {checkingUpdates ? (
+                      <RefreshCw className="h-5 w-5 animate-spin text-[#7C3AED] dark:text-[#60A5FA]" />
+                    ) : (
+                      <Download className="h-5 w-5 text-[#7C3AED] dark:text-[#60A5FA]" />
+                    )}
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                        Check for Updates
+                      </p>
+                      <p className="tabular-nums text-xs text-slate-500 dark:text-[#94A3B8]">
+                        {checkingUpdates
+                          ? 'Checking latest release...'
+                          : `Installed: v${APP_VERSION} (Build ${APP_VERSION_CODE})`}
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-slate-400" />
+                </button>
+              )}
             </div>
 
             <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-[#24304A] dark:bg-[#151D30]">
