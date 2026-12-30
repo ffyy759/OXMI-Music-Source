@@ -1110,6 +1110,10 @@
     flex: 1;
   }
 
+  .flex-\[2\] {
+    flex: 2;
+  }
+
   .shrink-0 {
     flex-shrink: 0;
   }
@@ -1481,6 +1485,10 @@
 
   .border-\[\#7C3AED\]\/30 {
     border-color: oklab(54.1337% .0963843 -.226968 / .3);
+  }
+
+  .border-\[\#7C3AED\]\/35 {
+    border-color: oklab(54.1337% .0963843 -.226968 / .35);
   }
 
   .border-\[\#7C3AED\]\/40 {
@@ -3179,6 +3187,10 @@
 
   .active\:scale-\[0\.99\]:active {
     scale: .99;
+  }
+
+  .active\:bg-\[\#7C3AED\]\/20:active {
+    background-color: oklab(54.1337% .0963843 -.226968 / .2);
   }
 
   .active\:bg-red-500\/5:active {

@@ -372,6 +372,7 @@ export interface MusicContextValue {
   resetStats: () => void;
 
   setSleepTimer: (mode: SleepTimerMode, minutes?: number) => void;
+  setSleepTimerAt: (timestampMs: number) => void;
   updateSettings: (partial: Partial<MusicSettings>) => void;
 }
 
@@ -2560,10 +2561,17 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const setSleepTimer = useCallback((mode: SleepTimerMode, minutes = 30) => {
     setSleepMode(mode);
     if (mode === 'minutes') {
-      setSleepEndsAt(Date.now() + minutes * 60 * 1000);
+      const safeMinutes = Math.max(1, Math.min(720, minutes));
+      setSleepEndsAt(Date.now() + safeMinutes * 60 * 1000);
     } else {
       setSleepEndsAt(null);
     }
+  }, []);
+
+  const setSleepTimerAt = useCallback((timestampMs: number) => {
+    const safeTs = Math.max(Date.now() + 10_000, timestampMs);
+    setSleepMode('minutes');
+    setSleepEndsAt(safeTs);
   }, []);
 
   const updateSettings = useCallback((partial: Partial<MusicSettings>) => {
@@ -2677,6 +2685,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         restoreBackupSnapshot,
         resetStats,
         setSleepTimer,
+        setSleepTimerAt,
         updateSettings,
       }}
     >

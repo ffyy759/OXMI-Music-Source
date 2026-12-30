@@ -120,9 +120,24 @@ function normalize(str: string): string {
     .trim();
 }
 
+function isLikelyLabelChannel(raw: string): boolean {
+  const n = normalize(raw);
+  if (!n || n.length < 2) return true;
+  return [
+    't series', 'tseries', 'zee music', 'sony music', 'saregama', 'yrf',
+    'tips official', 'tips music', 'speed records', 'white hill', 'desi melodies',
+    'vevo', 'music company', 'entertainment', 'productions', 'studios', 'films',
+    'records', 'youtube music', 'youtube', 'unknown', 'various artists', 'topic',
+  ].some((p) => n === p || n.includes(p));
+}
+
 function coreTitleOf(rawTitle: string): string {
-  const stripped = rawTitle.replace(/[\(\[][^\)\]]*[\)\]]/g, ' ');
-  return normalize(stripped) || normalize(rawTitle);
+  const firstPipe = rawTitle.split(/\s*(?:\||•|\/\/)\s*/)[0] ?? rawTitle;
+  const stripped = firstPipe
+    .replace(/[\(\[][^\)\]]*[\)\]]/g, ' ')
+    .replace(/\b(official music video|official lyric video|official video|official audio|full video song|full audio song|lyrical video|video song|audio song|full video|full audio|full song|lyric video|with lyrics|lyrics|lyrical|4k|hd|uhd|new song|latest song)\b/gi, ' ')
+    .replace(/\s*-\s*(from|single|remastered|official|full|lyrical|video|audio).*$/i, ' ');
+  return normalize(stripped) || normalize(firstPipe) || normalize(rawTitle);
 }
 
 function splitArtists(rawArtist: string): string[] {
@@ -308,7 +323,7 @@ async function resolveViaServer(song: MusicSong): Promise<ResolvedTrack | null> 
 export async function resolveViaAudius(song: MusicSong): Promise<ResolvedTrack | null> {
   try {
     const coreTitle = coreTitleOf(song.title);
-    const artists = splitArtists(song.artist);
+    const artists = splitArtists(song.artist).filter((a) => !isLikelyLabelChannel(a));
     const primaryArtist = artists[0] ?? '';
     const q = `${coreTitle} ${primaryArtist}`.trim();
     if (!q) return null;
@@ -332,19 +347,18 @@ export async function resolveViaAudius(song: MusicSong): Promise<ResolvedTrack |
       const it = normalize(item.title ?? '');
       const ia = normalize(item.user?.name ?? '');
 
-      for (const kw of ['remix', 'slowed', 'reverb', 'cover', 'mashup', '8d', 'sped up']) {
+      for (const kw of ['remix', 'slowed', 'reverb', 'cover', 'mashup', '8d', 'sped up', 'karaoke', 'nightcore']) {
         if (it.includes(kw) && !req.includes(kw)) return false;
       }
 
       const titleHit = coreTitle.length >= 3 && it.includes(coreTitle);
-      const artistHit = artists.some((a) => {
-        if (a.length < 3) return false;
-        return it.includes(a) || ia.includes(a);
-      });
+      const artistHit =
+        artists.length === 0 ||
+        artists.some((a) => a.length >= 3 && (it.includes(a) || ia.includes(a)));
       const durationOk =
         !song.durationSeconds ||
         song.durationSeconds <= 30 ||
-        Math.abs(item.duration - song.durationSeconds) <= 25;
+        Math.abs(item.duration - song.durationSeconds) <= 30;
 
       return titleHit && artistHit && durationOk;
     });
@@ -571,12 +585,11 @@ export async function resolveDownloadableAudioCandidates(
   push(await resolveAudioViaNativeCapacitor(song, quality));
 
   // 2) Server JioSaavn/Audius full-track resolver (works in web & hosted APK)
-  if (candidates.length === 0) {
-    push(await resolveAudioViaServerApi(song, quality));
-  }
+  push(await resolveAudioViaServerApi(song, quality));
 
-  // 3) Direct browser-safe Audius full-track fallback
-  if (candidates.length === 0) {
+  // 3) Direct browser-safe Audius full-track fallback (always added as backup if primary stream fails!)
+  const hasAudius = candidates.some((c) => c.source === 'audius');
+  if (!hasAudius) {
     const audius = await resolveViaAudius(song);
     if (audius?.streamUrl) {
       push({
@@ -588,17 +601,15 @@ export async function resolveDownloadableAudioCandidates(
     }
   }
 
-  // 4) Last resort: iTunes 30s preview (clearly flagged as preview_audio in UI)
-  if (candidates.length === 0) {
-    const previewUrl = await resolveItunesPreviewBySearch(song);
-    if (previewUrl) {
-      push({
-        source: 'preview',
-        streamUrl: previewUrl,
-        mimeType: 'audio/mp4',
-        durationSeconds: 30,
-      });
-    }
+  // 4) Last resort fallback: iTunes 30s preview (clearly flagged as preview_audio in UI)
+  const previewUrl = await resolveItunesPreviewBySearch(song);
+  if (previewUrl) {
+    push({
+      source: 'preview',
+      streamUrl: previewUrl,
+      mimeType: 'audio/mp4',
+      durationSeconds: 30,
+    });
   }
 
   return candidates;

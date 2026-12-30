@@ -9208,9 +9208,39 @@ function saveCache(key, value) {
 function normalize(str) {
   return str.toLowerCase().replace(/['"`’‘“”]/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 }
+function isLikelyLabelChannel(raw) {
+  const n = normalize(raw);
+  if (!n || n.length < 2) return true;
+  return [
+    "t series",
+    "tseries",
+    "zee music",
+    "sony music",
+    "saregama",
+    "yrf",
+    "tips official",
+    "tips music",
+    "speed records",
+    "white hill",
+    "desi melodies",
+    "vevo",
+    "music company",
+    "entertainment",
+    "productions",
+    "studios",
+    "films",
+    "records",
+    "youtube music",
+    "youtube",
+    "unknown",
+    "various artists",
+    "topic"
+  ].some((p2) => n === p2 || n.includes(p2));
+}
 function coreTitleOf(rawTitle) {
-  const stripped = rawTitle.replace(/[\(\[][^\)\]]*[\)\]]/g, " ");
-  return normalize(stripped) || normalize(rawTitle);
+  const firstPipe = rawTitle.split(/\s*(?:\||•|\/\/)\s*/)[0] ?? rawTitle;
+  const stripped = firstPipe.replace(/[\(\[][^\)\]]*[\)\]]/g, " ").replace(/\b(official music video|official lyric video|official video|official audio|full video song|full audio song|lyrical video|video song|audio song|full video|full audio|full song|lyric video|with lyrics|lyrics|lyrical|4k|hd|uhd|new song|latest song)\b/gi, " ").replace(/\s*-\s*(from|single|remastered|official|full|lyrical|video|audio).*$/i, " ");
+  return normalize(stripped) || normalize(firstPipe) || normalize(rawTitle);
 }
 function splitArtists(rawArtist) {
   return rawArtist.split(/,|&|\/|\bfeat\.?\b|\bfeaturing\b|\bft\.?\b|\bx\b/i).map((p2) => normalize(p2)).filter((p2) => p2.length >= 2 && !STOP_WORDS.has(p2));
@@ -9277,7 +9307,7 @@ async function resolveViaServer(song) {
 async function resolveViaAudius(song) {
   try {
     const coreTitle = coreTitleOf(song.title);
-    const artists = splitArtists(song.artist);
+    const artists = splitArtists(song.artist).filter((a) => !isLikelyLabelChannel(a));
     const primaryArtist = artists[0] ?? "";
     const q = `${coreTitle} ${primaryArtist}`.trim();
     if (!q) return null;
@@ -9292,15 +9322,12 @@ async function resolveViaAudius(song) {
       if (!item.id || !item.duration || item.duration < 60) return false;
       const it = normalize(item.title ?? "");
       const ia = normalize(((_a2 = item.user) == null ? void 0 : _a2.name) ?? "");
-      for (const kw of ["remix", "slowed", "reverb", "cover", "mashup", "8d", "sped up"]) {
+      for (const kw of ["remix", "slowed", "reverb", "cover", "mashup", "8d", "sped up", "karaoke", "nightcore"]) {
         if (it.includes(kw) && !req.includes(kw)) return false;
       }
       const titleHit = coreTitle.length >= 3 && it.includes(coreTitle);
-      const artistHit = artists.some((a) => {
-        if (a.length < 3) return false;
-        return it.includes(a) || ia.includes(a);
-      });
-      const durationOk = !song.durationSeconds || song.durationSeconds <= 30 || Math.abs(item.duration - song.durationSeconds) <= 25;
+      const artistHit = artists.length === 0 || artists.some((a) => a.length >= 3 && (it.includes(a) || ia.includes(a)));
+      const durationOk = !song.durationSeconds || song.durationSeconds <= 30 || Math.abs(item.duration - song.durationSeconds) <= 30;
       return titleHit && artistHit && durationOk;
     });
     if (!match) return null;
@@ -9469,10 +9496,9 @@ async function resolveDownloadableAudioCandidates(song, quality = "auto") {
     candidates.push(item);
   };
   push(await resolveAudioViaNativeCapacitor(song, quality));
-  if (candidates.length === 0) {
-    push(await resolveAudioViaServerApi(song, quality));
-  }
-  if (candidates.length === 0) {
+  push(await resolveAudioViaServerApi(song, quality));
+  const hasAudius = candidates.some((c) => c.source === "audius");
+  if (!hasAudius) {
     const audius = await resolveViaAudius(song);
     if (audius == null ? void 0 : audius.streamUrl) {
       push({
@@ -9483,16 +9509,14 @@ async function resolveDownloadableAudioCandidates(song, quality = "auto") {
       });
     }
   }
-  if (candidates.length === 0) {
-    const previewUrl = await resolveItunesPreviewBySearch(song);
-    if (previewUrl) {
-      push({
-        source: "preview",
-        streamUrl: previewUrl,
-        mimeType: "audio/mp4",
-        durationSeconds: 30
-      });
-    }
+  const previewUrl = await resolveItunesPreviewBySearch(song);
+  if (previewUrl) {
+    push({
+      source: "preview",
+      streamUrl: previewUrl,
+      mimeType: "audio/mp4",
+      durationSeconds: 30
+    });
   }
   return candidates;
 }
@@ -11982,10 +12006,16 @@ function MusicProvider({ children }) {
   const setSleepTimer = reactExports.useCallback((mode, minutes = 30) => {
     setSleepMode(mode);
     if (mode === "minutes") {
-      setSleepEndsAt(Date.now() + minutes * 60 * 1e3);
+      const safeMinutes = Math.max(1, Math.min(720, minutes));
+      setSleepEndsAt(Date.now() + safeMinutes * 60 * 1e3);
     } else {
       setSleepEndsAt(null);
     }
+  }, []);
+  const setSleepTimerAt = reactExports.useCallback((timestampMs) => {
+    const safeTs = Math.max(Date.now() + 1e4, timestampMs);
+    setSleepMode("minutes");
+    setSleepEndsAt(safeTs);
   }, []);
   const updateSettings = reactExports.useCallback((partial) => {
     setSettings((prev) => {
@@ -12097,6 +12127,7 @@ function MusicProvider({ children }) {
         restoreBackupSnapshot,
         resetStats,
         setSleepTimer,
+        setSleepTimerAt,
         updateSettings
       },
       children
@@ -68948,6 +68979,7 @@ function FullPlayerModal() {
     sleepMode,
     sleepEndsAt,
     setSleepTimer,
+    setSleepTimerAt,
     getLyricsFor,
     getLyricsOffset,
     setLyricsOffset
@@ -68957,11 +68989,25 @@ function FullPlayerModal() {
   const [lyricsFullscreen, setLyricsFullscreen] = reactExports.useState(false);
   const [showQueue, setShowQueue] = reactExports.useState(false);
   const [showSleep, setShowSleep] = reactExports.useState(false);
+  const [sleepCustomOpen, setSleepCustomOpen] = reactExports.useState(false);
+  const [sleepCustomTab, setSleepCustomTab] = reactExports.useState("duration");
+  const [customHours, setCustomHours] = reactExports.useState(0);
+  const [customMinutes, setCustomMinutes] = reactExports.useState(25);
+  const [customClockTime, setCustomClockTime] = reactExports.useState(() => {
+    const d = new Date(Date.now() + 30 * 60 * 1e3);
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  });
+  const [nowTick, setNowTick] = reactExports.useState(() => Date.now());
   const [eqOpen, setEqOpen] = reactExports.useState(false);
   const [lyricsEditorOpen, setLyricsEditorOpen] = reactExports.useState(false);
   const [playlistPickOpen, setPlaylistPickOpen] = reactExports.useState(false);
   const [lyricsRaw, setLyricsRaw] = reactExports.useState(null);
   const [lyricsLoading, setLyricsLoading] = reactExports.useState(false);
+  reactExports.useEffect(() => {
+    if (sleepMode !== "minutes" || !sleepEndsAt) return;
+    const id = window.setInterval(() => setNowTick(Date.now()), 1e3);
+    return () => window.clearInterval(id);
+  }, [sleepMode, sleepEndsAt]);
   const lyricsForIdRef = reactExports.useRef(null);
   const lyricsReqSeqRef = reactExports.useRef(0);
   const ytContainerRef = reactExports.useRef(null);
@@ -69028,7 +69074,15 @@ function FullPlayerModal() {
     }
   }
   const sourceBadge = playbackSource === "local" ? "Local File" : playbackSource === "offline_download" ? "Offline Full" : playbackSource === "offline_cache" ? "Cached Offline" : playbackSource === "youtube" ? "YouTube Full" : playbackSource === "jiosaavn" ? "Full Audio (AAC)" : playbackSource === "audius" ? "Full Audio" : playbackSource === "preview" ? "30s Preview" : "Offline";
-  const sleepLabel = sleepMode === "off" ? "Sleep" : sleepMode === "endOfTrack" ? "End" : sleepEndsAt ? `${Math.max(1, Math.ceil((sleepEndsAt - Date.now()) / 6e4))}m` : "Timer";
+  const sleepRemainingSec = sleepMode === "minutes" && sleepEndsAt ? Math.max(0, Math.ceil((sleepEndsAt - nowTick) / 1e3)) : 0;
+  const formatCountdown = (sec) => {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor(sec % 3600 / 60);
+    const s = sec % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    return `${m}:${String(s).padStart(2, "0")}`;
+  };
+  const sleepLabel = sleepMode === "off" ? "Sleep" : sleepMode === "endOfTrack" ? "End" : sleepEndsAt ? sleepRemainingSec >= 3600 ? `${Math.floor(sleepRemainingSec / 3600)}h${Math.floor(sleepRemainingSec % 3600 / 60)}m` : `${Math.max(1, Math.ceil(sleepRemainingSec / 60))}m` : "Timer";
   return /* @__PURE__ */ jsxRuntimeExports.jsxs(
     "div",
     {
@@ -69401,30 +69455,213 @@ function FullPlayerModal() {
             )) })
           ] })
         ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(AndroidSheet, { open: showSleep, onClose: () => setShowSleep(false), title: "Sleep Timer", subtitle: "Music pauses automatically when the timer ends.", children: /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "space-y-1", children: [
-          { mode: "off", label: "Off" },
-          { mode: "minutes", minutes: 15, label: "15 minutes" },
-          { mode: "minutes", minutes: 30, label: "30 minutes" },
-          { mode: "minutes", minutes: 45, label: "45 minutes" },
-          { mode: "minutes", minutes: 60, label: "60 minutes" },
-          { mode: "endOfTrack", label: "End of track" }
-        ].map((opt) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
-          "button",
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          AndroidSheet,
           {
-            type: "button",
-            onClick: () => {
-              setSleepTimer(opt.mode, opt.minutes);
+            open: showSleep,
+            onClose: () => {
               setShowSleep(false);
-              showToast(`Sleep timer: ${opt.label}`, "info");
+              setSleepCustomOpen(false);
             },
-            className: "flex min-h-[48px] w-full items-center justify-between rounded-2xl px-4 text-sm font-semibold text-slate-800 active:bg-slate-100 dark:text-[#F8FAFC] dark:active:bg-[#1B253D]",
-            children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: opt.label }),
-              (opt.mode === "off" && sleepMode === "off" || opt.mode === "endOfTrack" && sleepMode === "endOfTrack") && /* @__PURE__ */ jsxRuntimeExports.jsx(Check, { className: "h-4 w-4 text-[#7C3AED]" })
-            ]
-          },
-          opt.label
-        )) }) }),
+            title: "Sleep Timer",
+            subtitle: sleepMode === "minutes" && sleepEndsAt ? `Music stops in ${formatCountdown(sleepRemainingSec)}` : sleepMode === "endOfTrack" ? "Music stops after the current track" : "Music pauses automatically when the timer ends.",
+            children: !sleepCustomOpen ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
+              [
+                { mode: "off", label: "Off" },
+                { mode: "minutes", minutes: 15, label: "15 minutes" },
+                { mode: "minutes", minutes: 30, label: "30 minutes" },
+                { mode: "minutes", minutes: 45, label: "45 minutes" },
+                { mode: "minutes", minutes: 60, label: "60 minutes" },
+                { mode: "endOfTrack", label: "End of track" }
+              ].map((opt) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => {
+                    setSleepTimer(opt.mode, opt.minutes);
+                    setShowSleep(false);
+                    showToast(`Sleep timer: ${opt.label}`, "info");
+                  },
+                  className: "flex min-h-[48px] w-full items-center justify-between rounded-2xl px-4 text-sm font-semibold text-slate-800 active:bg-slate-100 dark:text-[#F8FAFC] dark:active:bg-[#1B253D]",
+                  children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: opt.label }),
+                    (opt.mode === "off" && sleepMode === "off" || opt.mode === "endOfTrack" && sleepMode === "endOfTrack") && /* @__PURE__ */ jsxRuntimeExports.jsx(Check, { className: "h-4 w-4 text-[#7C3AED]" })
+                  ]
+                },
+                opt.label
+              )),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => setSleepCustomOpen(true),
+                  className: "mt-1 flex min-h-[50px] w-full items-center justify-between rounded-2xl border border-[#7C3AED]/35 bg-[#7C3AED]/10 px-4 text-sm font-bold text-[#7C3AED] active:bg-[#7C3AED]/20 dark:text-[#A78BFA]",
+                  children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "Custom time..." }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "tabular-nums text-xs opacity-85", children: sleepMode === "minutes" && sleepEndsAt ? formatCountdown(sleepRemainingSec) : "Set" })
+                  ]
+                }
+              )
+            ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 p-1 dark:bg-[#151D30]", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => setSleepCustomTab("duration"),
+                    className: `min-h-[38px] rounded-xl text-xs font-bold transition ${sleepCustomTab === "duration" ? "bg-white text-slate-900 shadow-sm dark:bg-[#24304A] dark:text-white" : "text-slate-500 dark:text-[#94A3B8]"}`,
+                    children: "After Duration"
+                  }
+                ),
+                /* @__PURE__ */ jsxRuntimeExports.jsx(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => setSleepCustomTab("clock"),
+                    className: `min-h-[38px] rounded-xl text-xs font-bold transition ${sleepCustomTab === "clock" ? "bg-white text-slate-900 shadow-sm dark:bg-[#24304A] dark:text-white" : "text-slate-500 dark:text-[#94A3B8]"}`,
+                    children: "At Clock Time"
+                  }
+                )
+              ] }),
+              sleepCustomTab === "duration" ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-3.5", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid grid-cols-2 gap-3", children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("label", { className: "block", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "mb-1 block text-xs font-semibold text-slate-500 dark:text-[#94A3B8]", children: "Hours" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(
+                      "input",
+                      {
+                        type: "number",
+                        min: 0,
+                        max: 12,
+                        value: customHours,
+                        onChange: (e2) => setCustomHours(Math.max(0, Math.min(12, Number(e2.target.value) || 0))),
+                        className: "tabular-nums min-h-[48px] w-full rounded-2xl border border-slate-200 bg-slate-50 px-3.5 text-center text-lg font-extrabold text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-white"
+                      }
+                    )
+                  ] }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("label", { className: "block", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "mb-1 block text-xs font-semibold text-slate-500 dark:text-[#94A3B8]", children: "Minutes" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(
+                      "input",
+                      {
+                        type: "number",
+                        min: 0,
+                        max: 59,
+                        value: customMinutes,
+                        onChange: (e2) => setCustomMinutes(Math.max(0, Math.min(59, Number(e2.target.value) || 0))),
+                        className: "tabular-nums min-h-[48px] w-full rounded-2xl border border-slate-200 bg-slate-50 px-3.5 text-center text-lg font-extrabold text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-white"
+                      }
+                    )
+                  ] })
+                ] }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex flex-wrap gap-2", children: [
+                  { label: "5m", h: 0, m: 5 },
+                  { label: "10m", h: 0, m: 10 },
+                  { label: "20m", h: 0, m: 20 },
+                  { label: "90m", h: 1, m: 30 },
+                  { label: "2h", h: 2, m: 0 }
+                ].map((chip) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => {
+                      setCustomHours(chip.h);
+                      setCustomMinutes(chip.m);
+                    },
+                    className: "rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 active:scale-95 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1]",
+                    children: chip.label
+                  },
+                  chip.label
+                )) }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex gap-2", children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(
+                    "button",
+                    {
+                      type: "button",
+                      onClick: () => setSleepCustomOpen(false),
+                      className: "min-h-[46px] flex-1 rounded-2xl border border-slate-200 bg-white text-xs font-bold text-slate-700 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1]",
+                      children: "Back"
+                    }
+                  ),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(
+                    "button",
+                    {
+                      type: "button",
+                      onClick: () => {
+                        const totalMins = customHours * 60 + customMinutes;
+                        if (totalMins < 1) {
+                          showToast("Please set at least 1 minute.", "error");
+                          return;
+                        }
+                        setSleepTimer("minutes", totalMins);
+                        setSleepCustomOpen(false);
+                        setShowSleep(false);
+                        const label = customHours > 0 ? `${customHours}h ${customMinutes}m` : `${totalMins}m`;
+                        showToast(`Sleep timer set: ${label}`, "success");
+                      },
+                      className: "min-h-[46px] flex-[2] rounded-2xl oxmi-brand-gradient text-xs font-bold text-white shadow-lg shadow-[#7C3AED]/25",
+                      children: "Start Timer"
+                    }
+                  )
+                ] })
+              ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-3.5", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("label", { className: "block", children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "mb-1.5 block text-xs font-semibold text-slate-500 dark:text-[#94A3B8]", children: "Stop playback automatically at" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(
+                    "input",
+                    {
+                      type: "time",
+                      value: customClockTime,
+                      onChange: (e2) => setCustomClockTime(e2.target.value),
+                      className: "tabular-nums min-h-[52px] w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-center text-2xl font-extrabold text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-white"
+                    }
+                  )
+                ] }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-center text-[11px] text-slate-500 dark:text-[#94A3B8]", children: "Agar selected time nikal chuka hai, to agle din automatically stop hoga." }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex gap-2", children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(
+                    "button",
+                    {
+                      type: "button",
+                      onClick: () => setSleepCustomOpen(false),
+                      className: "min-h-[46px] flex-1 rounded-2xl border border-slate-200 bg-white text-xs font-bold text-slate-700 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1]",
+                      children: "Back"
+                    }
+                  ),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(
+                    "button",
+                    {
+                      type: "button",
+                      onClick: () => {
+                        const [hhStr, mmStr] = customClockTime.split(":");
+                        const hh = Number.parseInt(hhStr ?? "", 10);
+                        const mm = Number.parseInt(mmStr ?? "", 10);
+                        if (!Number.isFinite(hh) || !Number.isFinite(mm)) {
+                          showToast("Please select a valid time.", "error");
+                          return;
+                        }
+                        const target = /* @__PURE__ */ new Date();
+                        target.setHours(hh, mm, 0, 0);
+                        if (target.getTime() <= Date.now() + 1e4) {
+                          target.setDate(target.getDate() + 1);
+                        }
+                        setSleepTimerAt(target.getTime());
+                        setSleepCustomOpen(false);
+                        setShowSleep(false);
+                        showToast(
+                          `Music will stop at ${target.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
+                          "success"
+                        );
+                      },
+                      className: "min-h-[46px] flex-[2] rounded-2xl oxmi-brand-gradient text-xs font-bold text-white shadow-lg shadow-[#7C3AED]/25",
+                      children: "Set Stop Time"
+                    }
+                  )
+                ] })
+              ] })
+            ] })
+          }
+        ),
         /* @__PURE__ */ jsxRuntimeExports.jsx(EqualizerSpeedSheet, { open: eqOpen, onClose: () => setEqOpen(false) }),
         /* @__PURE__ */ jsxRuntimeExports.jsx(PlaylistPickerSheet, { song: playlistPickOpen ? currentSong : null, onClose: () => setPlaylistPickOpen(false) }),
         /* @__PURE__ */ jsxRuntimeExports.jsx(

@@ -295,12 +295,17 @@ public class OxmiMusicPlugin extends Plugin {
                 String coreTitle = parts[0];
                 String movieHint = parts[1];
                 String editionHint = parts[2];
+                String extraHints = parts.length > 3 ? parts[3] : "";
                 List<String> artists = splitArtists(rawArtist);
-                String primaryArtist = artists.isEmpty() ? "" : artists.get(0);
+                List<String> cleanedArtists = new ArrayList<>();
+                for (String a : artists) {
+                    if (!isLikelyLabelChannel(a)) cleanedArtists.add(a);
+                }
+                String primaryArtist = cleanedArtists.isEmpty() ? "" : cleanedArtists.get(0);
 
                 List<String> queries = new ArrayList<>();
                 String q1 = (coreTitle + " " + editionHint + " " + primaryArtist).replaceAll("\\s+", " ").trim();
-                String q2 = (coreTitle + " " + movieHint).replaceAll("\\s+", " ").trim();
+                String q2 = (coreTitle + " " + (!movieHint.isEmpty() ? movieHint : extraHints)).replaceAll("\\s+", " ").trim();
                 if (!q1.isEmpty()) queries.add(q1);
                 if (!q2.isEmpty() && !q2.equalsIgnoreCase(q1)) queries.add(q2);
                 if (!coreTitle.isEmpty() && !queries.contains(coreTitle)) queries.add(coreTitle);
@@ -326,20 +331,15 @@ public class OxmiMusicPlugin extends Plugin {
                     if (results == null || results.length() == 0) continue;
 
                     String reqNorm = normalize(rawTitle);
-                    List<String> reqArtists = new ArrayList<>();
-                    for (String a : artists) {
-                        if (a.length() >= 2 && !a.equals("youtube music") && !a.equals("youtube")
-                            && !a.equals("unknown") && !a.equals("unknown artist") && !a.equals("various artists")) {
-                            reqArtists.add(a);
-                        }
-                    }
                     String[] bannedUnreq = {
                         "karaoke", "instrumental", "nightcore", "techno", "dubstep",
                         "trance", "ambient", "tribute", "made famous", "slowed",
                         "sped up", "super slowed", "8d", "ringtone"
                     };
 
-                    List<SaavnCandidate> scored = new ArrayList<>();
+                    List<SaavnCandidate> strictList = new ArrayList<>();
+                    List<SaavnCandidate> fallbackList = new ArrayList<>();
+                    String coreLower = normalize(coreTitle);
                     for (int i = 0; i < results.length(); i++) {
                         JSONObject item = results.optJSONObject(i);
                         if (item == null) continue;
@@ -352,6 +352,7 @@ public class OxmiMusicPlugin extends Plugin {
                         String alb = decodeHtml(more.optString("album", ""));
                         String artistStr = extractSaavnArtist(item, more);
                         String tNorm = normalize(t + " " + alb);
+                        String tOnlyNorm = normalize(t);
                         String aNorm = normalize(artistStr);
 
                         boolean banned = false;
@@ -363,9 +364,10 @@ public class OxmiMusicPlugin extends Plugin {
                         }
                         if (banned) continue;
 
-                        if (!reqArtists.isEmpty()) {
-                            boolean artistMatched = false;
-                            for (String ra : reqArtists) {
+                        boolean titleExact = coreLower.length() >= 2 && (tOnlyNorm.equals(coreLower) || tOnlyNorm.contains(coreLower));
+                        boolean artistMatched = false;
+                        if (!cleanedArtists.isEmpty()) {
+                            for (String ra : cleanedArtists) {
                                 if (aNorm.contains(ra)) {
                                     artistMatched = true;
                                     break;
@@ -385,22 +387,38 @@ public class OxmiMusicPlugin extends Plugin {
                                     }
                                 }
                             }
-                            if (!artistMatched) continue;
+                        }
+                        if (!artistMatched && extraHints.length() >= 3) {
+                            for (String atk : tokenize(artistStr)) {
+                                if (atk.length() >= 4 && extraHints.contains(atk)) {
+                                    artistMatched = true;
+                                    break;
+                                }
+                            }
                         }
 
                         int dur = more.optInt("duration", 0);
-                        int s = scoreVideo(t + " " + alb, artistStr, rawTitle, rawArtist, rawAlbum, dur, expectedDuration);
-                        if (s >= 30) {
-                            SaavnCandidate sc = new SaavnCandidate();
-                            sc.title = t;
-                            sc.artist = artistStr;
-                            sc.encUrl = encUrl;
-                            sc.duration = dur;
-                            sc.image = item.optString("image", "").replace("150x150", "500x500").replace("50x50", "500x500");
-                            sc.score = s;
-                            scored.add(sc);
+                        String cleanedHintArtist = String.join(", ", cleanedArtists);
+                        int s = scoreVideo(t + " " + alb, artistStr, coreTitle, cleanedHintArtist, rawAlbum, dur, expectedDuration);
+                        if (artistMatched) s += 16;
+                        if (titleExact) s += 10;
+
+                        SaavnCandidate sc = new SaavnCandidate();
+                        sc.title = t;
+                        sc.artist = artistStr;
+                        sc.encUrl = encUrl;
+                        sc.duration = dur;
+                        sc.image = item.optString("image", "").replace("150x150", "500x500").replace("50x50", "500x500");
+                        sc.score = s;
+
+                        if (s >= 28 && (cleanedArtists.isEmpty() || artistMatched)) {
+                            strictList.add(sc);
+                        } else if (titleExact && s >= 46 && (isLikelyLabelChannel(rawArtist) || cleanedArtists.isEmpty())) {
+                            fallbackList.add(sc);
                         }
                     }
+
+                    List<SaavnCandidate> scored = !strictList.isEmpty() ? strictList : fallbackList;
 
                     scored.sort((a, b) -> Integer.compare(b.score, a.score));
                     int tryCount = Math.min(3, scored.size());
@@ -741,6 +759,23 @@ public class OxmiMusicPlugin extends Plugin {
         return out;
     }
 
+    private boolean isLikelyLabelChannel(String raw) {
+        String n = normalize(raw);
+        if (n.length() < 2) return true;
+        String[] labels = {
+            "t series", "tseries", "zee music", "sony music", "saregama", "yrf",
+            "yash raj", "tips official", "tips music", "speed records", "white hill",
+            "desi melodies", "vevo", "music company", "music india", "entertainment",
+            "productions", "studios", "films", "records", "youtube music", "youtube",
+            "unknown artist", "unknown", "various artists", "topic", "jukebox",
+            "eros now", "shemaroo", "times music", "universal music", "warner music"
+        };
+        for (String l : labels) {
+            if (n.equals(l) || n.contains(l)) return true;
+        }
+        return false;
+    }
+
     private String[] extractTitleParts(String rawTitle) {
         String movieHint = "";
         Matcher fm = FROM_PATTERN.matcher(rawTitle);
@@ -748,8 +783,17 @@ public class OxmiMusicPlugin extends Plugin {
             movieHint = normalize(fm.group(1));
         }
 
+        String[] pipeSegs = rawTitle.split("\\s*(?:\\||\\u2022|//)\\s*");
+        String primarySeg = pipeSegs.length > 0 ? pipeSegs[0].trim() : rawTitle;
+        StringBuilder extraBuilder = new StringBuilder();
+        for (int i = 1; i < pipeSegs.length; i++) {
+            if (extraBuilder.length() > 0) extraBuilder.append(' ');
+            extraBuilder.append(pipeSegs[i]);
+        }
+        String extraHints = normalize(extraBuilder.toString());
+
         StringBuilder parenBuilder = new StringBuilder();
-        Matcher pm = PAREN_PATTERN.matcher(rawTitle);
+        Matcher pm = PAREN_PATTERN.matcher(primarySeg);
         while (pm.find()) {
             String inner = pm.group(1);
             if (inner != null && !inner.trim().toLowerCase(Locale.ROOT).startsWith("from ")) {
@@ -757,9 +801,11 @@ public class OxmiMusicPlugin extends Plugin {
             }
         }
 
-        String coreRaw = PAREN_PATTERN.matcher(rawTitle).replaceAll(" ");
-        coreRaw = coreRaw.replaceAll("(?i)\\s*-\\s*(from|single|remastered|official).*$", "");
+        String coreRaw = PAREN_PATTERN.matcher(primarySeg).replaceAll(" ");
+        coreRaw = coreRaw.replaceAll("(?i)\\b(official music video|official lyric video|official video|official audio|full video song|full audio song|lyrical video|video song|audio song|full video|full audio|full song|lyric video|with lyrics|lyrics|lyrical|4k|hd|uhd|new song|latest song)\\b", " ");
+        coreRaw = coreRaw.replaceAll("(?i)\\s*-\\s*(from|single|remastered|official|full|lyrical|video|audio).*$", "");
         String coreTitle = normalize(coreRaw);
+        if (coreTitle.isEmpty()) coreTitle = normalize(primarySeg);
         if (coreTitle.isEmpty()) coreTitle = normalize(rawTitle);
 
         String editionRaw = normalize(parenBuilder.toString());
@@ -770,7 +816,7 @@ public class OxmiMusicPlugin extends Plugin {
                 editionFlags.append(kw);
             }
         }
-        return new String[]{ coreTitle, movieHint, editionFlags.toString() };
+        return new String[]{ coreTitle, movieHint, editionFlags.toString(), extraHints };
     }
 
     private String extractAlbumHint(String rawAlbum) {

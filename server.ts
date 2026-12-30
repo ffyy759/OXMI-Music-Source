@@ -96,10 +96,55 @@ function normalize(str: string): string {
     .trim();
 }
 
+function isLikelyLabelChannel(raw: string): boolean {
+  const n = normalize(raw);
+  if (!n || n.length < 2) return true;
+  const labelPatterns = [
+    't series',
+    'tseries',
+    'zee music',
+    'sony music',
+    'saregama',
+    'yrf',
+    'yash raj',
+    'tips official',
+    'tips music',
+    'speed records',
+    'white hill',
+    'desi melodies',
+    'vevo',
+    'music company',
+    'music india',
+    'entertainment',
+    'productions',
+    'studios',
+    'films',
+    'records',
+    'youtube music',
+    'youtube',
+    'unknown artist',
+    'unknown',
+    'various artists',
+    'topic',
+    'jukebox',
+    'panjabi hits',
+    'geet mp3',
+    'eros now',
+    'shemaroo',
+    'times music',
+    'universal music',
+    'warner music',
+    'ishtar',
+  ];
+  return labelPatterns.some((p) => n === p || n.includes(p));
+}
+
 function extractTitleParts(rawTitle: string): {
   coreTitle: string;
   movieHint: string;
   editionHint: string;
+  extraHints: string;
+  titleArtists: string[];
 } {
   let movieHint = '';
   const fromMatch = rawTitle.match(/[\(\[]\s*from\s+["'“”]?([^"'“”\)\]]+)["'“”]?\s*[\)\]]/i);
@@ -107,20 +152,49 @@ function extractTitleParts(rawTitle: string): {
     movieHint = normalize(fromMatch[1]);
   }
 
+  // Extract featured artists mentioned inside the title (e.g. "Heeriye (feat. Arijit Singh)")
+  const titleArtists: string[] = [];
+  const featRegex = /\b(?:feat\.?|featuring|ft\.?)\s+([^()\[\]|,-]+)/gi;
+  let fm: RegExpExecArray | null;
+  while ((fm = featRegex.exec(rawTitle)) !== null) {
+    if (fm[1]) {
+      for (const a of splitArtists(fm[1])) {
+        if (!isLikelyLabelChannel(a) && !titleArtists.includes(a)) titleArtists.push(a);
+      }
+    }
+  }
+
+  // Split YouTube pipe-delimited titles: "Song Name (Full Video) | Movie | Actors | Singer"
+  const pipeSegments = rawTitle
+    .split(/\s*(?:\||•|\/\/)\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const primarySegment = pipeSegments[0] ?? rawTitle;
+  const extraHints = normalize(pipeSegments.slice(1).join(' '));
+
   const parenParts: string[] = [];
-  const coreRaw = rawTitle.replace(/[\(\[]([^\)\]]+)[\)\]]/g, (_m, inner: string) => {
-    if (!/^\s*from\s+/i.test(inner)) parenParts.push(inner);
+  let coreRaw = primarySegment.replace(/[\(\[]([^\)\]]+)[\)\]]/g, (_m, inner: string) => {
+    if (!/^\s*from\s+/i.test(inner) && !/^\s*(?:feat|ft|full|official|video|audio|lyric|4k|hd)/i.test(inner)) {
+      parenParts.push(inner);
+    }
     return ' ';
   });
 
-  const coreTitle = normalize(coreRaw.replace(/\s*-\s*(from|single|remastered|official).*$/i, ''));
+  // Strip common YouTube noise tags from song titles
+  coreRaw = coreRaw
+    .replace(/\b(official music video|official lyric video|official lyrics video|official video|official audio|full video song|full audio song|lyrical video|video song|audio song|full video|full audio|full song|lyric video|with lyrics|lyrics|lyrical|4k video|4k|hd|uhd|new song|latest song|hindi song|punjabi song)\b/gi, ' ')
+    .replace(/\s*-\s*(from|single|remastered|official|full|lyrical|video|audio).*$/i, ' ');
+
+  const coreTitle = normalize(coreRaw);
   const editionRaw = normalize(parenParts.join(' '));
   const editionFlags = EDITION_KEYWORDS.filter((kw) => editionRaw.includes(kw));
 
   return {
-    coreTitle: coreTitle || normalize(rawTitle),
+    coreTitle: coreTitle || normalize(primarySegment) || normalize(rawTitle),
     movieHint,
     editionHint: editionFlags.join(' '),
+    extraHints,
+    titleArtists,
   };
 }
 
@@ -597,6 +671,7 @@ async function startServer() {
   const AUDIO_CACHE_TTL_MS = 1000 * 60 * 25;
 
   const PROXY_ALLOWED_SUFFIXES = ['.saavncdn.com', '.itunes.apple.com', '.audius.co'];
+  const PROXY_AUDIUS_STORAGE_SUFFIX = '.r2.cloudflarestorage.com';
   const PROXY_ALLOWED_EXACT = new Set([
     'aac.saavncdn.com',
     'c.saavncdn.com',
@@ -604,7 +679,7 @@ async function startServer() {
     'api.audius.co',
   ]);
 
-  function isAllowedAudioProxyUrl(raw: string): URL | null {
+  function isAllowedAudioProxyUrl(raw: string, allowAudiusStorageRedirect = false): URL | null {
     try {
       const parsed = new URL(raw);
       if (parsed.protocol !== 'https:') return null;
@@ -615,6 +690,7 @@ async function startServer() {
       if (host === 'localhost' || /^[0-9.]+$/.test(host) || host.includes(':')) return null;
       if (PROXY_ALLOWED_EXACT.has(host)) return parsed;
       if (PROXY_ALLOWED_SUFFIXES.some((suf) => host.endsWith(suf))) return parsed;
+      if (allowAudiusStorageRedirect && host.endsWith(PROXY_AUDIUS_STORAGE_SUFFIX)) return parsed;
       return null;
     } catch {
       return null;
@@ -671,16 +747,19 @@ async function startServer() {
     quality?: string
   ): Promise<AudioStreamResult | null> {
     const parts = extractTitleParts(rawTitle);
-    const primaryArtist = splitArtists(rawArtist)[0] ?? '';
+    const cleanedArtistList = splitArtists(rawArtist).filter((a) => !isLikelyLabelChannel(a));
+    const effectiveArtists = Array.from(new Set([...cleanedArtistList, ...parts.titleArtists]));
+    const primaryArtist = effectiveArtists[0] ?? '';
+    const extraWords = tokenize(parts.extraHints).slice(0, 2).join(' ');
     const queries = Array.from(
       new Set(
         [
           `${parts.coreTitle} ${parts.editionHint} ${primaryArtist}`.replace(/\s+/g, ' ').trim(),
-          `${parts.coreTitle} ${parts.movieHint}`.replace(/\s+/g, ' ').trim(),
+          `${parts.coreTitle} ${parts.movieHint || extraWords}`.replace(/\s+/g, ' ').trim(),
           parts.coreTitle,
         ].filter((q) => q.length >= 2)
       )
-    ).slice(0, 2);
+    ).slice(0, 3);
 
     const headers = {
       'User-Agent':
@@ -709,14 +788,11 @@ async function startServer() {
         if (items.length === 0) continue;
 
         const reqNorm = normalize(rawTitle);
-        const requestedArtists = splitArtists(rawArtist).filter(
-          (a) =>
-            a.length >= 2 &&
-            a !== 'youtube music' &&
-            a !== 'youtube' &&
-            a !== 'unknown' &&
-            a !== 'unknown artist' &&
-            a !== 'various artists'
+        const requestedArtists = Array.from(
+          new Set([
+            ...splitArtists(rawArtist).filter((a) => !isLikelyLabelChannel(a)),
+            ...parts.titleArtists,
+          ])
         );
         const bannedUnrequested = [
           'karaoke',
@@ -735,7 +811,7 @@ async function startServer() {
           'ringtone',
         ];
 
-        const scored = items
+        const scoredAll = items
           .filter((it) => Boolean(it?.more_info?.encrypted_media_url))
           .map((it) => {
             const t = decodeHtmlEntities(String(it.title ?? ''));
@@ -744,35 +820,65 @@ async function startServer() {
             const dur = Number(it.more_info?.duration ?? 0) || undefined;
             const tNorm = normalize(`${t} ${alb}`);
             const aNorm = normalize(a);
+            const extraNorm = parts.extraHints;
 
             if (bannedUnrequested.some((kw) => tNorm.includes(kw) && !reqNorm.includes(kw))) {
-              return { item: it, title: t, artist: a, duration: dur, score: -100 };
+              return { item: it, title: t, artist: a, duration: dur, score: -100, artistMatched: false, titleExact: false };
             }
 
-            if (requestedArtists.length > 0) {
-              const artistMatched = requestedArtists.some((ra) => {
+            const titleExact =
+              parts.coreTitle.length >= 2 &&
+              (normalize(t) === parts.coreTitle || normalize(t).includes(parts.coreTitle));
+
+            const artistMatched =
+              requestedArtists.length > 0 &&
+              requestedArtists.some((ra) => {
                 if (aNorm.includes(ra)) return true;
                 const tks = tokenize(ra);
                 return tks.length >= 1 && tks.every((tk) => tk.length >= 3 && aNorm.includes(tk));
               });
-              if (!artistMatched) {
-                return { item: it, title: t, artist: a, duration: dur, score: -100 };
-              }
-            }
 
-            const s = scoreVideo(
+            const extraArtistMatched =
+              !artistMatched &&
+              extraNorm.length >= 3 &&
+              tokenize(a).some((tk) => tk.length >= 4 && extraNorm.includes(tk));
+
+            let s = scoreVideo(
               `${t} ${alb}`,
               a,
-              rawTitle,
-              rawArtist,
+              parts.coreTitle + (parts.movieHint ? ` (from ${parts.movieHint})` : ''),
+              requestedArtists.join(', '),
               rawAlbum,
               dur,
               expectedDuration
             );
-            return { item: it, title: t, artist: a, duration: dur, score: s };
-          })
-          .filter((x) => x.score >= 30)
+            if (extraArtistMatched) s += 26;
+            if (artistMatched) s += 16;
+            if (titleExact) s += 10;
+
+            return {
+              item: it,
+              title: t,
+              artist: a,
+              duration: dur,
+              score: s,
+              artistMatched: artistMatched || extraArtistMatched,
+              titleExact,
+            };
+          });
+
+        // Pass 1: strict match (artist matches or no real artist supplied)
+        let scored = scoredAll
+          .filter((x) => x.score >= 28 && (requestedArtists.length === 0 || x.artistMatched))
           .sort((a, b) => b.score - a.score);
+
+        // Pass 2: if caller gave a YouTube record label or no strict artist match existed,
+        // allow clean exact-title matches with high score (e.g. YouTube-only Hindi/Punjabi songs)
+        if (scored.length === 0 && (isLikelyLabelChannel(rawArtist) || requestedArtists.length === 0)) {
+          scored = scoredAll
+            .filter((x) => x.titleExact && x.score >= 46)
+            .sort((a, b) => b.score - a.score);
+        }
 
         for (const cand of scored.slice(0, 3)) {
           const encUrl = cand.item.more_info?.encrypted_media_url;
@@ -829,11 +935,16 @@ async function startServer() {
   ): Promise<AudioStreamResult | null> {
     try {
       const parts = extractTitleParts(rawTitle);
-      const artists = splitArtists(rawArtist);
+      const artists = Array.from(
+        new Set([
+          ...splitArtists(rawArtist).filter((a) => !isLikelyLabelChannel(a)),
+          ...parts.titleArtists,
+        ])
+      );
       const q = `${parts.coreTitle} ${artists[0] ?? ''}`.trim();
       if (!q) return null;
 
-      const res = await fetch(`https://api.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&limit=8`);
+      const res = await fetch(`https://api.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&limit=10`);
       if (!res.ok) return null;
       const data = (await res.json()) as {
         data?: Array<{ id?: string; title?: string; duration?: number; user?: { name?: string } }>;
@@ -843,12 +954,14 @@ async function startServer() {
         if (!item.id || !item.duration || item.duration < 60) return false;
         const it = normalize(item.title ?? '');
         const ia = normalize(item.user?.name ?? '');
-        for (const kw of ['remix', 'slowed', 'reverb', 'cover', 'mashup', '8d', 'sped up', 'nightcore']) {
+        for (const kw of ['remix', 'slowed', 'reverb', 'cover', 'mashup', '8d', 'sped up', 'nightcore', 'karaoke']) {
           if (it.includes(kw) && !req.includes(kw)) return false;
         }
         const titleHit = parts.coreTitle.length >= 3 && it.includes(parts.coreTitle);
-        const artistHit = artists.some((a) => a.length >= 3 && (it.includes(a) || ia.includes(a)));
-        const durOk = !expectedDuration || expectedDuration <= 30 || Math.abs(item.duration - expectedDuration) <= 25;
+        const artistHit =
+          artists.length === 0 ||
+          artists.some((a) => a.length >= 3 && (it.includes(a) || ia.includes(a)));
+        const durOk = !expectedDuration || expectedDuration <= 30 || Math.abs(item.duration - expectedDuration) <= 30;
         return titleHit && artistHit && durOk;
       });
       if (!match?.id) return null;
@@ -922,8 +1035,9 @@ async function startServer() {
 
     try {
       let targetUrl = allowedUrl;
+      let fromAudius = allowedUrl.hostname.toLowerCase().endsWith('.audius.co');
       let upstream: Response | null = null;
-      for (let hops = 0; hops < 3; hops++) {
+      for (let hops = 0; hops < 4; hops++) {
         upstream = await fetch(targetUrl.toString(), {
           redirect: 'manual',
           headers: {
@@ -937,10 +1051,13 @@ async function startServer() {
             res.status(502).json({ error: 'Invalid redirect from audio host' });
             return;
           }
-          const nextParsed = isAllowedAudioProxyUrl(new URL(loc, targetUrl).toString());
+          const nextParsed = isAllowedAudioProxyUrl(new URL(loc, targetUrl).toString(), fromAudius);
           if (!nextParsed) {
             res.status(403).json({ error: 'Redirect target is not allowed' });
             return;
+          }
+          if (nextParsed.hostname.toLowerCase().endsWith('.audius.co')) {
+            fromAudius = true;
           }
           targetUrl = nextParsed;
           continue;

@@ -2248,6 +2248,7 @@ export function FullPlayerModal() {
     sleepMode,
     sleepEndsAt,
     setSleepTimer,
+    setSleepTimerAt,
     getLyricsFor,
     getLyricsOffset,
     setLyricsOffset,
@@ -2258,11 +2259,26 @@ export function FullPlayerModal() {
   const [lyricsFullscreen, setLyricsFullscreen] = useState(false);
   const [showQueue, setShowQueue] = useState(false);
   const [showSleep, setShowSleep] = useState(false);
+  const [sleepCustomOpen, setSleepCustomOpen] = useState(false);
+  const [sleepCustomTab, setSleepCustomTab] = useState<'duration' | 'clock'>('duration');
+  const [customHours, setCustomHours] = useState(0);
+  const [customMinutes, setCustomMinutes] = useState(25);
+  const [customClockTime, setCustomClockTime] = useState(() => {
+    const d = new Date(Date.now() + 30 * 60 * 1000);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  });
+  const [nowTick, setNowTick] = useState(() => Date.now());
   const [eqOpen, setEqOpen] = useState(false);
   const [lyricsEditorOpen, setLyricsEditorOpen] = useState(false);
   const [playlistPickOpen, setPlaylistPickOpen] = useState(false);
   const [lyricsRaw, setLyricsRaw] = useState<string | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
+
+  useEffect(() => {
+    if (sleepMode !== 'minutes' || !sleepEndsAt) return;
+    const id = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [sleepMode, sleepEndsAt]);
 
   const lyricsForIdRef = useRef<string | null>(null);
   const lyricsReqSeqRef = useRef(0);
@@ -2364,13 +2380,28 @@ export function FullPlayerModal() {
                   ? '30s Preview'
                   : 'Offline';
 
+  const sleepRemainingSec =
+    sleepMode === 'minutes' && sleepEndsAt
+      ? Math.max(0, Math.ceil((sleepEndsAt - nowTick) / 1000))
+      : 0;
+
+  const formatCountdown = (sec: number) => {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  };
+
   const sleepLabel =
     sleepMode === 'off'
       ? 'Sleep'
       : sleepMode === 'endOfTrack'
         ? 'End'
         : sleepEndsAt
-          ? `${Math.max(1, Math.ceil((sleepEndsAt - Date.now()) / 60000))}m`
+          ? sleepRemainingSec >= 3600
+            ? `${Math.floor(sleepRemainingSec / 3600)}h${Math.floor((sleepRemainingSec % 3600) / 60)}m`
+            : `${Math.max(1, Math.ceil(sleepRemainingSec / 60))}m`
           : 'Timer';
 
   return (
@@ -2733,36 +2764,234 @@ export function FullPlayerModal() {
       </div>
 
       {/* Sleep Timer Android Bottom Sheet */}
-      <AndroidSheet open={showSleep} onClose={() => setShowSleep(false)} title="Sleep Timer" subtitle="Music pauses automatically when the timer ends.">
-        <div className="space-y-1">
-          {(
-            [
-              { mode: 'off', label: 'Off' },
-              { mode: 'minutes', minutes: 15, label: '15 minutes' },
-              { mode: 'minutes', minutes: 30, label: '30 minutes' },
-              { mode: 'minutes', minutes: 45, label: '45 minutes' },
-              { mode: 'minutes', minutes: 60, label: '60 minutes' },
-              { mode: 'endOfTrack', label: 'End of track' },
-            ] as Array<{ mode: SleepTimerMode; minutes?: number; label: string }>
-          ).map((opt) => (
+      <AndroidSheet
+        open={showSleep}
+        onClose={() => {
+          setShowSleep(false);
+          setSleepCustomOpen(false);
+        }}
+        title="Sleep Timer"
+        subtitle={
+          sleepMode === 'minutes' && sleepEndsAt
+            ? `Music stops in ${formatCountdown(sleepRemainingSec)}`
+            : sleepMode === 'endOfTrack'
+              ? 'Music stops after the current track'
+              : 'Music pauses automatically when the timer ends.'
+        }
+      >
+        {!sleepCustomOpen ? (
+          <div className="space-y-1">
+            {(
+              [
+                { mode: 'off', label: 'Off' },
+                { mode: 'minutes', minutes: 15, label: '15 minutes' },
+                { mode: 'minutes', minutes: 30, label: '30 minutes' },
+                { mode: 'minutes', minutes: 45, label: '45 minutes' },
+                { mode: 'minutes', minutes: 60, label: '60 minutes' },
+                { mode: 'endOfTrack', label: 'End of track' },
+              ] as Array<{ mode: SleepTimerMode; minutes?: number; label: string }>
+            ).map((opt) => (
+              <button
+                key={opt.label}
+                type="button"
+                onClick={() => {
+                  setSleepTimer(opt.mode, opt.minutes);
+                  setShowSleep(false);
+                  showToast(`Sleep timer: ${opt.label}`, 'info');
+                }}
+                className="flex min-h-[48px] w-full items-center justify-between rounded-2xl px-4 text-sm font-semibold text-slate-800 active:bg-slate-100 dark:text-[#F8FAFC] dark:active:bg-[#1B253D]"
+              >
+                <span>{opt.label}</span>
+                {((opt.mode === 'off' && sleepMode === 'off') ||
+                  (opt.mode === 'endOfTrack' && sleepMode === 'endOfTrack')) && (
+                  <Check className="h-4 w-4 text-[#7C3AED]" />
+                )}
+              </button>
+            ))}
+
             <button
-              key={opt.label}
               type="button"
-              onClick={() => {
-                setSleepTimer(opt.mode, opt.minutes);
-                setShowSleep(false);
-                showToast(`Sleep timer: ${opt.label}`, 'info');
-              }}
-              className="flex min-h-[48px] w-full items-center justify-between rounded-2xl px-4 text-sm font-semibold text-slate-800 active:bg-slate-100 dark:text-[#F8FAFC] dark:active:bg-[#1B253D]"
+              onClick={() => setSleepCustomOpen(true)}
+              className="mt-1 flex min-h-[50px] w-full items-center justify-between rounded-2xl border border-[#7C3AED]/35 bg-[#7C3AED]/10 px-4 text-sm font-bold text-[#7C3AED] active:bg-[#7C3AED]/20 dark:text-[#A78BFA]"
             >
-              <span>{opt.label}</span>
-              {((opt.mode === 'off' && sleepMode === 'off') ||
-                (opt.mode === 'endOfTrack' && sleepMode === 'endOfTrack')) && (
-                <Check className="h-4 w-4 text-[#7C3AED]" />
-              )}
+              <span>Custom time...</span>
+              <span className="tabular-nums text-xs opacity-85">
+                {sleepMode === 'minutes' && sleepEndsAt ? formatCountdown(sleepRemainingSec) : 'Set'}
+              </span>
             </button>
-          ))}
-        </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 p-1 dark:bg-[#151D30]">
+              <button
+                type="button"
+                onClick={() => setSleepCustomTab('duration')}
+                className={`min-h-[38px] rounded-xl text-xs font-bold transition ${
+                  sleepCustomTab === 'duration'
+                    ? 'bg-white text-slate-900 shadow-sm dark:bg-[#24304A] dark:text-white'
+                    : 'text-slate-500 dark:text-[#94A3B8]'
+                }`}
+              >
+                After Duration
+              </button>
+              <button
+                type="button"
+                onClick={() => setSleepCustomTab('clock')}
+                className={`min-h-[38px] rounded-xl text-xs font-bold transition ${
+                  sleepCustomTab === 'clock'
+                    ? 'bg-white text-slate-900 shadow-sm dark:bg-[#24304A] dark:text-white'
+                    : 'text-slate-500 dark:text-[#94A3B8]'
+                }`}
+              >
+                At Clock Time
+              </button>
+            </div>
+
+            {sleepCustomTab === 'duration' ? (
+              <div className="space-y-3.5">
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-slate-500 dark:text-[#94A3B8]">
+                      Hours
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={12}
+                      value={customHours}
+                      onChange={(e) =>
+                        setCustomHours(Math.max(0, Math.min(12, Number(e.target.value) || 0)))
+                      }
+                      className="tabular-nums min-h-[48px] w-full rounded-2xl border border-slate-200 bg-slate-50 px-3.5 text-center text-lg font-extrabold text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-white"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-slate-500 dark:text-[#94A3B8]">
+                      Minutes
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={59}
+                      value={customMinutes}
+                      onChange={(e) =>
+                        setCustomMinutes(Math.max(0, Math.min(59, Number(e.target.value) || 0)))
+                      }
+                      className="tabular-nums min-h-[48px] w-full rounded-2xl border border-slate-200 bg-slate-50 px-3.5 text-center text-lg font-extrabold text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-white"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { label: '5m', h: 0, m: 5 },
+                    { label: '10m', h: 0, m: 10 },
+                    { label: '20m', h: 0, m: 20 },
+                    { label: '90m', h: 1, m: 30 },
+                    { label: '2h', h: 2, m: 0 },
+                  ].map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      onClick={() => {
+                        setCustomHours(chip.h);
+                        setCustomMinutes(chip.m);
+                      }}
+                      className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 active:scale-95 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1]"
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSleepCustomOpen(false)}
+                    className="min-h-[46px] flex-1 rounded-2xl border border-slate-200 bg-white text-xs font-bold text-slate-700 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1]"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const totalMins = customHours * 60 + customMinutes;
+                      if (totalMins < 1) {
+                        showToast('Please set at least 1 minute.', 'error');
+                        return;
+                      }
+                      setSleepTimer('minutes', totalMins);
+                      setSleepCustomOpen(false);
+                      setShowSleep(false);
+                      const label =
+                        customHours > 0
+                          ? `${customHours}h ${customMinutes}m`
+                          : `${totalMins}m`;
+                      showToast(`Sleep timer set: ${label}`, 'success');
+                    }}
+                    className="min-h-[46px] flex-[2] rounded-2xl oxmi-brand-gradient text-xs font-bold text-white shadow-lg shadow-[#7C3AED]/25"
+                  >
+                    Start Timer
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3.5">
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-slate-500 dark:text-[#94A3B8]">
+                    Stop playback automatically at
+                  </span>
+                  <input
+                    type="time"
+                    value={customClockTime}
+                    onChange={(e) => setCustomClockTime(e.target.value)}
+                    className="tabular-nums min-h-[52px] w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-center text-2xl font-extrabold text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-white"
+                  />
+                </label>
+                <p className="text-center text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                  Agar selected time nikal chuka hai, to agle din automatically stop hoga.
+                </p>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSleepCustomOpen(false)}
+                    className="min-h-[46px] flex-1 rounded-2xl border border-slate-200 bg-white text-xs font-bold text-slate-700 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1]"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const [hhStr, mmStr] = customClockTime.split(':');
+                      const hh = Number.parseInt(hhStr ?? '', 10);
+                      const mm = Number.parseInt(mmStr ?? '', 10);
+                      if (!Number.isFinite(hh) || !Number.isFinite(mm)) {
+                        showToast('Please select a valid time.', 'error');
+                        return;
+                      }
+                      const target = new Date();
+                      target.setHours(hh, mm, 0, 0);
+                      if (target.getTime() <= Date.now() + 10_000) {
+                        target.setDate(target.getDate() + 1);
+                      }
+                      setSleepTimerAt(target.getTime());
+                      setSleepCustomOpen(false);
+                      setShowSleep(false);
+                      showToast(
+                        `Music will stop at ${target.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+                        'success'
+                      );
+                    }}
+                    className="min-h-[46px] flex-[2] rounded-2xl oxmi-brand-gradient text-xs font-bold text-white shadow-lg shadow-[#7C3AED]/25"
+                  >
+                    Set Stop Time
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </AndroidSheet>
 
       <EqualizerSpeedSheet open={eqOpen} onClose={() => setEqOpen(false)} />
