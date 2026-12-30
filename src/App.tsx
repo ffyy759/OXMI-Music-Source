@@ -21,7 +21,12 @@ type OverlayView =
 function AppShell() {
   const { authReady, currentUid, unreadChatsCount, unreadNotifsCount, toast, dismissToast } = useOxmi();
 
-  const [tab, setTab] = useState<Tab>('home');
+  const [tab, setTab] = useState<Tab>(() =>
+    typeof navigator !== 'undefined' && !navigator.onLine ? 'music' : 'home'
+  );
+  const [offlineMusicOnly, setOfflineMusicOnly] = useState(
+    () => typeof navigator !== 'undefined' && !navigator.onLine
+  );
   const [overlay, setOverlay] = useState<OverlayView>(null);
   const [activeChat, setActiveChat] = useState<{
     chatId: string;
@@ -31,9 +36,44 @@ function AppShell() {
 
   if (!authReady) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-[#F8FAFC] dark:bg-[#070A14]">
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-[#F8FAFC] px-6 dark:bg-[#070A14]">
         <OxmiBrandLogo size={72} showWordmark axis="vertical" />
         <Loader2 className="h-5 w-5 animate-spin text-[#7C3AED] dark:text-[#60A5FA]" />
+        {typeof navigator !== 'undefined' && !navigator.onLine && (
+          <button
+            type="button"
+            onClick={() => setOfflineMusicOnly(true)}
+            className="mt-2 inline-flex min-h-[44px] items-center gap-2 rounded-2xl oxmi-brand-gradient px-5 text-sm font-bold text-white shadow-lg"
+          >
+            <Music2 className="h-4 w-4" />
+            Open Offline Music
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  if (!currentUid && offlineMusicOnly) {
+    return (
+      <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#F8FAFC] dark:bg-[#070A14]">
+        <div className="pt-safe flex shrink-0 items-center justify-between border-b border-slate-200 bg-white/95 px-3.5 py-2 dark:border-[#24304A] dark:bg-[#0B0F1B]">
+          <span className="text-xs font-bold text-amber-600 dark:text-amber-300">
+            Offline Music Mode
+          </span>
+          <button
+            type="button"
+            onClick={() => setOfflineMusicOnly(false)}
+            className="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 dark:bg-[#151D30] dark:text-[#CBD5E1]"
+          >
+            Sign In
+          </button>
+        </div>
+        <main className="min-h-0 flex-1 overflow-hidden">
+          <MusicScreen />
+        </main>
+        <MusicMiniPlayer />
+        <FullPlayerModal />
+        <ToastBanner toast={toast} onDismiss={dismissToast} />
       </div>
     );
   }
@@ -41,7 +81,7 @@ function AppShell() {
   if (!currentUid) {
     return (
       <>
-        <AuthScreen />
+        <AuthScreen onOpenOfflineMusic={() => setOfflineMusicOnly(true)} />
         <ToastBanner toast={toast} onDismiss={dismissToast} />
       </>
     );

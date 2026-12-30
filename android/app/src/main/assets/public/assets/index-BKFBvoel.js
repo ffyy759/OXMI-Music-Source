@@ -9320,6 +9320,144 @@ async function resolveFullTrack(song) {
     durationSeconds: 30
   };
 }
+function getApiBaseUrl() {
+  return "".replace(/\/$/, "");
+}
+function isCapacitorStandaloneLocal() {
+  const base = getApiBaseUrl();
+  return !base && (Capacitor.isNativePlatform() || window.location.protocol === "capacitor:" || window.location.protocol === "file:" || window.location.hostname === "localhost" && window.location.port === "");
+}
+function getAudioDownloadProxyUrl(remoteUrl) {
+  if (isCapacitorStandaloneLocal()) return null;
+  const base = getApiBaseUrl();
+  return `${base}/api/music/download-proxy?url=${encodeURIComponent(remoteUrl)}`;
+}
+async function resolveAudioViaNativeCapacitor(song, quality) {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const data = await OxmiMusicNative.resolveAudioStream({
+      title: song.title,
+      artist: song.artist,
+      album: song.album,
+      duration: song.durationSeconds,
+      quality
+    });
+    if ((data == null ? void 0 : data.streamUrl) && (data.source === "jiosaavn" || data.source === "audius")) {
+      return {
+        source: data.source,
+        streamUrl: data.streamUrl,
+        mimeType: data.mimeType || "audio/mp4",
+        bitrate: data.bitrate,
+        title: data.title,
+        artist: data.artist,
+        durationSeconds: data.durationSeconds,
+        thumbnailUrl: data.thumbnailUrl
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+async function resolveAudioViaServerApi(song, quality) {
+  if (isCapacitorStandaloneLocal()) return null;
+  try {
+    const base = getApiBaseUrl();
+    const params = new URLSearchParams({
+      title: song.title,
+      artist: song.artist,
+      quality
+    });
+    if (song.album) params.set("album", song.album);
+    if (song.durationSeconds) params.set("duration", String(song.durationSeconds));
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 14e3);
+    const res = await fetch(`${base}/api/music/audio-url?${params.toString()}`, {
+      signal: controller.signal
+    });
+    window.clearTimeout(timeout);
+    if (!res.ok) return null;
+    const data = await res.json();
+    if ((data == null ? void 0 : data.streamUrl) && (data.source === "jiosaavn" || data.source === "audius")) {
+      return {
+        source: data.source,
+        streamUrl: data.streamUrl,
+        mimeType: data.mimeType || (data.source === "jiosaavn" ? "audio/mp4" : "audio/mpeg"),
+        bitrate: data.bitrate,
+        title: data.title,
+        artist: data.artist,
+        durationSeconds: data.durationSeconds,
+        thumbnailUrl: data.thumbnailUrl
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+async function resolveItunesPreviewBySearch(song) {
+  if (song.previewUrl) return song.previewUrl;
+  try {
+    const core = coreTitleOf(song.title);
+    const artist = splitArtists(song.artist)[0] ?? "";
+    const q = `${core} ${artist}`.trim();
+    if (q.length < 2) return null;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 6e3);
+    const res = await fetch(
+      `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=6`,
+      { signal: controller.signal }
+    );
+    window.clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const coreNorm = normalize(core);
+    const match = (data.results ?? []).find((it) => {
+      if (!it.previewUrl) return false;
+      const tn2 = normalize(it.trackName ?? "");
+      return coreNorm.length >= 2 && (tn2.includes(coreNorm) || coreNorm.includes(tn2));
+    });
+    return (match == null ? void 0 : match.previewUrl) ?? null;
+  } catch {
+    return null;
+  }
+}
+async function resolveDownloadableAudioCandidates(song, quality = "auto") {
+  const candidates = [];
+  const seen = /* @__PURE__ */ new Set();
+  const push = (item) => {
+    if (!item || !item.streamUrl || seen.has(item.streamUrl)) return;
+    seen.add(item.streamUrl);
+    candidates.push(item);
+  };
+  push(await resolveAudioViaNativeCapacitor(song, quality));
+  if (candidates.length === 0) {
+    push(await resolveAudioViaServerApi(song, quality));
+  }
+  if (candidates.length === 0) {
+    const audius = await resolveViaAudius(song);
+    if (audius == null ? void 0 : audius.streamUrl) {
+      push({
+        source: "audius",
+        streamUrl: audius.streamUrl,
+        mimeType: "audio/mpeg",
+        durationSeconds: audius.durationSeconds
+      });
+    }
+  }
+  if (candidates.length === 0) {
+    const previewUrl = await resolveItunesPreviewBySearch(song);
+    if (previewUrl) {
+      push({
+        source: "preview",
+        streamUrl: previewUrl,
+        mimeType: "audio/mp4",
+        durationSeconds: 30
+      });
+    }
+  }
+  return candidates;
+}
 const DB_NAME$2 = "oxmi_meld_offline_v1";
 const DB_VERSION$2 = 1;
 const STORE_AUDIO = "audio_blobs";
@@ -9447,6 +9585,25 @@ async function enforceAudioCacheLimit(maxMb) {
     }
     await txDone(tx);
   } catch {
+  }
+}
+async function getAllAudioMeta() {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_AUDIO, "readonly");
+    const all = await reqToPromise(tx.objectStore(STORE_AUDIO).getAll());
+    return all.map((r) => {
+      var _a2;
+      return {
+        id: r.id,
+        category: r.category,
+        kind: r.kind,
+        sizeBytes: r.sizeBytes || ((_a2 = r.blob) == null ? void 0 : _a2.size) || 0,
+        lastPlayedAt: r.lastPlayedAt || r.savedAt || 0
+      };
+    });
+  } catch {
+    return [];
   }
 }
 async function putLocalFile(record) {
@@ -9721,15 +9878,20 @@ async function clearOrphanedCache(keepDownloadIds) {
   }
   return freedBytes;
 }
-async function fetchBlobWithProgress(url, onProgress, signal) {
+async function fetchBlobWithProgress(url, onProgress, signal, fallbackMime = "audio/mp4") {
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`Download failed (${res.status})`);
   const totalHeader = Number(res.headers.get("content-length") || 0);
-  const contentType = res.headers.get("content-type") || "audio/mpeg";
+  const rawType = (res.headers.get("content-type") || "").toLowerCase();
+  if (rawType.includes("text/html") || rawType.includes("application/json") || rawType.startsWith("text/plain")) {
+    throw new Error("Invalid audio response from server");
+  }
+  const contentType = rawType.startsWith("audio/") || rawType.includes("mp4") ? rawType.split(";")[0] : fallbackMime;
   if (!res.body) {
     const blob2 = await res.blob();
-    onProgress == null ? void 0 : onProgress(100, blob2.size, blob2.size);
-    return blob2;
+    const typed = blob2.type && blob2.type.startsWith("audio/") ? blob2 : new Blob([blob2], { type: contentType });
+    onProgress == null ? void 0 : onProgress(100, typed.size, typed.size);
+    return typed;
   }
   const reader = res.body.getReader();
   const chunks = [];
@@ -9743,7 +9905,7 @@ async function fetchBlobWithProgress(url, onProgress, signal) {
       if (totalHeader > 0) {
         onProgress == null ? void 0 : onProgress(Math.min(99, Math.round(loaded / totalHeader * 100)), loaded, totalHeader);
       } else {
-        onProgress == null ? void 0 : onProgress(Math.min(92, Math.round(loaded / (3.5 * 1024 * 1024) * 100)), loaded, 0);
+        onProgress == null ? void 0 : onProgress(Math.min(92, Math.round(loaded / (5 * 1024 * 1024) * 100)), loaded, 0);
       }
     }
   }
@@ -9947,7 +10109,9 @@ function MusicProvider({ children }) {
   const plainAudioRef = reactExports.useRef(null);
   const eqAudioRef = reactExports.useRef(null);
   const usingEqAudioRef = reactExports.useRef(false);
+  const eqBrokenRef = reactExports.useRef(false);
   const activeObjectUrlRef = reactExports.useRef(null);
+  const activePlaybackUrlRef = reactExports.useRef(null);
   const audioCtxRef = reactExports.useRef(null);
   const eqFiltersRef = reactExports.useRef([]);
   const preampGainRef = reactExports.useRef(null);
@@ -10086,9 +10250,47 @@ function MusicProvider({ children }) {
     const b2 = await getStorageBreakdown();
     setStorageBreakdown(b2);
   }, []);
+  const updateQueueSync = reactExports.useCallback(
+    (updater) => {
+      const next2 = updater(dlQueueRef.current);
+      dlQueueRef.current = next2;
+      setDownloadQueue(next2);
+    },
+    []
+  );
   reactExports.useEffect(() => {
     void listLocalSongs().then(setLocalSongs);
-    void refreshStorageBreakdown();
+    void (async () => {
+      const metaList = await getAllAudioMeta();
+      const realDownloadMap = new Map(
+        metaList.filter((m) => m.category === "download" && m.sizeBytes > 5e3).map((m) => [m.id, m])
+      );
+      setSavedSongs((prev) => {
+        const cleaned = [];
+        let changed = false;
+        for (const item of prev) {
+          const real = realDownloadMap.get(item.song.id);
+          if (!real) {
+            changed = true;
+            continue;
+          }
+          const nextKind = real.kind === "full_audio" ? "full_audio" : "preview_audio";
+          if (item.assetKind !== nextKind || !item.hasAudioBlob || item.fileSizeBytes < real.sizeBytes) {
+            changed = true;
+            cleaned.push({
+              ...item,
+              assetKind: nextKind,
+              hasAudioBlob: true,
+              fileSizeBytes: Math.max(item.fileSizeBytes || 0, real.sizeBytes)
+            });
+          } else {
+            cleaned.push(item);
+          }
+        }
+        return changed ? cleaned : prev;
+      });
+      await refreshStorageBreakdown();
+    })();
   }, [refreshStorageBreakdown]);
   const applyEqNodes = reactExports.useCallback((eq) => {
     const filters = eqFiltersRef.current;
@@ -10328,7 +10530,7 @@ function MusicProvider({ children }) {
     });
   }, []);
   const playHtmlAudio = reactExports.useCallback(
-    (url, source, fallbackDuration, isObjectUrl = false) => {
+    (url, source, fallbackDuration, isObjectUrl = false, forcePlain = false) => {
       var _a2, _b2, _c2;
       desiredYtVideoIdRef.current = null;
       ytCandidatesRef.current = [];
@@ -10342,7 +10544,7 @@ function MusicProvider({ children }) {
         } catch {
         }
       }
-      const useEqEngine = source !== "preview";
+      const useEqEngine = !forcePlain && !eqBrokenRef.current && source !== "preview";
       usingEqAudioRef.current = useEqEngine;
       const activeAudio = useEqEngine ? eqAudioRef.current : plainAudioRef.current;
       const inactiveAudio = useEqEngine ? plainAudioRef.current : eqAudioRef.current;
@@ -10351,6 +10553,7 @@ function MusicProvider({ children }) {
         inactiveAudio.removeAttribute("src");
       }
       if (!activeAudio) return;
+      activePlaybackUrlRef.current = url;
       if (isObjectUrl) {
         if (activeObjectUrlRef.current && activeObjectUrlRef.current !== url) {
           URL.revokeObjectURL(activeObjectUrlRef.current);
@@ -10363,9 +10566,12 @@ function MusicProvider({ children }) {
         ensureEqAudioGraph();
         if (((_c2 = audioCtxRef.current) == null ? void 0 : _c2.state) === "suspended") {
           void audioCtxRef.current.resume().catch(() => {
+            eqBrokenRef.current = true;
           });
         }
         activeAudio.crossOrigin = isObjectUrl ? null : "anonymous";
+      } else {
+        activeAudio.removeAttribute("crossorigin");
       }
       playbackSourceRef.current = source;
       setPlaybackSource(source);
@@ -10383,8 +10589,14 @@ function MusicProvider({ children }) {
         if (playbackSourceRef.current !== source) return;
         setIsPlaying(true);
         setIsBuffering(false);
+        setError(null);
       }).catch(() => {
         if (playbackSourceRef.current !== source) return;
+        if (useEqEngine && plainAudioRef.current) {
+          eqBrokenRef.current = true;
+          playHtmlAudio(url, source, fallbackDuration, isObjectUrl, true);
+          return;
+        }
         setIsBuffering(false);
         setIsPlaying(false);
         setError("Tap play again to start audio.");
@@ -10450,21 +10662,22 @@ function MusicProvider({ children }) {
     const s = currentSongRef.current;
     const seqNow = resolveSeqRef.current;
     if (s) {
-      void resolveViaAudius(s).then((audius) => {
+      void resolveDownloadableAudioCandidates(s, settingsRef.current.audioQuality).then((streams) => {
         if (seqNow !== resolveSeqRef.current) return;
-        if ((audius == null ? void 0 : audius.source) === "audius" && audius.streamUrl) {
-          playHtmlAudio(audius.streamUrl, "audius", audius.durationSeconds ?? s.durationSeconds);
-        } else if (s.previewUrl) {
-          setError("Full embed unavailable — playing 30s preview.");
-          playHtmlAudio(s.previewUrl, "preview", 30);
-        } else {
-          desiredYtVideoIdRef.current = null;
-          playbackSourceRef.current = null;
-          setPlaybackSource(null);
-          setYoutubeVideoId(null);
-          setIsPlaying(false);
-          setError("This track could not be played right now.");
+        const first = streams[0];
+        if (first == null ? void 0 : first.streamUrl) {
+          if (first.source === "preview") {
+            setError("Full stream unavailable — playing 30s preview.");
+          }
+          playHtmlAudio(first.streamUrl, first.source, first.durationSeconds ?? s.durationSeconds);
+          return;
         }
+        desiredYtVideoIdRef.current = null;
+        playbackSourceRef.current = null;
+        setPlaybackSource(null);
+        setYoutubeVideoId(null);
+        setIsPlaying(false);
+        setError("This track could not be played right now.");
       });
     } else {
       desiredYtVideoIdRef.current = null;
@@ -10792,9 +11005,23 @@ function MusicProvider({ children }) {
         if (isActive()) setIsPlaying(false);
       };
       const onError = () => {
-        var _a2;
+        var _a2, _b2;
         if (!isActive()) return;
-        if (playbackSourceRef.current === "audius" && ((_a2 = currentSongRef.current) == null ? void 0 : _a2.previewUrl)) {
+        if (isEqEl && activePlaybackUrlRef.current && plainAudioRef.current && playbackSourceRef.current) {
+          eqBrokenRef.current = true;
+          const srcNow = playbackSourceRef.current;
+          if (srcNow !== "youtube" && srcNow !== "offline") {
+            playHtmlAudio(
+              activePlaybackUrlRef.current,
+              srcNow,
+              (_a2 = currentSongRef.current) == null ? void 0 : _a2.durationSeconds,
+              Boolean(activeObjectUrlRef.current),
+              true
+            );
+            return;
+          }
+        }
+        if ((playbackSourceRef.current === "audius" || playbackSourceRef.current === "jiosaavn") && ((_b2 = currentSongRef.current) == null ? void 0 : _b2.previewUrl)) {
           setError("Playing 30s preview fallback.");
           playHtmlAudio(currentSongRef.current.previewUrl, "preview", 30);
         } else if (playbackSourceRef.current !== null) {
@@ -10886,96 +11113,101 @@ function MusicProvider({ children }) {
         const song = nextItem.song;
         const controller = new AbortController();
         dlAbortRef.current = { songId: song.id, controller };
-        setDownloadQueue(
+        updateQueueSync(
           (prev) => prev.map(
             (it) => it.song.id === song.id ? { ...it, state: "running", progress: 4, error: void 0, updatedAt: Date.now() } : it
           )
         );
         try {
           let audioBlob = null;
-          let assetKind = "metadata_only";
-          let audioSource = "metadata";
-          const audius = await resolveViaAudius(song);
+          let assetKind = "full_audio";
+          let audioSource = "jiosaavn";
+          let resolvedThumb;
+          let resolvedDuration;
+          const streamCandidates = await resolveDownloadableAudioCandidates(
+            song,
+            settingsRef.current.audioQuality
+          );
           if (controller.signal.aborted) throw new Error("PAUSED");
-          if ((audius == null ? void 0 : audius.source) === "audius" && audius.streamUrl) {
-            try {
-              audioBlob = await fetchBlobWithProgress(
-                audius.streamUrl,
-                (pct, loaded, total) => {
-                  setDownloadQueue(
-                    (prev) => prev.map(
-                      (it) => it.song.id === song.id && it.state === "running" ? { ...it, progress: Math.max(8, Math.min(92, pct)), downloadedBytes: loaded, totalBytes: total } : it
-                    )
-                  );
-                },
-                controller.signal
-              );
-              if (audioBlob.size > 15e3) {
-                assetKind = "full_audio";
-                audioSource = "audius";
-              } else {
-                audioBlob = null;
-              }
-            } catch (e2) {
-              if (controller.signal.aborted) throw e2;
-              audioBlob = null;
+          for (const cand of streamCandidates) {
+            if (controller.signal.aborted) throw new Error("PAUSED");
+            const urlsToTry = [cand.streamUrl];
+            const proxyUrl = getAudioDownloadProxyUrl(cand.streamUrl);
+            if (proxyUrl && proxyUrl !== cand.streamUrl) {
+              urlsToTry.push(proxyUrl);
             }
-          }
-          if (!audioBlob && song.previewUrl) {
-            try {
-              audioBlob = await fetchBlobWithProgress(
-                song.previewUrl,
-                (pct, loaded, total) => {
-                  setDownloadQueue(
-                    (prev) => prev.map(
-                      (it) => it.song.id === song.id && it.state === "running" ? { ...it, progress: Math.max(12, Math.min(92, pct)), downloadedBytes: loaded, totalBytes: total } : it
-                    )
-                  );
-                },
-                controller.signal
-              );
-              if (audioBlob.size > 5e3) {
-                assetKind = "preview_audio";
-                audioSource = "preview";
-              } else {
-                audioBlob = null;
+            const minBytes = cand.source === "preview" ? 8e3 : 15e3;
+            for (const url of urlsToTry) {
+              try {
+                const downloaded = await fetchBlobWithProgress(
+                  url,
+                  (pct, loaded, total) => {
+                    updateQueueSync(
+                      (prev) => prev.map(
+                        (it) => it.song.id === song.id && it.state === "running" ? {
+                          ...it,
+                          progress: Math.max(6, Math.min(94, pct)),
+                          downloadedBytes: loaded,
+                          totalBytes: total
+                        } : it
+                      )
+                    );
+                  },
+                  controller.signal,
+                  cand.mimeType || "audio/mp4"
+                );
+                if (downloaded.size >= minBytes) {
+                  audioBlob = downloaded;
+                  assetKind = cand.source === "preview" ? "preview_audio" : "full_audio";
+                  audioSource = cand.source;
+                  resolvedThumb = cand.thumbnailUrl;
+                  resolvedDuration = cand.durationSeconds;
+                  break;
+                }
+              } catch (err) {
+                if (controller.signal.aborted) throw err;
               }
-            } catch (e2) {
-              if (controller.signal.aborted) throw e2;
-              audioBlob = null;
             }
+            if (audioBlob) break;
           }
-          let totalSavedBytes = 0;
-          if (audioBlob) {
-            await putOfflineAudio({
-              id: song.id,
-              blob: audioBlob,
-              mimeType: audioBlob.type || "audio/mpeg",
-              sizeBytes: audioBlob.size,
-              category: "download",
-              kind: assetKind === "full_audio" ? "full_audio" : "preview_audio",
-              title: song.title,
-              artist: song.artist,
-              savedAt: Date.now(),
-              lastPlayedAt: Date.now()
-            });
-            totalSavedBytes += audioBlob.size;
+          if (controller.signal.aborted) throw new Error("PAUSED");
+          if (!audioBlob) {
+            throw new Error("Could not find downloadable audio for this track");
           }
+          const finalSong = {
+            ...song,
+            thumbnailUrl: song.thumbnailUrl || resolvedThumb,
+            durationSeconds: song.durationSeconds || resolvedDuration
+          };
+          await putOfflineAudio({
+            id: finalSong.id,
+            blob: audioBlob,
+            mimeType: audioBlob.type || (audioSource === "audius" ? "audio/mpeg" : "audio/mp4"),
+            sizeBytes: audioBlob.size,
+            category: "download",
+            kind: assetKind,
+            title: finalSong.title,
+            artist: finalSong.artist,
+            savedAt: Date.now(),
+            lastPlayedAt: Date.now()
+          });
+          let totalSavedBytes = audioBlob.size;
           let artBytes = 0;
-          if (song.thumbnailUrl) {
-            artBytes = await cacheArtworkFromUrl(song.id, song.thumbnailUrl);
+          const artTarget = finalSong.thumbnailUrl || resolvedThumb;
+          if (artTarget) {
+            artBytes = await cacheArtworkFromUrl(finalSong.id, artTarget);
             totalSavedBytes += artBytes;
           }
           let hasLyrics = false;
           try {
-            const existingLyr = await getOfflineLyrics(song.id);
+            const existingLyr = await getOfflineLyrics(finalSong.id);
             if (existingLyr == null ? void 0 : existingLyr.text) {
               hasLyrics = true;
               totalSavedBytes += existingLyr.sizeBytes || 0;
             } else {
-              const lyr = await fetchLyrics(song);
+              const lyr = await fetchLyrics(finalSong);
               if (lyr) {
-                await putOfflineLyrics(song.id, lyr, 0, false);
+                await putOfflineLyrics(finalSong.id, lyr, 0, false);
                 hasLyrics = true;
                 totalSavedBytes += new Blob([lyr]).size;
               }
@@ -10984,21 +11216,22 @@ function MusicProvider({ children }) {
           }
           if (controller.signal.aborted) throw new Error("PAUSED");
           const savedRecord = {
-            song,
+            song: finalSong,
             savedAt: (/* @__PURE__ */ new Date()).toISOString(),
             fileSizeBytes: totalSavedBytes,
             assetKind,
-            hasAudioBlob: Boolean(audioBlob),
+            hasAudioBlob: true,
             hasArtworkBlob: artBytes > 0,
             hasLyrics,
             audioSource,
             lastPlayedAt: Date.now()
           };
-          setSavedSongs((prev) => [savedRecord, ...prev.filter((s) => s.song.id !== song.id)]);
-          setDownloadQueue(
+          setSavedSongs((prev) => [savedRecord, ...prev.filter((s) => s.song.id !== finalSong.id)]);
+          updateQueueSync(
             (prev) => prev.map(
-              (it) => it.song.id === song.id ? {
+              (it) => it.song.id === finalSong.id ? {
                 ...it,
+                song: finalSong,
                 state: "completed",
                 progress: 100,
                 downloadedBytes: totalSavedBytes,
@@ -11009,11 +11242,9 @@ function MusicProvider({ children }) {
           );
           await refreshStorageBreakdown();
         } catch (err) {
-          const aborted = controller.signal.aborted;
-          if (aborted) {
-          } else {
+          if (!controller.signal.aborted) {
             const msg = err instanceof Error ? err.message : "Download failed";
-            setDownloadQueue(
+            updateQueueSync(
               (prev) => prev.map(
                 (it) => it.song.id === song.id ? {
                   ...it,
@@ -11034,7 +11265,7 @@ function MusicProvider({ children }) {
     } finally {
       dlWorkerActiveRef.current = false;
     }
-  }, [refreshStorageBreakdown]);
+  }, [refreshStorageBreakdown, updateQueueSync]);
   reactExports.useEffect(() => {
     const hasQueued = downloadQueue.some((i2) => i2.state === "queued");
     if (hasQueued && isOnline && (!settings.wifiOnlyDownload || isWifiConnection())) {
@@ -11100,14 +11331,31 @@ function MusicProvider({ children }) {
         shouldPlayRef.current = true;
         if (usingEqAudioRef.current && ((_d2 = audioCtxRef.current) == null ? void 0 : _d2.state) === "suspended") {
           void audioCtxRef.current.resume().catch(() => {
+            eqBrokenRef.current = true;
           });
         }
-        audio.play().then(() => setIsPlaying(true)).catch(() => void loadAndPlay(currentSong));
+        audio.play().then(() => {
+          setIsPlaying(true);
+          setError(null);
+        }).catch(() => {
+          if (usingEqAudioRef.current && activePlaybackUrlRef.current && playbackSourceRef.current && playbackSourceRef.current !== "youtube" && playbackSourceRef.current !== "offline") {
+            eqBrokenRef.current = true;
+            playHtmlAudio(
+              activePlaybackUrlRef.current,
+              playbackSourceRef.current,
+              currentSong.durationSeconds,
+              Boolean(activeObjectUrlRef.current),
+              true
+            );
+          } else {
+            void loadAndPlay(currentSong);
+          }
+        });
       } else {
         void loadAndPlay(currentSong);
       }
     }
-  }, [currentSong, isPlaying, pauseAllEngines, loadSpecificVideoId, startYtPolling, getActiveAudio, loadAndPlay]);
+  }, [currentSong, isPlaying, pauseAllEngines, loadSpecificVideoId, startYtPolling, getActiveAudio, loadAndPlay, playHtmlAudio]);
   const seek = reactExports.useCallback(
     (seconds) => {
       const maxD = durationSec || 30;
@@ -11164,6 +11412,7 @@ function MusicProvider({ children }) {
     pauseAllEngines();
     (_a2 = plainAudioRef.current) == null ? void 0 : _a2.removeAttribute("src");
     (_b2 = eqAudioRef.current) == null ? void 0 : _b2.removeAttribute("src");
+    activePlaybackUrlRef.current = null;
     revokeObjectUrl();
     if (ytReadyRef.current) {
       try {
@@ -11189,14 +11438,15 @@ function MusicProvider({ children }) {
     (songId) => savedSongs.find((s) => s.song.id === songId),
     [savedSongs]
   );
-  const saveSong = reactExports.useCallback((song) => {
-    if (song.isLocal) return;
-    const now = Date.now();
-    setDownloadQueue((prev) => {
-      const existing = prev.find((it) => it.song.id === song.id);
+  const saveSong = reactExports.useCallback(
+    (song) => {
+      if (song.isLocal) return "local";
+      if (savedSongs.some((s) => s.song.id === song.id)) return "already_saved";
+      const existing = dlQueueRef.current.find((it) => it.song.id === song.id);
       if (existing && (existing.state === "queued" || existing.state === "running")) {
-        return prev;
+        return "already_queued";
       }
+      const now = Date.now();
       const nextItem = {
         song,
         state: "queued",
@@ -11207,9 +11457,13 @@ function MusicProvider({ children }) {
         updatedAt: now,
         attempts: (existing == null ? void 0 : existing.attempts) ?? 0
       };
-      return [nextItem, ...prev.filter((it) => it.song.id !== song.id)];
-    });
-  }, []);
+      updateQueueSync((prev) => [nextItem, ...prev.filter((it) => it.song.id !== song.id)]);
+      if (!isOnlineRef.current) return "offline";
+      if (settingsRef.current.wifiOnlyDownload && !isWifiConnection()) return "wifi_only";
+      return "queued";
+    },
+    [savedSongs, updateQueueSync]
+  );
   const enqueueManyDownloads = reactExports.useCallback(
     (songs) => {
       const eligible = songs.filter(
@@ -11218,7 +11472,7 @@ function MusicProvider({ children }) {
       if (eligible.length === 0) return 0;
       const now = Date.now();
       let added = 0;
-      setDownloadQueue((prev) => {
+      updateQueueSync((prev) => {
         const existingIds = new Set(
           prev.filter((i2) => i2.state === "queued" || i2.state === "running" || i2.state === "paused").map((i2) => i2.song.id)
         );
@@ -11242,96 +11496,115 @@ function MusicProvider({ children }) {
       });
       return added;
     },
-    [savedSongs]
+    [savedSongs, updateQueueSync]
   );
-  const pauseDownload = reactExports.useCallback((songId) => {
-    var _a2;
-    if (((_a2 = dlAbortRef.current) == null ? void 0 : _a2.songId) === songId) {
-      dlAbortRef.current.controller.abort();
-    }
-    setDownloadQueue(
-      (prev) => prev.map(
-        (it) => it.song.id === songId && (it.state === "queued" || it.state === "running") ? { ...it, state: "paused", updatedAt: Date.now() } : it
-      )
-    );
-  }, []);
-  const resumeDownload = reactExports.useCallback((songId) => {
-    setDownloadQueue(
-      (prev) => prev.map(
-        (it) => it.song.id === songId && (it.state === "paused" || it.state === "failed") ? { ...it, state: "queued", error: void 0, updatedAt: Date.now() } : it
-      )
-    );
-  }, []);
-  const retryDownload = reactExports.useCallback((songId) => {
-    setDownloadQueue(
-      (prev) => prev.map(
-        (it) => it.song.id === songId ? { ...it, state: "queued", progress: 0, error: void 0, updatedAt: Date.now() } : it
-      )
-    );
-  }, []);
-  const removeFromDownloadQueue = reactExports.useCallback((songId) => {
-    var _a2;
-    if (((_a2 = dlAbortRef.current) == null ? void 0 : _a2.songId) === songId) {
-      dlAbortRef.current.controller.abort();
-    }
-    setDownloadQueue((prev) => prev.filter((it) => it.song.id !== songId));
-  }, []);
+  const pauseDownload = reactExports.useCallback(
+    (songId) => {
+      var _a2;
+      if (((_a2 = dlAbortRef.current) == null ? void 0 : _a2.songId) === songId) {
+        dlAbortRef.current.controller.abort();
+      }
+      updateQueueSync(
+        (prev) => prev.map(
+          (it) => it.song.id === songId && (it.state === "queued" || it.state === "running") ? { ...it, state: "paused", updatedAt: Date.now() } : it
+        )
+      );
+    },
+    [updateQueueSync]
+  );
+  const resumeDownload = reactExports.useCallback(
+    (songId) => {
+      updateQueueSync(
+        (prev) => prev.map(
+          (it) => it.song.id === songId && (it.state === "paused" || it.state === "failed") ? { ...it, state: "queued", error: void 0, updatedAt: Date.now() } : it
+        )
+      );
+    },
+    [updateQueueSync]
+  );
+  const retryDownload = reactExports.useCallback(
+    (songId) => {
+      updateQueueSync(
+        (prev) => prev.map(
+          (it) => it.song.id === songId ? { ...it, state: "queued", progress: 0, error: void 0, updatedAt: Date.now() } : it
+        )
+      );
+    },
+    [updateQueueSync]
+  );
+  const removeFromDownloadQueue = reactExports.useCallback(
+    (songId) => {
+      var _a2;
+      if (((_a2 = dlAbortRef.current) == null ? void 0 : _a2.songId) === songId) {
+        dlAbortRef.current.controller.abort();
+      }
+      updateQueueSync((prev) => prev.filter((it) => it.song.id !== songId));
+    },
+    [updateQueueSync]
+  );
   const pauseAllDownloads = reactExports.useCallback(() => {
     if (dlAbortRef.current) dlAbortRef.current.controller.abort();
-    setDownloadQueue(
+    updateQueueSync(
       (prev) => prev.map(
         (it) => it.state === "queued" || it.state === "running" ? { ...it, state: "paused", updatedAt: Date.now() } : it
       )
     );
-  }, []);
+  }, [updateQueueSync]);
   const resumeAllDownloads = reactExports.useCallback(() => {
-    setDownloadQueue(
+    updateQueueSync(
       (prev) => prev.map(
         (it) => it.state === "paused" ? { ...it, state: "queued", updatedAt: Date.now() } : it
       )
     );
-  }, []);
+  }, [updateQueueSync]);
   const retryFailedDownloads = reactExports.useCallback(() => {
-    setDownloadQueue(
+    updateQueueSync(
       (prev) => prev.map(
         (it) => it.state === "failed" ? { ...it, state: "queued", progress: 0, error: void 0, updatedAt: Date.now() } : it
       )
     );
-  }, []);
+  }, [updateQueueSync]);
   const clearCompletedDownloads = reactExports.useCallback(() => {
-    setDownloadQueue((prev) => prev.filter((it) => it.state !== "completed"));
-  }, []);
+    updateQueueSync((prev) => prev.filter((it) => it.state !== "completed"));
+  }, [updateQueueSync]);
   const clearDownloadQueue = reactExports.useCallback(() => {
     if (dlAbortRef.current) dlAbortRef.current.controller.abort();
-    setDownloadQueue([]);
-  }, []);
+    updateQueueSync(() => []);
+  }, [updateQueueSync]);
   const removeSavedSong = reactExports.useCallback(
     (songId) => {
+      var _a2;
+      if (((_a2 = dlAbortRef.current) == null ? void 0 : _a2.songId) === songId) {
+        dlAbortRef.current.controller.abort();
+      }
       setSavedSongs((prev) => prev.filter((s) => s.song.id !== songId));
+      updateQueueSync((prev) => prev.filter((it) => it.song.id !== songId));
       void deleteOfflineAudio(songId).then(refreshStorageBreakdown);
     },
-    [refreshStorageBreakdown]
+    [refreshStorageBreakdown, updateQueueSync]
   );
   const clearSavedSongs = reactExports.useCallback(async () => {
+    if (dlAbortRef.current) dlAbortRef.current.controller.abort();
     setSavedSongs([]);
+    updateQueueSync((prev) => prev.filter((it) => it.state !== "completed"));
     await clearOfflineAudioByCategory("download");
     await refreshStorageBreakdown();
-  }, [refreshStorageBreakdown]);
+  }, [refreshStorageBreakdown, updateQueueSync]);
   const isLiked = reactExports.useCallback(
     (songId) => likedSongs.some((s) => s.id === songId),
     [likedSongs]
   );
   const toggleLike = reactExports.useCallback(
     (song) => {
-      setLikedSongs((prev) => {
-        const exists = prev.some((s) => s.id === song.id);
-        if (!exists && settingsRef.current.autoDownloadLiked && !song.isLocal) {
-          saveSong(song);
-        }
-        return exists ? prev.filter((s) => s.id !== song.id) : [song, ...prev];
-      });
+      const exists = likedSongs.some((s) => s.id === song.id);
+      setLikedSongs(
+        (prev) => prev.some((s) => s.id === song.id) ? prev.filter((s) => s.id !== song.id) : [song, ...prev]
+      );
+      if (!exists && settingsRef.current.autoDownloadLiked && !song.isLocal) {
+        saveSong(song);
+      }
     },
-    [saveSong]
+    [likedSongs, saveSong]
   );
   const importLocalFiles = reactExports.useCallback(
     async (files) => {
@@ -60196,8 +60469,30 @@ function OxmiProvider({ children }) {
   const dismissToast = reactExports.useCallback(() => setToast(null), []);
   const toggleTheme = reactExports.useCallback(() => setTheme((t) => t === "dark" ? "light" : "dark"), []);
   reactExports.useEffect(() => {
+    const LAST_UID_KEY = "oxmi_last_uid_v1";
+    let settled = false;
+    const fallbackTimer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      const lastUid = localStorage.getItem(LAST_UID_KEY);
+      if (lastUid && !navigator.onLine) {
+        setDb((prev) => ({
+          ...prev,
+          currentUid: lastUid
+        }));
+      }
+      setAuthReady(true);
+    }, navigator.onLine ? 3e3 : 350);
     const unsub = onAuthStateChanged(auth, (fbUser) => {
+      settled = true;
+      window.clearTimeout(fallbackTimer);
       if (!fbUser) {
+        const lastUid = localStorage.getItem(LAST_UID_KEY);
+        if (!navigator.onLine && lastUid) {
+          setDb((prev) => ({ ...prev, currentUid: lastUid }));
+          setAuthReady(true);
+          return;
+        }
         pendingMessagesRef.current = {};
         olderMessagesRef.current = {};
         oldestCursorRef.current = {};
@@ -60208,6 +60503,10 @@ function OxmiProvider({ children }) {
         setTypingPeers({});
         setActiveChatId(null);
       } else {
+        try {
+          localStorage.setItem(LAST_UID_KEY, fbUser.uid);
+        } catch {
+        }
         setDb((prev) => ({
           ...EMPTY_DB,
           currentUid: fbUser.uid,
@@ -60216,7 +60515,10 @@ function OxmiProvider({ children }) {
       }
       setAuthReady(true);
     });
-    return unsub;
+    return () => {
+      window.clearTimeout(fallbackTimer);
+      unsub();
+    };
   }, []);
   const currentUid = db$1.currentUid;
   const currentUser = currentUid ? db$1.users[currentUid] ?? null : null;
@@ -60581,6 +60883,10 @@ function OxmiProvider({ children }) {
   );
   const logout = reactExports.useCallback(async () => {
     var _a2;
+    try {
+      localStorage.removeItem("oxmi_last_uid_v1");
+    } catch {
+    }
     const uid = (_a2 = auth.currentUser) == null ? void 0 : _a2.uid;
     if (uid) {
       try {
@@ -61973,7 +62279,7 @@ function EmptyState({
     )
   ] });
 }
-function AuthScreen() {
+function AuthScreen({ onOpenOfflineMusic }) {
   const [view, setView] = reactExports.useState("login");
   if (view === "register") return /* @__PURE__ */ jsxRuntimeExports.jsx(RegisterForm, { onBack: () => setView("login") });
   if (view === "forgot") return /* @__PURE__ */ jsxRuntimeExports.jsx(ForgotForm, { onBack: () => setView("login") });
@@ -61981,15 +62287,30 @@ function AuthScreen() {
     LoginForm,
     {
       onGoRegister: () => setView("register"),
-      onGoForgot: () => setView("forgot")
+      onGoForgot: () => setView("forgot"),
+      onOpenOfflineMusic
     }
   );
 }
 function LoginForm({
   onGoRegister,
-  onGoForgot
+  onGoForgot,
+  onOpenOfflineMusic
 }) {
   const { login, showToast } = useOxmi();
+  const [isOffline, setIsOffline] = reactExports.useState(
+    () => typeof navigator !== "undefined" ? !navigator.onLine : false
+  );
+  reactExports.useEffect(() => {
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
   const [email, setEmail] = reactExports.useState("");
   const [password, setPassword] = reactExports.useState("");
   const [showPw, setShowPw] = reactExports.useState(false);
@@ -62100,6 +62421,24 @@ function LoginForm({
           disabled: loading,
           className: "font-bold text-[#2563EB] hover:underline disabled:opacity-60 dark:text-[#60A5FA]",
           children: "Create Account"
+        }
+      )
+    ] }),
+    onOpenOfflineMusic && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-5 border-t border-slate-200 pt-5 dark:border-[#24304A]", children: [
+      isOffline && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "mb-2.5 flex items-center justify-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-300", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(WifiOff, { className: "h-3.5 w-3.5" }),
+        "No internet detected — play your saved songs offline"
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "button",
+        {
+          type: "button",
+          onClick: onOpenOfflineMusic,
+          className: `inline-flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl text-sm font-bold transition active:scale-[0.99] ${isOffline ? "oxmi-brand-gradient text-white shadow-lg shadow-[#7C3AED]/25" : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1]"}`,
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-4 w-4" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: isOffline ? "Open Offline Music (No Internet)" : "Open Offline Music" })
+          ]
         }
       )
     ] })
@@ -65305,7 +65644,7 @@ function EqualizerSpeedSheet({
     setPlaybackSpeed,
     updateSettings
   } = useMusic();
-  const eqActiveOnSource = playbackSource === "local" || playbackSource === "offline_download" || playbackSource === "offline_cache" || playbackSource === "audius" || playbackSource === null;
+  const eqActiveOnSource = playbackSource === "local" || playbackSource === "offline_download" || playbackSource === "offline_cache" || playbackSource === "jiosaavn" || playbackSource === "audius" || playbackSource === null;
   return /* @__PURE__ */ jsxRuntimeExports.jsx(
     AndroidSheet,
     {
@@ -65314,7 +65653,7 @@ function EqualizerSpeedSheet({
       title: "Equalizer & Audio",
       subtitle: "Meld-style 5-band EQ, tempo & silence skip",
       children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-5", children: [
-        !eqActiveOnSource && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-300", children: "5-band EQ & skip silence apply to Local Files, Downloaded, Cached, and Audius audio. Speed works on YouTube too." }),
+        !eqActiveOnSource && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-300", children: "5-band EQ & skip silence apply to Local Files, Downloaded, Cached, and direct Full Audio streams. Speed works on YouTube too." }),
         /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-[#24304A] dark:bg-[#151D30]", children: [
           /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3", children: [
             /* @__PURE__ */ jsxRuntimeExports.jsx(SlidersVertical, { className: "h-5 w-5 text-[#7C3AED]" }),
@@ -65837,7 +66176,7 @@ function SongActionSheet({
   if (!song) return null;
   const liked = isLiked(song.id);
   const saved = isSaved(song.id);
-  const badgeText = song.isLocal ? song.isVideo ? "Local Video Audio" : "Local File" : (savedInfo == null ? void 0 : savedInfo.assetKind) === "full_audio" ? `Offline Full · ${formatBytes(savedInfo.fileSizeBytes)}` : (savedInfo == null ? void 0 : savedInfo.assetKind) === "preview_audio" ? `Offline Preview · ${formatBytes(savedInfo.fileSizeBytes)}` : savedInfo ? `Lyrics & Art Offline · ${formatBytes(savedInfo.fileSizeBytes)}` : song.durationSeconds ? DateFormatter.formatSeconds(song.durationSeconds) : "Stream";
+  const badgeText = song.isLocal ? song.isVideo ? "Local Video Audio" : "Local File" : (savedInfo == null ? void 0 : savedInfo.assetKind) === "full_audio" ? `Offline Full · ${formatBytes(savedInfo.fileSizeBytes)}` : (savedInfo == null ? void 0 : savedInfo.assetKind) === "preview_audio" ? `Offline 30s Preview · ${formatBytes(savedInfo.fileSizeBytes)}` : song.durationSeconds ? DateFormatter.formatSeconds(song.durationSeconds) : "Stream";
   return /* @__PURE__ */ jsxRuntimeExports.jsx(AndroidSheet, { open: Boolean(song), onClose, title: song.title, subtitle: `${song.artist} · ${badgeText}`, children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
     /* @__PURE__ */ jsxRuntimeExports.jsx(
       ActionItem,
@@ -65908,8 +66247,12 @@ function SongActionSheet({
             removeSavedSong(song.id);
             showToast("Removed offline copy", "info");
           } else {
-            saveSong(song);
-            showToast("Added to download queue", "success");
+            const res = saveSong(song);
+            if (res === "queued") showToast("Downloading full audio for offline...", "success");
+            else if (res === "offline") showToast("Queued — will download when online", "info");
+            else if (res === "wifi_only") showToast("Paused — Wi-Fi only mode is ON", "info");
+            else if (res === "already_saved") showToast("Already downloaded offline", "info");
+            else showToast("Already in download queue", "info");
           }
           onClose();
         }
@@ -66505,7 +66848,8 @@ function MusicSettingsView({
           lastBackupAt && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-[11px] text-slate-500 dark:text-[#94A3B8]", children: [
             "Last backup: ",
             new Date(lastBackupAt).toLocaleString()
-          ] })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[10.5px] leading-relaxed text-slate-500 dark:text-[#64748B]", children: "Backups include playlists, likes, recents, lyrics, sync offsets, EQ, stats & settings. Downloaded audio files stay stored directly on this device." })
         ] }),
         /* @__PURE__ */ jsxRuntimeExports.jsx(
           NavRow,
@@ -66676,6 +67020,88 @@ function sortSongs(songs, mode, sizeMap) {
       return list;
   }
 }
+function OfflineArtwork({
+  songId,
+  src,
+  alt,
+  className,
+  fallback
+}) {
+  const { getCachedArtworkUrl, isOnline } = useMusic();
+  const [resolvedSrc, setResolvedSrc] = reactExports.useState(() => {
+    if (!src) return null;
+    if (src.startsWith("data:") || src.startsWith("blob:")) return src;
+    return isOnline ? src : null;
+  });
+  const [failed, setFailed] = reactExports.useState(false);
+  reactExports.useEffect(() => {
+    let active = true;
+    let createdBlobUrl = null;
+    setFailed(false);
+    if (src && (src.startsWith("data:") || src.startsWith("blob:"))) {
+      setResolvedSrc(src);
+      return;
+    }
+    if (src && isOnline) {
+      setResolvedSrc(src);
+    } else {
+      setResolvedSrc(null);
+      void getCachedArtworkUrl(songId).then((url) => {
+        if (!active) {
+          if (url) URL.revokeObjectURL(url);
+          return;
+        }
+        if (url) {
+          createdBlobUrl = url;
+          setResolvedSrc(url);
+        } else if (src) {
+          setResolvedSrc(src);
+        }
+      });
+    }
+    return () => {
+      active = false;
+      if (createdBlobUrl) URL.revokeObjectURL(createdBlobUrl);
+    };
+  }, [songId, src, isOnline, getCachedArtworkUrl]);
+  if (!resolvedSrc || failed) return /* @__PURE__ */ jsxRuntimeExports.jsx(jsxRuntimeExports.Fragment, { children: fallback });
+  return /* @__PURE__ */ jsxRuntimeExports.jsx(
+    "img",
+    {
+      src: resolvedSrc,
+      alt,
+      className,
+      referrerPolicy: "no-referrer",
+      onError: () => {
+        if (resolvedSrc.startsWith("blob:")) {
+          setFailed(true);
+          return;
+        }
+        void getCachedArtworkUrl(songId).then((url) => {
+          if (url) setResolvedSrc(url);
+          else setFailed(true);
+        });
+      }
+    }
+  );
+}
+function getSaveToast(res) {
+  switch (res) {
+    case "queued":
+      return { msg: "Downloading full audio for offline...", type: "success" };
+    case "offline":
+      return { msg: "Queued — will download when online", type: "info" };
+    case "wifi_only":
+      return { msg: "Paused — Wi-Fi only mode is ON", type: "info" };
+    case "already_saved":
+      return { msg: "Already downloaded offline", type: "info" };
+    case "already_queued":
+      return { msg: "Already in download queue", type: "info" };
+    case "local":
+    default:
+      return { msg: "Already saved on device", type: "info" };
+  }
+}
 function MusicScreen() {
   const {
     currentSong,
@@ -66737,6 +67163,9 @@ function MusicScreen() {
   const [editLocalSong, setEditLocalSong] = reactExports.useState(null);
   const localInputRef = reactExports.useRef(null);
   reactExports.useEffect(() => {
+    setSortMode(settings.defaultOfflineSort);
+  }, [settings.defaultOfflineSort]);
+  reactExports.useEffect(() => {
     if (effectiveOffline) {
       setLoadingHome(false);
       return;
@@ -66782,9 +67211,9 @@ function MusicScreen() {
     () => playlists.filter((p2) => p2.pinned),
     [playlists]
   );
-  const offlineSearchMatches = reactExports.useMemo(() => {
-    const q = query2.trim().toLowerCase();
-    if (!q) return [];
+  const computeOfflineMatches = (term) => {
+    const clean = term.trim().toLowerCase();
+    if (!clean) return [];
     const seen = /* @__PURE__ */ new Set();
     const out = [];
     const pools = [
@@ -66795,13 +67224,18 @@ function MusicScreen() {
     ];
     for (const s of pools) {
       if (seen.has(s.id)) continue;
-      if (s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q) || (s.album ?? "").toLowerCase().includes(q)) {
+      if (s.title.toLowerCase().includes(clean) || s.artist.toLowerCase().includes(clean) || (s.album ?? "").toLowerCase().includes(clean)) {
         seen.add(s.id);
         out.push(s);
       }
     }
     return out;
-  }, [query2, savedSongs, localSongs, likedSongs, playlists]);
+  };
+  const offlineSearchMatches = reactExports.useMemo(
+    () => computeOfflineMatches(query2),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [query2, savedSongs, localSongs, likedSongs, playlists]
+  );
   const runSearch = async (term) => {
     const q = term.trim();
     if (!q) return;
@@ -66809,7 +67243,7 @@ function MusicScreen() {
     setSubmittedQuery(q);
     setSuggestions([]);
     if (effectiveOffline) {
-      setSearchResults(offlineSearchMatches);
+      setSearchResults(computeOfflineMatches(q));
       return;
     }
     setSearching(true);
@@ -66847,7 +67281,7 @@ function MusicScreen() {
           ref: localInputRef,
           type: "file",
           multiple: true,
-          accept: settings.includeLocalVideos ? "audio/*,video/*" : "audio/*",
+          accept: settings.includeLocalVideos ? "audio/*,video/*,.mp3,.m4a,.wav,.flac,.ogg,.opus,.aac,.wma,.mp4,.mkv,.webm,.mov" : "audio/*,.mp3,.m4a,.wav,.flac,.ogg,.opus,.aac,.wma",
           className: "hidden",
           onChange: handleImportPicked
         }
@@ -66876,7 +67310,7 @@ function MusicScreen() {
         ref: localInputRef,
         type: "file",
         multiple: true,
-        accept: settings.includeLocalVideos ? "audio/*,video/*" : "audio/*",
+        accept: settings.includeLocalVideos ? "audio/*,video/*,.mp3,.m4a,.wav,.flac,.ogg,.opus,.aac,.wma,.mp4,.mkv,.webm,.mov" : "audio/*,.mp3,.m4a,.wav,.flac,.ogg,.opus,.aac,.wma",
         className: "hidden",
         onChange: handleImportPicked
       }
@@ -67038,8 +67472,9 @@ function MusicScreen() {
             bordered: idx > 0,
             onPlay: () => playQueue(arr, idx),
             onDownload: song.isLocal || isSaved(song.id) ? void 0 : () => {
-              saveSong(song);
-              showToast("Added to download queue", "success");
+              const res = saveSong(song);
+              const t = getSaveToast(res);
+              showToast(t.msg, t.type);
             },
             onMore: () => setActionSong({ song })
           },
@@ -67307,8 +67742,9 @@ function MusicScreen() {
                 bordered: idx > 0,
                 onPlay: () => playQueue(arr, idx),
                 onDownload: song.isLocal || isSaved(song.id) ? void 0 : () => {
-                  saveSong(song);
-                  showToast("Added to download queue", "success");
+                  const res = saveSong(song);
+                  const t = getSaveToast(res);
+                  showToast(t.msg, t.type);
                 },
                 onMore: () => setActionSong({ song })
               },
@@ -67758,8 +68194,9 @@ function MusicScreen() {
               bordered: idx > 0,
               onPlay: () => playQueue(arr, idx),
               onDownload: song.isLocal || isSaved(song.id) ? void 0 : () => {
-                saveSong(song);
-                showToast("Added to download queue", "success");
+                const res = saveSong(song);
+                const t = getSaveToast(res);
+                showToast(t.msg, t.type);
               },
               onMore: () => setActionSong({ song })
             },
@@ -67976,11 +68413,11 @@ function DownloadQueuePanel({
               style: { width: `${Math.max(4, item.progress)}%` }
             }
           ) }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "shrink-0 tabular-nums text-[10px] font-bold text-slate-500 dark:text-[#94A3B8]", children: item.state === "running" ? `${item.progress}%` : item.state === "failed" ? "Failed" : item.state === "paused" ? "Paused" : "Queued" })
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "shrink-0 tabular-nums text-[10px] font-bold text-slate-500 dark:text-[#94A3B8]", children: item.state === "running" ? item.downloadedBytes > 0 ? `${item.progress}% · ${formatBytes(item.downloadedBytes)}${item.totalBytes > 0 ? ` / ${formatBytes(item.totalBytes)}` : ""}` : `${item.progress}%` : item.state === "failed" ? "Failed" : item.state === "paused" ? "Paused" : "Queued" })
         ] }),
         item.state === "failed" && item.error && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "mt-0.5 flex items-center gap-1 text-[10px] text-[#EF4444]", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx(CircleAlert, { className: "h-3 w-3" }),
-          item.error
+          /* @__PURE__ */ jsxRuntimeExports.jsx(CircleAlert, { className: "h-3 w-3 shrink-0" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "truncate", children: item.error })
         ] })
       ] }),
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex shrink-0 items-center gap-1", children: [
@@ -68239,15 +68676,16 @@ function SongRow({
             className: "flex min-w-0 flex-1 items-center gap-3 text-left",
             children: [
               /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-slate-200 dark:bg-[#1B253D]", children: [
-                song.thumbnailUrl ? /* @__PURE__ */ jsxRuntimeExports.jsx(
-                  "img",
+                /* @__PURE__ */ jsxRuntimeExports.jsx(
+                  OfflineArtwork,
                   {
+                    songId: song.id,
                     src: song.thumbnailUrl,
                     alt: song.title,
                     className: "h-full w-full object-cover",
-                    referrerPolicy: "no-referrer"
+                    fallback: /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center text-[#60A5FA]", children: song.isVideo ? /* @__PURE__ */ jsxRuntimeExports.jsx(Video, { className: "h-5 w-5" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-5 w-5" }) })
                   }
-                ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center text-[#60A5FA]", children: song.isVideo ? /* @__PURE__ */ jsxRuntimeExports.jsx(Video, { className: "h-5 w-5" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-5 w-5" }) }),
+                ),
                 active && playing && /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "absolute inset-0 flex items-end justify-center gap-0.5 bg-black/45 pb-2", children: [
                   /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "h-2 w-0.5 animate-pulse bg-white" }),
                   /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "h-4 w-0.5 animate-pulse bg-[#A78BFA]" }),
@@ -68269,7 +68707,13 @@ function SongRow({
                     DateFormatter.formatSeconds(song.durationSeconds)
                   ] }) : null,
                   song.isLocal && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "shrink-0 rounded bg-[#7C3AED]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#7C3AED] dark:text-[#A78BFA]", children: song.isVideo ? "VIDEO" : "LOCAL" }),
-                  !song.isLocal && savedInfo && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "shrink-0 rounded bg-[#22C55E]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#22C55E]", children: savedInfo.assetKind === "full_audio" ? formatBytes(savedInfo.fileSizeBytes) : savedInfo.assetKind === "preview_audio" ? "PREVIEW" : "SAVED" })
+                  !song.isLocal && savedInfo && /* @__PURE__ */ jsxRuntimeExports.jsx(
+                    "span",
+                    {
+                      className: `shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold ${savedInfo.assetKind === "full_audio" ? "bg-[#22C55E]/15 text-[#22C55E]" : "bg-amber-500/15 text-amber-600 dark:text-amber-300"}`,
+                      children: savedInfo.assetKind === "full_audio" ? `FULL · ${formatBytes(savedInfo.fileSizeBytes)}` : "30s PREVIEW"
+                    }
+                  )
                 ] })
               ] })
             ]
@@ -68332,15 +68776,16 @@ function MusicMiniPlayer() {
           onClick: () => setPlayerOpen(true),
           className: "flex min-w-0 flex-1 items-center gap-3 text-left",
           children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-slate-200 dark:bg-[#1B253D]", children: currentSong.thumbnailUrl ? /* @__PURE__ */ jsxRuntimeExports.jsx(
-              "img",
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-slate-200 dark:bg-[#1B253D]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+              OfflineArtwork,
               {
+                songId: currentSong.id,
                 src: currentSong.thumbnailUrl,
                 alt: currentSong.title,
                 className: "h-full w-full object-cover",
-                referrerPolicy: "no-referrer"
+                fallback: /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center text-[#60A5FA]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-5 w-5" }) })
               }
-            ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center text-[#60A5FA]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-5 w-5" }) }) }),
+            ) }),
             /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 flex-1", children: [
               /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-sm font-bold text-slate-900 dark:text-[#F8FAFC]", children: currentSong.title }),
               /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "flex items-center gap-1.5 truncate text-xs text-slate-500 dark:text-[#94A3B8]", children: [
@@ -68499,7 +68944,7 @@ function FullPlayerModal() {
       if (t !== null && t <= ms) activeLineIdx = i2;
     }
   }
-  const sourceBadge = playbackSource === "local" ? "Local File" : playbackSource === "offline_download" ? "Offline Download" : playbackSource === "offline_cache" ? "Cached Offline" : playbackSource === "youtube" ? "YouTube Full" : playbackSource === "audius" ? "Full Audio" : playbackSource === "preview" ? "30s Preview" : "Offline";
+  const sourceBadge = playbackSource === "local" ? "Local File" : playbackSource === "offline_download" ? "Offline Full" : playbackSource === "offline_cache" ? "Cached Offline" : playbackSource === "youtube" ? "YouTube Full" : playbackSource === "jiosaavn" ? "Full Audio (AAC)" : playbackSource === "audius" ? "Full Audio" : playbackSource === "preview" ? "30s Preview" : "Offline";
   const sleepLabel = sleepMode === "off" ? "Sleep" : sleepMode === "endOfTrack" ? "End" : sleepEndsAt ? `${Math.max(1, Math.ceil((sleepEndsAt - Date.now()) / 6e4))}m` : "Timer";
   return /* @__PURE__ */ jsxRuntimeExports.jsxs(
     "div",
@@ -68583,15 +69028,16 @@ function FullPlayerModal() {
                 /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "absolute inset-0 flex items-center justify-center bg-black/35", children: /* @__PURE__ */ jsxRuntimeExports.jsx(LoaderCircle, { className: "h-8 w-8 animate-spin text-white" }) })
               ]
             }
-          ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "aspect-square max-h-[340px] w-full overflow-hidden rounded-3xl border border-slate-200 bg-slate-200 shadow-2xl dark:border-[#24304A] dark:bg-[#1B253D]", children: currentSong.thumbnailUrl ? /* @__PURE__ */ jsxRuntimeExports.jsx(
-            "img",
+          ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "aspect-square max-h-[340px] w-full overflow-hidden rounded-3xl border border-slate-200 bg-slate-200 shadow-2xl dark:border-[#24304A] dark:bg-[#1B253D]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+            OfflineArtwork,
             {
+              songId: currentSong.id,
               src: currentSong.thumbnailUrl,
               alt: currentSong.title,
               className: "h-full w-full object-cover",
-              referrerPolicy: "no-referrer"
+              fallback: /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center bg-gradient-to-br from-[#7C3AED]/30 to-[#2563EB]/30 text-[#60A5FA]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-20 w-20" }) })
             }
-          ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center bg-gradient-to-br from-[#7C3AED]/30 to-[#2563EB]/30 text-[#60A5FA]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-20 w-20" }) }) }) : /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "w-full space-y-2.5", children: [
+          ) }) : /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "w-full space-y-2.5", children: [
             /* @__PURE__ */ jsxRuntimeExports.jsx(
               Lyrics3DStage,
               {
@@ -68767,8 +69213,9 @@ function FullPlayerModal() {
                     removeSavedSong(currentSong.id);
                     showToast("Removed offline copy", "info");
                   } else {
-                    saveSong(currentSong);
-                    showToast("Added to download queue", "success");
+                    const res = saveSong(currentSong);
+                    const t = getSaveToast(res);
+                    showToast(t.msg, t.type);
                   }
                 }
               }
@@ -68952,18 +69399,55 @@ function PlayerToolButton({
 }
 function AppShell() {
   const { authReady, currentUid, unreadChatsCount, unreadNotifsCount, toast, dismissToast } = useOxmi();
-  const [tab, setTab] = reactExports.useState("home");
+  const [tab, setTab] = reactExports.useState(
+    () => typeof navigator !== "undefined" && !navigator.onLine ? "music" : "home"
+  );
+  const [offlineMusicOnly, setOfflineMusicOnly] = reactExports.useState(
+    () => typeof navigator !== "undefined" && !navigator.onLine
+  );
   const [overlay, setOverlay] = reactExports.useState(null);
   const [activeChat, setActiveChat] = reactExports.useState(null);
   if (!authReady) {
-    return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex min-h-dvh flex-col items-center justify-center gap-5 bg-[#F8FAFC] dark:bg-[#070A14]", children: [
+    return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex min-h-dvh flex-col items-center justify-center gap-5 bg-[#F8FAFC] px-6 dark:bg-[#070A14]", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsx(OxmiBrandLogo, { size: 72, showWordmark: true, axis: "vertical" }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx(LoaderCircle, { className: "h-5 w-5 animate-spin text-[#7C3AED] dark:text-[#60A5FA]" })
+      /* @__PURE__ */ jsxRuntimeExports.jsx(LoaderCircle, { className: "h-5 w-5 animate-spin text-[#7C3AED] dark:text-[#60A5FA]" }),
+      typeof navigator !== "undefined" && !navigator.onLine && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "button",
+        {
+          type: "button",
+          onClick: () => setOfflineMusicOnly(true),
+          className: "mt-2 inline-flex min-h-[44px] items-center gap-2 rounded-2xl oxmi-brand-gradient px-5 text-sm font-bold text-white shadow-lg",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-4 w-4" }),
+            "Open Offline Music"
+          ]
+        }
+      )
+    ] });
+  }
+  if (!currentUid && offlineMusicOnly) {
+    return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex h-dvh w-full flex-col overflow-hidden bg-[#F8FAFC] dark:bg-[#070A14]", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pt-safe flex shrink-0 items-center justify-between border-b border-slate-200 bg-white/95 px-3.5 py-2 dark:border-[#24304A] dark:bg-[#0B0F1B]", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-bold text-amber-600 dark:text-amber-300", children: "Offline Music Mode" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => setOfflineMusicOnly(false),
+            className: "rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 dark:bg-[#151D30] dark:text-[#CBD5E1]",
+            children: "Sign In"
+          }
+        )
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("main", { className: "min-h-0 flex-1 overflow-hidden", children: /* @__PURE__ */ jsxRuntimeExports.jsx(MusicScreen, {}) }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(MusicMiniPlayer, {}),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(FullPlayerModal, {}),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(ToastBanner, { toast, onDismiss: dismissToast })
     ] });
   }
   if (!currentUid) {
     return /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsx(AuthScreen, {}),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(AuthScreen, { onOpenOfflineMusic: () => setOfflineMusicOnly(true) }),
       /* @__PURE__ */ jsxRuntimeExports.jsx(ToastBanner, { toast, onDismiss: dismissToast })
     ] });
   }
@@ -69150,3 +69634,9 @@ function App() {
 clientExports.createRoot(document.getElementById("root")).render(
   /* @__PURE__ */ jsxRuntimeExports.jsx(reactExports.StrictMode, { children: /* @__PURE__ */ jsxRuntimeExports.jsx(App, {}) })
 );
+if (typeof window !== "undefined" && "serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js").catch(() => {
+    });
+  });
+}

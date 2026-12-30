@@ -534,17 +534,26 @@ export async function clearOrphanedCache(keepDownloadIds: Set<string>): Promise<
 export async function fetchBlobWithProgress(
   url: string,
   onProgress?: (pct: number, loaded: number, total: number) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  fallbackMime = 'audio/mp4'
 ): Promise<Blob> {
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`Download failed (${res.status})`);
   const totalHeader = Number(res.headers.get('content-length') || 0);
-  const contentType = res.headers.get('content-type') || 'audio/mpeg';
+  const rawType = (res.headers.get('content-type') || '').toLowerCase();
+  if (rawType.includes('text/html') || rawType.includes('application/json') || rawType.startsWith('text/plain')) {
+    throw new Error('Invalid audio response from server');
+  }
+  const contentType =
+    rawType.startsWith('audio/') || rawType.includes('mp4')
+      ? rawType.split(';')[0]
+      : fallbackMime;
 
   if (!res.body) {
     const blob = await res.blob();
-    onProgress?.(100, blob.size, blob.size);
-    return blob;
+    const typed = blob.type && blob.type.startsWith('audio/') ? blob : new Blob([blob], { type: contentType });
+    onProgress?.(100, typed.size, typed.size);
+    return typed;
   }
 
   const reader = res.body.getReader();
@@ -560,7 +569,7 @@ export async function fetchBlobWithProgress(
       if (totalHeader > 0) {
         onProgress?.(Math.min(99, Math.round((loaded / totalHeader) * 100)), loaded, totalHeader);
       } else {
-        onProgress?.(Math.min(92, Math.round((loaded / (3.5 * 1024 * 1024)) * 100)), loaded, 0);
+        onProgress?.(Math.min(92, Math.round((loaded / (5 * 1024 * 1024)) * 100)), loaded, 0);
       }
     }
   }

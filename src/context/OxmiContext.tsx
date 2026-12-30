@@ -405,10 +405,35 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   const dismissToast = useCallback(() => setToast(null), []);
   const toggleTheme = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), []);
 
-  // Auth state listener (real Firebase Authentication)
+  // Auth state listener (real Firebase Authentication + instant offline boot fallback)
   useEffect(() => {
+    const LAST_UID_KEY = 'oxmi_last_uid_v1';
+    let settled = false;
+
+    const fallbackTimer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      const lastUid = localStorage.getItem(LAST_UID_KEY);
+      if (lastUid && !navigator.onLine) {
+        setDb((prev) => ({
+          ...prev,
+          currentUid: lastUid,
+        }));
+      }
+      setAuthReady(true);
+    }, navigator.onLine ? 3000 : 350);
+
     const unsub = onAuthStateChanged(auth, (fbUser) => {
+      settled = true;
+      window.clearTimeout(fallbackTimer);
       if (!fbUser) {
+        const lastUid = localStorage.getItem(LAST_UID_KEY);
+        if (!navigator.onLine && lastUid) {
+          // Offline boot: keep local session alive so user can access downloaded music
+          setDb((prev) => ({ ...prev, currentUid: lastUid }));
+          setAuthReady(true);
+          return;
+        }
         pendingMessagesRef.current = {};
         olderMessagesRef.current = {};
         oldestCursorRef.current = {};
@@ -419,6 +444,11 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
         setTypingPeers({});
         setActiveChatId(null);
       } else {
+        try {
+          localStorage.setItem(LAST_UID_KEY, fbUser.uid);
+        } catch {
+          // ignore
+        }
         setDb((prev) => ({
           ...EMPTY_DB,
           currentUid: fbUser.uid,
@@ -427,7 +457,10 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
       }
       setAuthReady(true);
     });
-    return unsub;
+    return () => {
+      window.clearTimeout(fallbackTimer);
+      unsub();
+    };
   }, []);
 
   const currentUid = db.currentUid;
@@ -847,6 +880,11 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    try {
+      localStorage.removeItem('oxmi_last_uid_v1');
+    } catch {
+      // ignore
+    }
     const uid = auth.currentUser?.uid;
     if (uid) {
       try {

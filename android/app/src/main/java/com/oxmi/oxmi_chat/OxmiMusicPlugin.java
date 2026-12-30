@@ -218,6 +218,290 @@ public class OxmiMusicPlugin extends Plugin {
         });
     }
 
+    /**
+     * Resolves a real full-length AAC/MP4 audio stream URL directly on Android via
+     * JioSaavn's public web API (rewriting web.saavncdn.com -> aac.saavncdn.com) so
+     * standalone APKs can download real offline audio without any backend server.
+     */
+    @PluginMethod
+    public void resolveAudioStream(PluginCall call) {
+        final String rawTitle = call.getString("title", "").trim();
+        final String rawArtist = call.getString("artist", "").trim();
+        final String rawAlbum = call.getString("album", "").trim();
+        final int expectedDuration = call.getInt("duration", 0);
+        final String quality = call.getString("quality", "auto").trim().toLowerCase(Locale.ROOT);
+
+        if (rawTitle.isEmpty()) {
+            call.reject("Missing title");
+            return;
+        }
+
+        EXECUTOR.execute(() -> {
+            try {
+                String[] parts = extractTitleParts(rawTitle);
+                String coreTitle = parts[0];
+                String movieHint = parts[1];
+                String editionHint = parts[2];
+                List<String> artists = splitArtists(rawArtist);
+                String primaryArtist = artists.isEmpty() ? "" : artists.get(0);
+
+                List<String> queries = new ArrayList<>();
+                String q1 = (coreTitle + " " + editionHint + " " + primaryArtist).replaceAll("\\s+", " ").trim();
+                String q2 = (coreTitle + " " + movieHint).replaceAll("\\s+", " ").trim();
+                if (!q1.isEmpty()) queries.add(q1);
+                if (!q2.isEmpty() && !q2.equalsIgnoreCase(q1)) queries.add(q2);
+                if (!coreTitle.isEmpty() && !queries.contains(coreTitle)) queries.add(coreTitle);
+
+                int[] bitrateOrder;
+                if ("high".equals(quality)) {
+                    bitrateOrder = new int[]{ 320, 160, 96 };
+                } else if ("low".equals(quality)) {
+                    bitrateOrder = new int[]{ 96, 160 };
+                } else {
+                    bitrateOrder = new int[]{ 160, 320, 96 };
+                }
+
+                for (String q : queries) {
+                    String encodedQ = URLEncoder.encode(q, "UTF-8");
+                    String searchJsonStr = httpGetText(
+                        "https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=web6dot0&q=" + encodedQ + "&n=10",
+                        8000
+                    );
+                    if (searchJsonStr == null || searchJsonStr.isEmpty()) continue;
+                    JSONObject searchObj = new JSONObject(searchJsonStr);
+                    JSONArray results = searchObj.optJSONArray("results");
+                    if (results == null || results.length() == 0) continue;
+
+                    String reqNorm = normalize(rawTitle);
+                    List<String> reqArtists = new ArrayList<>();
+                    for (String a : artists) {
+                        if (a.length() >= 2 && !a.equals("youtube music") && !a.equals("youtube")
+                            && !a.equals("unknown") && !a.equals("unknown artist") && !a.equals("various artists")) {
+                            reqArtists.add(a);
+                        }
+                    }
+                    String[] bannedUnreq = {
+                        "karaoke", "instrumental", "nightcore", "techno", "dubstep",
+                        "trance", "ambient", "tribute", "made famous", "slowed",
+                        "sped up", "super slowed", "8d", "ringtone"
+                    };
+
+                    List<SaavnCandidate> scored = new ArrayList<>();
+                    for (int i = 0; i < results.length(); i++) {
+                        JSONObject item = results.optJSONObject(i);
+                        if (item == null) continue;
+                        JSONObject more = item.optJSONObject("more_info");
+                        if (more == null) continue;
+                        String encUrl = more.optString("encrypted_media_url", "");
+                        if (encUrl.isEmpty()) continue;
+
+                        String t = decodeHtml(item.optString("title", ""));
+                        String alb = decodeHtml(more.optString("album", ""));
+                        String artistStr = extractSaavnArtist(item, more);
+                        String tNorm = normalize(t + " " + alb);
+                        String aNorm = normalize(artistStr);
+
+                        boolean banned = false;
+                        for (String kw : bannedUnreq) {
+                            if (tNorm.contains(kw) && !reqNorm.contains(kw)) {
+                                banned = true;
+                                break;
+                            }
+                        }
+                        if (banned) continue;
+
+                        if (!reqArtists.isEmpty()) {
+                            boolean artistMatched = false;
+                            for (String ra : reqArtists) {
+                                if (aNorm.contains(ra)) {
+                                    artistMatched = true;
+                                    break;
+                                }
+                                List<String> tks = tokenize(ra);
+                                if (!tks.isEmpty()) {
+                                    boolean allHit = true;
+                                    for (String tk : tks) {
+                                        if (tk.length() < 3 || !aNorm.contains(tk)) {
+                                            allHit = false;
+                                            break;
+                                        }
+                                    }
+                                    if (allHit) {
+                                        artistMatched = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (!artistMatched) continue;
+                        }
+
+                        int dur = more.optInt("duration", 0);
+                        int s = scoreVideo(t + " " + alb, artistStr, rawTitle, rawArtist, rawAlbum, dur, expectedDuration);
+                        if (s >= 30) {
+                            SaavnCandidate sc = new SaavnCandidate();
+                            sc.title = t;
+                            sc.artist = artistStr;
+                            sc.encUrl = encUrl;
+                            sc.duration = dur;
+                            sc.image = item.optString("image", "").replace("150x150", "500x500").replace("50x50", "500x500");
+                            sc.score = s;
+                            scored.add(sc);
+                        }
+                    }
+
+                    scored.sort((a, b) -> Integer.compare(b.score, a.score));
+                    int tryCount = Math.min(3, scored.size());
+                    for (int i = 0; i < tryCount; i++) {
+                        SaavnCandidate cand = scored.get(i);
+                        for (int br : bitrateOrder) {
+                            String authApi = "https://www.jiosaavn.com/api.php?__call=song.generateAuthToken&url="
+                                + URLEncoder.encode(cand.encUrl, "UTF-8")
+                                + "&bitrate=" + br + "&api_version=4&_format=json&ctx=web6dot0&_marker=0";
+                            String authJsonStr = httpGetText(authApi, 7000);
+                            if (authJsonStr == null || authJsonStr.isEmpty()) continue;
+                            JSONObject authObj = new JSONObject(authJsonStr);
+                            String authUrl = authObj.optString("auth_url", "");
+                            if (authUrl.isEmpty()) continue;
+
+                            String cleanUrl = authUrl.split("\\?")[0]
+                                .replaceFirst("(?i)^https?://web\\.saavncdn\\.com", "https://aac.saavncdn.com");
+                            if (!cleanUrl.startsWith("https://") || !cleanUrl.contains(".saavncdn.com/")) {
+                                continue;
+                            }
+
+                            if (probeAudioStream(cleanUrl)) {
+                                JSObject out = new JSObject();
+                                out.put("source", "jiosaavn");
+                                out.put("streamUrl", cleanUrl);
+                                out.put("mimeType", "audio/mp4");
+                                out.put("bitrate", br);
+                                out.put("title", cand.title);
+                                out.put("artist", cand.artist);
+                                if (cand.duration > 0) out.put("durationSeconds", cand.duration);
+                                if (cand.image != null && !cand.image.isEmpty()) out.put("thumbnailUrl", cand.image);
+                                call.resolve(out);
+                                return;
+                            }
+                        }
+                    }
+                }
+
+                call.reject("No downloadable full audio found");
+            } catch (Exception e) {
+                call.reject("Audio resolution failed: " + e.getMessage());
+            }
+        });
+    }
+
+    private static class SaavnCandidate {
+        String title;
+        String artist;
+        String encUrl;
+        String image;
+        int duration;
+        int score;
+    }
+
+    private String decodeHtml(String s) {
+        if (s == null) return "";
+        return s.replace("&amp;", "&")
+            .replace("&quot;", "\"")
+            .replace("&#039;", "'")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .trim();
+    }
+
+    private String extractSaavnArtist(JSONObject item, JSONObject more) {
+        JSONObject artistMap = more.optJSONObject("artistMap");
+        if (artistMap != null) {
+            List<String> names = new ArrayList<>();
+            JSONArray primary = artistMap.optJSONArray("primary_artists");
+            if (primary != null) {
+                for (int i = 0; i < primary.length() && names.size() < 3; i++) {
+                    JSONObject a = primary.optJSONObject(i);
+                    if (a != null) {
+                        String n = decodeHtml(a.optString("name", ""));
+                        if (!n.isEmpty() && !names.contains(n)) names.add(n);
+                    }
+                }
+            }
+            if (names.isEmpty()) {
+                JSONArray singers = artistMap.optJSONArray("singers");
+                if (singers != null) {
+                    for (int i = 0; i < singers.length() && names.size() < 3; i++) {
+                        JSONObject a = singers.optJSONObject(i);
+                        if (a != null) {
+                            String n = decodeHtml(a.optString("name", ""));
+                            if (!n.isEmpty() && !names.contains(n)) names.add(n);
+                        }
+                    }
+                }
+            }
+            if (!names.isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < names.size(); i++) {
+                    if (i > 0) sb.append(", ");
+                    sb.append(names.get(i));
+                }
+                return sb.toString();
+            }
+        }
+        String sub = decodeHtml(item.optString("subtitle", ""));
+        int dash = sub.indexOf(" - ");
+        return dash > 0 ? sub.substring(0, dash).trim() : sub;
+    }
+
+    private String httpGetText(String urlStr, int timeoutMs) throws Exception {
+        URL url = new URL(urlStr);
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+        conn.setRequestMethod("GET");
+        conn.setConnectTimeout(timeoutMs);
+        conn.setReadTimeout(timeoutMs);
+        conn.setRequestProperty("User-Agent",
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36");
+        conn.setRequestProperty("Accept", "application/json");
+        int code = conn.getResponseCode();
+        if (code < 200 || code >= 300) {
+            conn.disconnect();
+            return null;
+        }
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(
+            new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line);
+            }
+        } finally {
+            conn.disconnect();
+        }
+        return sb.toString();
+    }
+
+    private boolean probeAudioStream(String urlStr) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlStr);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(5000);
+            conn.setRequestProperty("Range", "bytes=0-1024");
+            conn.setRequestProperty("User-Agent",
+                "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36");
+            int status = conn.getResponseCode();
+            String ct = conn.getContentType();
+            String ctLower = ct == null ? "" : ct.toLowerCase(Locale.ROOT);
+            return (status == 200 || status == 206)
+                && (ctLower.startsWith("audio/") || ctLower.contains("mp4") || ctLower.contains("octet-stream"));
+        } catch (Exception ignored) {
+            return false;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
     private List<Candidate> fetchCandidates(String query) throws Exception {
         String encoded = URLEncoder.encode(query, "UTF-8");
         URL url = new URL("https://www.youtube.com/results?search_query=" + encoded + "&hl=en");
@@ -549,9 +833,11 @@ public class OxmiMusicPlugin extends Plugin {
         String[] badWords = { "jukebox", "full album", "nonstop", "non stop", "mashup", "reaction",
             "status", "ringtone", "trailer", "teaser", "promo", "shorts", "karaoke",
             "instrumental", "cover", "slowed", "reverb", "sped up", "nightcore", "8d",
-            "remix", "lofi", "lo fi", "unplugged", "acoustic", "live", "1 hour", "one hour", "loop" };
+            "remix", "lofi", "lo fi", "unplugged", "acoustic", "live", "1 hour", "one hour", "loop",
+            "techno", "dubstep", "trance", "phonk", "ambient", "tribute", "made famous" };
         int[] penalties = { 70, 70, 65, 65, 45, 60, 55, 60, 55, 55, 40, 50, 45,
-            40, 32, 38, 35, 35, 45, 45, 28, 26, 26, 22, 22, 22, 65, 65, 45 };
+            40, 32, 38, 35, 35, 45, 45, 28, 26, 26, 22, 22, 22, 65, 65, 45,
+            55, 50, 45, 45, 45, 55, 55 };
         for (int i = 0; i < badWords.length; i++) {
             if (vt.contains(badWords[i]) && !requested.contains(badWords[i])) {
                 score -= penalties[i];

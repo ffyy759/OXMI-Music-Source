@@ -42,7 +42,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { useMusic } from '../context/MusicContext';
+import { useMusic, type SaveSongResult } from '../context/MusicContext';
 import { useOxmi } from '../context/OxmiContext';
 import {
   fetchHomeMusicSections,
@@ -97,6 +97,101 @@ function sortSongs(
     case 'recent':
     default:
       return list;
+  }
+}
+
+function OfflineArtwork({
+  songId,
+  src,
+  alt,
+  className,
+  fallback,
+}: {
+  songId: string;
+  src?: string;
+  alt: string;
+  className?: string;
+  fallback: React.ReactNode;
+}) {
+  const { getCachedArtworkUrl, isOnline } = useMusic();
+  const [resolvedSrc, setResolvedSrc] = useState<string | null>(() => {
+    if (!src) return null;
+    if (src.startsWith('data:') || src.startsWith('blob:')) return src;
+    return isOnline ? src : null;
+  });
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let createdBlobUrl: string | null = null;
+    setFailed(false);
+
+    if (src && (src.startsWith('data:') || src.startsWith('blob:'))) {
+      setResolvedSrc(src);
+      return;
+    }
+
+    if (src && isOnline) {
+      setResolvedSrc(src);
+    } else {
+      setResolvedSrc(null);
+      void getCachedArtworkUrl(songId).then((url) => {
+        if (!active) {
+          if (url) URL.revokeObjectURL(url);
+          return;
+        }
+        if (url) {
+          createdBlobUrl = url;
+          setResolvedSrc(url);
+        } else if (src) {
+          setResolvedSrc(src);
+        }
+      });
+    }
+
+    return () => {
+      active = false;
+      if (createdBlobUrl) URL.revokeObjectURL(createdBlobUrl);
+    };
+  }, [songId, src, isOnline, getCachedArtworkUrl]);
+
+  if (!resolvedSrc || failed) return <>{fallback}</>;
+
+  return (
+    <img
+      src={resolvedSrc}
+      alt={alt}
+      className={className}
+      referrerPolicy="no-referrer"
+      onError={() => {
+        if (resolvedSrc.startsWith('blob:')) {
+          setFailed(true);
+          return;
+        }
+        void getCachedArtworkUrl(songId).then((url) => {
+          if (url) setResolvedSrc(url);
+          else setFailed(true);
+        });
+      }}
+    />
+  );
+}
+
+function getSaveToast(res: SaveSongResult): { msg: string; type: 'info' | 'success' } {
+  switch (res) {
+    case 'queued':
+      return { msg: 'Downloading full audio for offline...', type: 'success' };
+    case 'offline':
+      return { msg: 'Queued — will download when online', type: 'info' };
+    case 'wifi_only':
+      return { msg: 'Paused — Wi-Fi only mode is ON', type: 'info' };
+    case 'already_saved':
+      return { msg: 'Already downloaded offline', type: 'info' };
+    case 'already_queued':
+      return { msg: 'Already in download queue', type: 'info' };
+    case 'local':
+    default:
+      return { msg: 'Already saved on device', type: 'info' };
   }
 }
 
@@ -170,6 +265,10 @@ export function MusicScreen() {
   const localInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    setSortMode(settings.defaultOfflineSort);
+  }, [settings.defaultOfflineSort]);
+
+  useEffect(() => {
     if (effectiveOffline) {
       setLoadingHome(false);
       return;
@@ -222,10 +321,9 @@ export function MusicScreen() {
     [playlists]
   );
 
-  // Instant offline search across Downloads, Local, Liked, and Playlists
-  const offlineSearchMatches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
+  const computeOfflineMatches = (term: string) => {
+    const clean = term.trim().toLowerCase();
+    if (!clean) return [];
     const seen = new Set<string>();
     const out: MusicSong[] = [];
     const pools = [
@@ -237,16 +335,23 @@ export function MusicScreen() {
     for (const s of pools) {
       if (seen.has(s.id)) continue;
       if (
-        s.title.toLowerCase().includes(q) ||
-        s.artist.toLowerCase().includes(q) ||
-        (s.album ?? '').toLowerCase().includes(q)
+        s.title.toLowerCase().includes(clean) ||
+        s.artist.toLowerCase().includes(clean) ||
+        (s.album ?? '').toLowerCase().includes(clean)
       ) {
         seen.add(s.id);
         out.push(s);
       }
     }
     return out;
-  }, [query, savedSongs, localSongs, likedSongs, playlists]);
+  };
+
+  // Instant offline search across Downloads, Local, Liked, and Playlists
+  const offlineSearchMatches = useMemo(
+    () => computeOfflineMatches(query),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [query, savedSongs, localSongs, likedSongs, playlists]
+  );
 
   const runSearch = async (term: string) => {
     const q = term.trim();
@@ -255,7 +360,7 @@ export function MusicScreen() {
     setSubmittedQuery(q);
     setSuggestions([]);
     if (effectiveOffline) {
-      setSearchResults(offlineSearchMatches);
+      setSearchResults(computeOfflineMatches(q));
       return;
     }
     setSearching(true);
@@ -294,7 +399,11 @@ export function MusicScreen() {
           ref={localInputRef}
           type="file"
           multiple
-          accept={settings.includeLocalVideos ? 'audio/*,video/*' : 'audio/*'}
+          accept={
+            settings.includeLocalVideos
+              ? 'audio/*,video/*,.mp3,.m4a,.wav,.flac,.ogg,.opus,.aac,.wma,.mp4,.mkv,.webm,.mov'
+              : 'audio/*,.mp3,.m4a,.wav,.flac,.ogg,.opus,.aac,.wma'
+          }
           className="hidden"
           onChange={handleImportPicked}
         />
@@ -321,7 +430,11 @@ export function MusicScreen() {
         ref={localInputRef}
         type="file"
         multiple
-        accept={settings.includeLocalVideos ? 'audio/*,video/*' : 'audio/*'}
+        accept={
+          settings.includeLocalVideos
+            ? 'audio/*,video/*,.mp3,.m4a,.wav,.flac,.ogg,.opus,.aac,.wma,.mp4,.mkv,.webm,.mov'
+            : 'audio/*,.mp3,.m4a,.wav,.flac,.ogg,.opus,.aac,.wma'
+        }
         className="hidden"
         onChange={handleImportPicked}
       />
@@ -512,8 +625,9 @@ export function MusicScreen() {
                     bordered={idx > 0}
                     onPlay={() => playQueue(arr, idx)}
                     onDownload={song.isLocal || isSaved(song.id) ? undefined : () => {
-                      saveSong(song);
-                      showToast('Added to download queue', 'success');
+                      const res = saveSong(song);
+                      const t = getSaveToast(res);
+                      showToast(t.msg, t.type);
                     }}
                     onMore={() => setActionSong({ song })}
                   />
@@ -829,8 +943,9 @@ export function MusicScreen() {
                             song.isLocal || isSaved(song.id)
                               ? undefined
                               : () => {
-                                  saveSong(song);
-                                  showToast('Added to download queue', 'success');
+                                  const res = saveSong(song);
+                                  const t = getSaveToast(res);
+                                  showToast(t.msg, t.type);
                                 }
                           }
                           onMore={() => setActionSong({ song })}
@@ -1349,8 +1464,9 @@ export function MusicScreen() {
                           song.isLocal || isSaved(song.id)
                             ? undefined
                             : () => {
-                                saveSong(song);
-                                showToast('Added to download queue', 'success');
+                                const res = saveSong(song);
+                                const t = getSaveToast(res);
+                                showToast(t.msg, t.type);
                               }
                         }
                         onMore={() => setActionSong({ song })}
@@ -1579,7 +1695,9 @@ function DownloadQueuePanel({
                 </div>
                 <span className="shrink-0 tabular-nums text-[10px] font-bold text-slate-500 dark:text-[#94A3B8]">
                   {item.state === 'running'
-                    ? `${item.progress}%`
+                    ? item.downloadedBytes > 0
+                      ? `${item.progress}% · ${formatBytes(item.downloadedBytes)}${item.totalBytes > 0 ? ` / ${formatBytes(item.totalBytes)}` : ''}`
+                      : `${item.progress}%`
                     : item.state === 'failed'
                       ? 'Failed'
                       : item.state === 'paused'
@@ -1589,8 +1707,8 @@ function DownloadQueuePanel({
               </div>
               {item.state === 'failed' && item.error && (
                 <p className="mt-0.5 flex items-center gap-1 text-[10px] text-[#EF4444]">
-                  <AlertCircle className="h-3 w-3" />
-                  {item.error}
+                  <AlertCircle className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{item.error}</span>
                 </p>
               )}
             </div>
@@ -1917,18 +2035,17 @@ function SongRow({
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
         <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-slate-200 dark:bg-[#1B253D]">
-          {song.thumbnailUrl ? (
-            <img
-              src={song.thumbnailUrl}
-              alt={song.title}
-              className="h-full w-full object-cover"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center text-[#60A5FA]">
-              {song.isVideo ? <Video className="h-5 w-5" /> : <Music2 className="h-5 w-5" />}
-            </div>
-          )}
+          <OfflineArtwork
+            songId={song.id}
+            src={song.thumbnailUrl}
+            alt={song.title}
+            className="h-full w-full object-cover"
+            fallback={
+              <div className="flex h-full w-full items-center justify-center text-[#60A5FA]">
+                {song.isVideo ? <Video className="h-5 w-5" /> : <Music2 className="h-5 w-5" />}
+              </div>
+            }
+          />
           {active && playing && (
             <span className="absolute inset-0 flex items-end justify-center gap-0.5 bg-black/45 pb-2">
               <span className="h-2 w-0.5 animate-pulse bg-white" />
@@ -1958,12 +2075,16 @@ function SongRow({
               </span>
             )}
             {!song.isLocal && savedInfo && (
-              <span className="shrink-0 rounded bg-[#22C55E]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#22C55E]">
+              <span
+                className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold ${
+                  savedInfo.assetKind === 'full_audio'
+                    ? 'bg-[#22C55E]/15 text-[#22C55E]'
+                    : 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                }`}
+              >
                 {savedInfo.assetKind === 'full_audio'
-                  ? formatBytes(savedInfo.fileSizeBytes)
-                  : savedInfo.assetKind === 'preview_audio'
-                    ? 'PREVIEW'
-                    : 'SAVED'}
+                  ? `FULL · ${formatBytes(savedInfo.fileSizeBytes)}`
+                  : '30s PREVIEW'}
               </span>
             )}
           </p>
@@ -2028,18 +2149,17 @@ export function MusicMiniPlayer() {
           className="flex min-w-0 flex-1 items-center gap-3 text-left"
         >
           <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-slate-200 dark:bg-[#1B253D]">
-            {currentSong.thumbnailUrl ? (
-              <img
-                src={currentSong.thumbnailUrl}
-                alt={currentSong.title}
-                className="h-full w-full object-cover"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-[#60A5FA]">
-                <Music2 className="h-5 w-5" />
-              </div>
-            )}
+            <OfflineArtwork
+              songId={currentSong.id}
+              src={currentSong.thumbnailUrl}
+              alt={currentSong.title}
+              className="h-full w-full object-cover"
+              fallback={
+                <div className="flex h-full w-full items-center justify-center text-[#60A5FA]">
+                  <Music2 className="h-5 w-5" />
+                </div>
+              }
+            />
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">
@@ -2231,16 +2351,18 @@ export function FullPlayerModal() {
     playbackSource === 'local'
       ? 'Local File'
       : playbackSource === 'offline_download'
-        ? 'Offline Download'
+        ? 'Offline Full'
         : playbackSource === 'offline_cache'
           ? 'Cached Offline'
           : playbackSource === 'youtube'
             ? 'YouTube Full'
-            : playbackSource === 'audius'
-              ? 'Full Audio'
-              : playbackSource === 'preview'
-                ? '30s Preview'
-                : 'Offline';
+            : playbackSource === 'jiosaavn'
+              ? 'Full Audio (AAC)'
+              : playbackSource === 'audius'
+                ? 'Full Audio'
+                : playbackSource === 'preview'
+                  ? '30s Preview'
+                  : 'Offline';
 
   const sleepLabel =
     sleepMode === 'off'
@@ -2335,18 +2457,17 @@ export function FullPlayerModal() {
             </div>
           ) : (
             <div className="aspect-square max-h-[340px] w-full overflow-hidden rounded-3xl border border-slate-200 bg-slate-200 shadow-2xl dark:border-[#24304A] dark:bg-[#1B253D]">
-              {currentSong.thumbnailUrl ? (
-                <img
-                  src={currentSong.thumbnailUrl}
-                  alt={currentSong.title}
-                  className="h-full w-full object-cover"
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#7C3AED]/30 to-[#2563EB]/30 text-[#60A5FA]">
-                  <Music2 className="h-20 w-20" />
-                </div>
-              )}
+              <OfflineArtwork
+                songId={currentSong.id}
+                src={currentSong.thumbnailUrl}
+                alt={currentSong.title}
+                className="h-full w-full object-cover"
+                fallback={
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#7C3AED]/30 to-[#2563EB]/30 text-[#60A5FA]">
+                    <Music2 className="h-20 w-20" />
+                  </div>
+                }
+              />
             </div>
           )
         ) : (
@@ -2523,8 +2644,9 @@ export function FullPlayerModal() {
                   removeSavedSong(currentSong.id);
                   showToast('Removed offline copy', 'info');
                 } else {
-                  saveSong(currentSong);
-                  showToast('Added to download queue', 'success');
+                  const res = saveSong(currentSong);
+                  const t = getSaveToast(res);
+                  showToast(t.msg, t.type);
                 }
               }}
             />

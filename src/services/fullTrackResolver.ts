@@ -15,6 +15,17 @@ export interface ResolvedTrack {
   durationSeconds?: number;
 }
 
+export interface DownloadableAudioStream {
+  source: 'jiosaavn' | 'audius' | 'preview';
+  streamUrl: string;
+  mimeType: string;
+  bitrate?: number;
+  title?: string;
+  artist?: string;
+  durationSeconds?: number;
+  thumbnailUrl?: string;
+}
+
 interface OxmiMusicNativePlugin {
   resolveTrack(opts: {
     title: string;
@@ -27,6 +38,22 @@ interface OxmiMusicNativePlugin {
     title?: string;
     durationSeconds?: number;
     candidates?: ResolvedCandidate[];
+  }>;
+  resolveAudioStream(opts: {
+    title: string;
+    artist: string;
+    album?: string;
+    duration?: number;
+    quality?: string;
+  }): Promise<{
+    source?: string;
+    streamUrl?: string;
+    mimeType?: string;
+    bitrate?: number;
+    title?: string;
+    artist?: string;
+    durationSeconds?: number;
+    thumbnailUrl?: string;
   }>;
 }
 
@@ -389,4 +416,190 @@ export async function resolveFullTrack(song: MusicSong): Promise<ResolvedTrack> 
     streamUrl: song.previewUrl,
     durationSeconds: 30,
   };
+}
+
+function getApiBaseUrl(): string {
+  return ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '').replace(/\/$/, '');
+}
+
+function isCapacitorStandaloneLocal(): boolean {
+  const base = getApiBaseUrl();
+  return (
+    !base &&
+    (Capacitor.isNativePlatform() ||
+      window.location.protocol === 'capacitor:' ||
+      window.location.protocol === 'file:' ||
+      (window.location.hostname === 'localhost' && window.location.port === ''))
+  );
+}
+
+export function getAudioDownloadProxyUrl(remoteUrl: string): string | null {
+  if (isCapacitorStandaloneLocal()) return null;
+  const base = getApiBaseUrl();
+  return `${base}/api/music/download-proxy?url=${encodeURIComponent(remoteUrl)}`;
+}
+
+async function resolveAudioViaNativeCapacitor(
+  song: MusicSong,
+  quality: 'auto' | 'high' | 'low'
+): Promise<DownloadableAudioStream | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const data = await OxmiMusicNative.resolveAudioStream({
+      title: song.title,
+      artist: song.artist,
+      album: song.album,
+      duration: song.durationSeconds,
+      quality,
+    });
+    if (data?.streamUrl && (data.source === 'jiosaavn' || data.source === 'audius')) {
+      return {
+        source: data.source,
+        streamUrl: data.streamUrl,
+        mimeType: data.mimeType || 'audio/mp4',
+        bitrate: data.bitrate,
+        title: data.title,
+        artist: data.artist,
+        durationSeconds: data.durationSeconds,
+        thumbnailUrl: data.thumbnailUrl,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveAudioViaServerApi(
+  song: MusicSong,
+  quality: 'auto' | 'high' | 'low'
+): Promise<DownloadableAudioStream | null> {
+  if (isCapacitorStandaloneLocal()) return null;
+  try {
+    const base = getApiBaseUrl();
+    const params = new URLSearchParams({
+      title: song.title,
+      artist: song.artist,
+      quality,
+    });
+    if (song.album) params.set('album', song.album);
+    if (song.durationSeconds) params.set('duration', String(song.durationSeconds));
+
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 14000);
+    const res = await fetch(`${base}/api/music/audio-url?${params.toString()}`, {
+      signal: controller.signal,
+    });
+    window.clearTimeout(timeout);
+
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      source?: string;
+      streamUrl?: string;
+      mimeType?: string;
+      bitrate?: number;
+      title?: string;
+      artist?: string;
+      durationSeconds?: number;
+      thumbnailUrl?: string;
+    };
+    if (data?.streamUrl && (data.source === 'jiosaavn' || data.source === 'audius')) {
+      return {
+        source: data.source,
+        streamUrl: data.streamUrl,
+        mimeType: data.mimeType || (data.source === 'jiosaavn' ? 'audio/mp4' : 'audio/mpeg'),
+        bitrate: data.bitrate,
+        title: data.title,
+        artist: data.artist,
+        durationSeconds: data.durationSeconds,
+        thumbnailUrl: data.thumbnailUrl,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveItunesPreviewBySearch(song: MusicSong): Promise<string | null> {
+  if (song.previewUrl) return song.previewUrl;
+  try {
+    const core = coreTitleOf(song.title);
+    const artist = splitArtists(song.artist)[0] ?? '';
+    const q = `${core} ${artist}`.trim();
+    if (q.length < 2) return null;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 6000);
+    const res = await fetch(
+      `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=6`,
+      { signal: controller.signal }
+    );
+    window.clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      results?: Array<{ trackName?: string; artistName?: string; previewUrl?: string }>;
+    };
+    const coreNorm = normalize(core);
+    const match = (data.results ?? []).find((it) => {
+      if (!it.previewUrl) return false;
+      const tn = normalize(it.trackName ?? '');
+      return coreNorm.length >= 2 && (tn.includes(coreNorm) || coreNorm.includes(tn));
+    });
+    return match?.previewUrl ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves real downloadable audio bytes (full-length preferred: JioSaavn 320/160/96kbps AAC MP4 -> Audius -> optional 30s iTunes preview).
+ * Returns an ordered list of candidate streams to try.
+ */
+export async function resolveDownloadableAudioCandidates(
+  song: MusicSong,
+  quality: 'auto' | 'high' | 'low' = 'auto'
+): Promise<DownloadableAudioStream[]> {
+  const candidates: DownloadableAudioStream[] = [];
+  const seen = new Set<string>();
+  const push = (item: DownloadableAudioStream | null) => {
+    if (!item || !item.streamUrl || seen.has(item.streamUrl)) return;
+    seen.add(item.streamUrl);
+    candidates.push(item);
+  };
+
+  // 1) Native Android Capacitor plugin (works standalone inside APK with zero backend)
+  push(await resolveAudioViaNativeCapacitor(song, quality));
+
+  // 2) Server JioSaavn/Audius full-track resolver (works in web & hosted APK)
+  if (candidates.length === 0) {
+    push(await resolveAudioViaServerApi(song, quality));
+  }
+
+  // 3) Direct browser-safe Audius full-track fallback
+  if (candidates.length === 0) {
+    const audius = await resolveViaAudius(song);
+    if (audius?.streamUrl) {
+      push({
+        source: 'audius',
+        streamUrl: audius.streamUrl,
+        mimeType: 'audio/mpeg',
+        durationSeconds: audius.durationSeconds,
+      });
+    }
+  }
+
+  // 4) Last resort: iTunes 30s preview (clearly flagged as preview_audio in UI)
+  if (candidates.length === 0) {
+    const previewUrl = await resolveItunesPreviewBySearch(song);
+    if (previewUrl) {
+      push({
+        source: 'preview',
+        streamUrl: previewUrl,
+        mimeType: 'audio/mp4',
+        durationSeconds: 30,
+      });
+    }
+  }
+
+  return candidates;
 }

@@ -150,6 +150,7 @@ export function EqualizerSpeedSheet({
     playbackSource === 'local' ||
     playbackSource === 'offline_download' ||
     playbackSource === 'offline_cache' ||
+    playbackSource === 'jiosaavn' ||
     playbackSource === 'audius' ||
     playbackSource === null;
 
@@ -163,7 +164,7 @@ export function EqualizerSpeedSheet({
       <div className="space-y-5">
         {!eqActiveOnSource && (
           <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-300">
-            5-band EQ & skip silence apply to Local Files, Downloaded, Cached, and Audius audio. Speed works on YouTube too.
+            5-band EQ & skip silence apply to Local Files, Downloaded, Cached, and direct Full Audio streams. Speed works on YouTube too.
           </div>
         )}
 
@@ -750,12 +751,10 @@ export function SongActionSheet({
     : savedInfo?.assetKind === 'full_audio'
       ? `Offline Full · ${formatBytes(savedInfo.fileSizeBytes)}`
       : savedInfo?.assetKind === 'preview_audio'
-        ? `Offline Preview · ${formatBytes(savedInfo.fileSizeBytes)}`
-        : savedInfo
-          ? `Lyrics & Art Offline · ${formatBytes(savedInfo.fileSizeBytes)}`
-          : song.durationSeconds
-            ? DateFormatter.formatSeconds(song.durationSeconds)
-            : 'Stream';
+        ? `Offline 30s Preview · ${formatBytes(savedInfo.fileSizeBytes)}`
+        : song.durationSeconds
+          ? DateFormatter.formatSeconds(song.durationSeconds)
+          : 'Stream';
 
   return (
     <AndroidSheet open={Boolean(song)} onClose={onClose} title={song.title} subtitle={`${song.artist} · ${badgeText}`}>
@@ -820,8 +819,12 @@ export function SongActionSheet({
                 removeSavedSong(song.id);
                 showToast('Removed offline copy', 'info');
               } else {
-                saveSong(song);
-                showToast('Added to download queue', 'success');
+                const res = saveSong(song);
+                if (res === 'queued') showToast('Downloading full audio for offline...', 'success');
+                else if (res === 'offline') showToast('Queued — will download when online', 'info');
+                else if (res === 'wifi_only') showToast('Paused — Wi-Fi only mode is ON', 'info');
+                else if (res === 'already_saved') showToast('Already downloaded offline', 'info');
+                else showToast('Already in download queue', 'info');
               }
               onClose();
             }}

@@ -556,6 +556,9 @@ export function MusicSettingsView({
                 Last backup: {new Date(lastBackupAt).toLocaleString()}
               </p>
             )}
+            <p className="text-[10.5px] leading-relaxed text-slate-500 dark:text-[#64748B]">
+              Backups include playlists, likes, recents, lyrics, sync offsets, EQ, stats & settings. Downloaded audio files stay stored directly on this device.
+            </p>
           </div>
 
           <NavRow

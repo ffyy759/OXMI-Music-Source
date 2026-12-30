@@ -178,7 +178,7 @@ export interface SavedSong {
   hasAudioBlob?: boolean;
   hasArtworkBlob?: boolean;
   hasLyrics?: boolean;
-  audioSource?: 'audius' | 'preview' | 'local' | 'youtube' | 'metadata';
+  audioSource?: 'jiosaavn' | 'audius' | 'preview' | 'local' | 'youtube' | 'metadata';
   lastPlayedAt?: number;
 }
 

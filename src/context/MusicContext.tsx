@@ -15,7 +15,12 @@ import {
   type StorageBreakdown,
 } from '../types/models';
 import { fetchLyrics } from '../services/musicApi';
-import { resolveFullTrack, resolveViaAudius, type ResolvedCandidate } from '../services/fullTrackResolver';
+import {
+  getAudioDownloadProxyUrl,
+  resolveDownloadableAudioCandidates,
+  resolveFullTrack,
+  type ResolvedCandidate,
+} from '../services/fullTrackResolver';
 import {
   cacheArtworkFromUrl,
   clearAllLocalFiles,
@@ -28,6 +33,7 @@ import {
   enforceArtworkCacheLimit,
   enforceAudioCacheLimit,
   fetchBlobWithProgress,
+  getAllAudioMeta,
   getAllLyricsRecords,
   getLocalFile,
   getOfflineArtworkBlob,
@@ -135,8 +141,17 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
+export type SaveSongResult =
+  | 'queued'
+  | 'already_saved'
+  | 'already_queued'
+  | 'offline'
+  | 'wifi_only'
+  | 'local';
+
 export type PlaybackSource =
   | 'youtube'
+  | 'jiosaavn'
   | 'audius'
   | 'preview'
   | 'offline_download'
@@ -293,7 +308,7 @@ export interface MusicContextValue {
   toggleLike: (song: MusicSong) => void;
   isSaved: (songId: string) => boolean;
   getSavedSong: (songId: string) => SavedSong | undefined;
-  saveSong: (song: MusicSong) => void;
+  saveSong: (song: MusicSong) => SaveSongResult;
   enqueueManyDownloads: (songs: MusicSong[]) => number;
   pauseDownload: (songId: string) => void;
   resumeDownload: (songId: string) => void;
@@ -397,7 +412,9 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   // CORS-safe / Blob HTML5 audio routed through 5-band Web Audio EQ + GainNode
   const eqAudioRef = useRef<HTMLAudioElement | null>(null);
   const usingEqAudioRef = useRef(false);
+  const eqBrokenRef = useRef(false);
   const activeObjectUrlRef = useRef<string | null>(null);
+  const activePlaybackUrlRef = useRef<string | null>(null);
 
   // Web Audio graph refs
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -566,10 +583,49 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     setStorageBreakdown(b);
   }, []);
 
-  // Load local device files & storage stats on boot
+  const updateQueueSync = useCallback(
+    (updater: (prev: DownloadQueueItem[]) => DownloadQueueItem[]) => {
+      const next = updater(dlQueueRef.current);
+      dlQueueRef.current = next;
+      setDownloadQueue(next);
+    },
+    []
+  );
+
+  // Load local device files, reconcile real IndexedDB downloads (purge legacy metadata_only fakes), & refresh storage stats on boot
   useEffect(() => {
     void listLocalSongs().then(setLocalSongs);
-    void refreshStorageBreakdown();
+    void (async () => {
+      const metaList = await getAllAudioMeta();
+      const realDownloadMap = new Map(
+        metaList.filter((m) => m.category === 'download' && m.sizeBytes > 5_000).map((m) => [m.id, m])
+      );
+      setSavedSongs((prev) => {
+        const cleaned: SavedSong[] = [];
+        let changed = false;
+        for (const item of prev) {
+          const real = realDownloadMap.get(item.song.id);
+          if (!real) {
+            changed = true;
+            continue;
+          }
+          const nextKind = real.kind === 'full_audio' ? 'full_audio' : 'preview_audio';
+          if (item.assetKind !== nextKind || !item.hasAudioBlob || item.fileSizeBytes < real.sizeBytes) {
+            changed = true;
+            cleaned.push({
+              ...item,
+              assetKind: nextKind,
+              hasAudioBlob: true,
+              fileSizeBytes: Math.max(item.fileSizeBytes || 0, real.sizeBytes),
+            });
+          } else {
+            cleaned.push(item);
+          }
+        }
+        return changed ? cleaned : prev;
+      });
+      await refreshStorageBreakdown();
+    })();
   }, [refreshStorageBreakdown]);
 
   // Apply Web Audio EQ filters & preamp whenever equalizer settings change
@@ -860,9 +916,10 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const playHtmlAudio = useCallback(
     (
       url: string,
-      source: 'audius' | 'preview' | 'offline_download' | 'offline_cache' | 'local',
+      source: 'jiosaavn' | 'audius' | 'preview' | 'offline_download' | 'offline_cache' | 'local',
       fallbackDuration?: number,
-      isObjectUrl = false
+      isObjectUrl = false,
+      forcePlain = false
     ) => {
       // Stop the other audio engine & YouTube cleanly
       desiredYtVideoIdRef.current = null;
@@ -880,7 +937,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      const useEqEngine = source !== 'preview';
+      const useEqEngine = !forcePlain && !eqBrokenRef.current && source !== 'preview';
       usingEqAudioRef.current = useEqEngine;
       const activeAudio = useEqEngine ? eqAudioRef.current : plainAudioRef.current;
       const inactiveAudio = useEqEngine ? plainAudioRef.current : eqAudioRef.current;
@@ -892,6 +949,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
 
       if (!activeAudio) return;
 
+      activePlaybackUrlRef.current = url;
       if (isObjectUrl) {
         if (activeObjectUrlRef.current && activeObjectUrlRef.current !== url) {
           URL.revokeObjectURL(activeObjectUrlRef.current);
@@ -904,9 +962,13 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       if (useEqEngine) {
         ensureEqAudioGraph();
         if (audioCtxRef.current?.state === 'suspended') {
-          void audioCtxRef.current.resume().catch(() => {});
+          void audioCtxRef.current.resume().catch(() => {
+            eqBrokenRef.current = true;
+          });
         }
         activeAudio.crossOrigin = isObjectUrl ? null : 'anonymous';
+      } else {
+        activeAudio.removeAttribute('crossorigin');
       }
 
       playbackSourceRef.current = source;
@@ -931,9 +993,16 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           if (playbackSourceRef.current !== source) return;
           setIsPlaying(true);
           setIsBuffering(false);
+          setError(null);
         })
         .catch(() => {
           if (playbackSourceRef.current !== source) return;
+          // If Web Audio EQ element failed on Android WebView, retry transparently on plain <audio>
+          if (useEqEngine && plainAudioRef.current) {
+            eqBrokenRef.current = true;
+            playHtmlAudio(url, source, fallbackDuration, isObjectUrl, true);
+            return;
+          }
           setIsBuffering(false);
           setIsPlaying(false);
           setError('Tap play again to start audio.');
@@ -1005,21 +1074,22 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     const s = currentSongRef.current;
     const seqNow = resolveSeqRef.current;
     if (s) {
-      void resolveViaAudius(s).then((audius) => {
+      void resolveDownloadableAudioCandidates(s, settingsRef.current.audioQuality).then((streams) => {
         if (seqNow !== resolveSeqRef.current) return;
-        if (audius?.source === 'audius' && audius.streamUrl) {
-          playHtmlAudio(audius.streamUrl, 'audius', audius.durationSeconds ?? s.durationSeconds);
-        } else if (s.previewUrl) {
-          setError('Full embed unavailable — playing 30s preview.');
-          playHtmlAudio(s.previewUrl, 'preview', 30);
-        } else {
-          desiredYtVideoIdRef.current = null;
-          playbackSourceRef.current = null;
-          setPlaybackSource(null);
-          setYoutubeVideoId(null);
-          setIsPlaying(false);
-          setError('This track could not be played right now.');
+        const first = streams[0];
+        if (first?.streamUrl) {
+          if (first.source === 'preview') {
+            setError('Full stream unavailable — playing 30s preview.');
+          }
+          playHtmlAudio(first.streamUrl, first.source, first.durationSeconds ?? s.durationSeconds);
+          return;
         }
+        desiredYtVideoIdRef.current = null;
+        playbackSourceRef.current = null;
+        setPlaybackSource(null);
+        setYoutubeVideoId(null);
+        setIsPlaying(false);
+        setError('This track could not be played right now.');
       });
     } else {
       desiredYtVideoIdRef.current = null;
@@ -1398,7 +1468,22 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       };
       const onError = () => {
         if (!isActive()) return;
-        if (playbackSourceRef.current === 'audius' && currentSongRef.current?.previewUrl) {
+        // Transparent fallback from Web Audio EQ element to plain <audio> on Android WebView
+        if (isEqEl && activePlaybackUrlRef.current && plainAudioRef.current && playbackSourceRef.current) {
+          eqBrokenRef.current = true;
+          const srcNow = playbackSourceRef.current;
+          if (srcNow !== 'youtube' && srcNow !== 'offline') {
+            playHtmlAudio(
+              activePlaybackUrlRef.current,
+              srcNow,
+              currentSongRef.current?.durationSeconds,
+              Boolean(activeObjectUrlRef.current),
+              true
+            );
+            return;
+          }
+        }
+        if ((playbackSourceRef.current === 'audius' || playbackSourceRef.current === 'jiosaavn') && currentSongRef.current?.previewUrl) {
           setError('Playing 30s preview fallback.');
           playHtmlAudio(currentSongRef.current.previewUrl, 'preview', 30);
         } else if (playbackSourceRef.current !== null) {
@@ -1483,7 +1568,8 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     };
   }, [sleepMode, sleepEndsAt, pauseAllEngines]);
 
-  // Real Offline Download Worker (sequential, abortable, Wi-Fi aware)
+  // Real Offline Download Worker (JioSaavn full AAC/MP4 -> Audius -> Proxy -> optional 30s preview)
+  // NEVER saves fake metadata_only entries as completed downloads!
   const runDownloadWorker = useCallback(async () => {
     if (dlWorkerActiveRef.current) return;
     dlWorkerActiveRef.current = true;
@@ -1492,7 +1578,6 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       while (true) {
         if (!isOnlineRef.current) break;
         if (settingsRef.current.wifiOnlyDownload && !isWifiConnection()) {
-          // Pause queued items gently while on cellular data
           break;
         }
 
@@ -1503,7 +1588,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         const controller = new AbortController();
         dlAbortRef.current = { songId: song.id, controller };
 
-        setDownloadQueue((prev) =>
+        updateQueueSync((prev) =>
           prev.map((it) =>
             it.song.id === song.id
               ? { ...it, state: 'running', progress: 4, error: undefined, updatedAt: Date.now() }
@@ -1513,103 +1598,111 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
 
         try {
           let audioBlob: Blob | null = null;
-          let assetKind: SavedSong['assetKind'] = 'metadata_only';
-          let audioSource: SavedSong['audioSource'] = 'metadata';
+          let assetKind: 'full_audio' | 'preview_audio' = 'full_audio';
+          let audioSource: 'jiosaavn' | 'audius' | 'preview' = 'jiosaavn';
+          let resolvedThumb: string | undefined;
+          let resolvedDuration: number | undefined;
 
-          // 1) Try Audius full-track downloadable stream (real full MP3/AAC!)
-          const audius = await resolveViaAudius(song);
+          const streamCandidates = await resolveDownloadableAudioCandidates(
+            song,
+            settingsRef.current.audioQuality
+          );
           if (controller.signal.aborted) throw new Error('PAUSED');
 
-          if (audius?.source === 'audius' && audius.streamUrl) {
-            try {
-              audioBlob = await fetchBlobWithProgress(
-                audius.streamUrl,
-                (pct, loaded, total) => {
-                  setDownloadQueue((prev) =>
-                    prev.map((it) =>
-                      it.song.id === song.id && it.state === 'running'
-                        ? { ...it, progress: Math.max(8, Math.min(92, pct)), downloadedBytes: loaded, totalBytes: total }
-                        : it
-                    )
-                  );
-                },
-                controller.signal
-              );
-              if (audioBlob.size > 15_000) {
-                assetKind = 'full_audio';
-                audioSource = 'audius';
-              } else {
-                audioBlob = null;
-              }
-            } catch (e) {
-              if (controller.signal.aborted) throw e;
-              audioBlob = null;
+          for (const cand of streamCandidates) {
+            if (controller.signal.aborted) throw new Error('PAUSED');
+            const urlsToTry: string[] = [cand.streamUrl];
+            const proxyUrl = getAudioDownloadProxyUrl(cand.streamUrl);
+            if (proxyUrl && proxyUrl !== cand.streamUrl) {
+              urlsToTry.push(proxyUrl);
             }
-          }
 
-          // 2) Fallback: preview URL real audio blob
-          if (!audioBlob && song.previewUrl) {
-            try {
-              audioBlob = await fetchBlobWithProgress(
-                song.previewUrl,
-                (pct, loaded, total) => {
-                  setDownloadQueue((prev) =>
-                    prev.map((it) =>
-                      it.song.id === song.id && it.state === 'running'
-                        ? { ...it, progress: Math.max(12, Math.min(92, pct)), downloadedBytes: loaded, totalBytes: total }
-                        : it
-                    )
-                  );
-                },
-                controller.signal
-              );
-              if (audioBlob.size > 5_000) {
-                assetKind = 'preview_audio';
-                audioSource = 'preview';
-              } else {
-                audioBlob = null;
+            const minBytes = cand.source === 'preview' ? 8_000 : 15_000;
+
+            for (const url of urlsToTry) {
+              try {
+                const downloaded = await fetchBlobWithProgress(
+                  url,
+                  (pct, loaded, total) => {
+                    updateQueueSync((prev) =>
+                      prev.map((it) =>
+                        it.song.id === song.id && it.state === 'running'
+                          ? {
+                              ...it,
+                              progress: Math.max(6, Math.min(94, pct)),
+                              downloadedBytes: loaded,
+                              totalBytes: total,
+                            }
+                          : it
+                      )
+                    );
+                  },
+                  controller.signal,
+                  cand.mimeType || 'audio/mp4'
+                );
+                if (downloaded.size >= minBytes) {
+                  audioBlob = downloaded;
+                  assetKind = cand.source === 'preview' ? 'preview_audio' : 'full_audio';
+                  audioSource = cand.source;
+                  resolvedThumb = cand.thumbnailUrl;
+                  resolvedDuration = cand.durationSeconds;
+                  break;
+                }
+              } catch (err) {
+                if (controller.signal.aborted) throw err;
+                // try proxy or next candidate
               }
-            } catch (e) {
-              if (controller.signal.aborted) throw e;
-              audioBlob = null;
             }
+            if (audioBlob) break;
           }
 
-          let totalSavedBytes = 0;
-          if (audioBlob) {
-            await putOfflineAudio({
-              id: song.id,
-              blob: audioBlob,
-              mimeType: audioBlob.type || 'audio/mpeg',
-              sizeBytes: audioBlob.size,
-              category: 'download',
-              kind: assetKind === 'full_audio' ? 'full_audio' : 'preview_audio',
-              title: song.title,
-              artist: song.artist,
-              savedAt: Date.now(),
-              lastPlayedAt: Date.now(),
-            });
-            totalSavedBytes += audioBlob.size;
+          if (controller.signal.aborted) throw new Error('PAUSED');
+
+          // STRICT: never mark a song as downloaded without real playable audio bytes!
+          if (!audioBlob) {
+            throw new Error('Could not find downloadable audio for this track');
           }
 
-          // 3) Always cache cover artwork offline
+          const finalSong: MusicSong = {
+            ...song,
+            thumbnailUrl: song.thumbnailUrl || resolvedThumb,
+            durationSeconds: song.durationSeconds || resolvedDuration,
+          };
+
+          await putOfflineAudio({
+            id: finalSong.id,
+            blob: audioBlob,
+            mimeType: audioBlob.type || (audioSource === 'audius' ? 'audio/mpeg' : 'audio/mp4'),
+            sizeBytes: audioBlob.size,
+            category: 'download',
+            kind: assetKind,
+            title: finalSong.title,
+            artist: finalSong.artist,
+            savedAt: Date.now(),
+            lastPlayedAt: Date.now(),
+          });
+
+          let totalSavedBytes = audioBlob.size;
+
+          // Cache cover artwork offline
           let artBytes = 0;
-          if (song.thumbnailUrl) {
-            artBytes = await cacheArtworkFromUrl(song.id, song.thumbnailUrl);
+          const artTarget = finalSong.thumbnailUrl || resolvedThumb;
+          if (artTarget) {
+            artBytes = await cacheArtworkFromUrl(finalSong.id, artTarget);
             totalSavedBytes += artBytes;
           }
 
-          // 4) Always cache synced lyrics offline
+          // Cache synced lyrics offline (best effort)
           let hasLyrics = false;
           try {
-            const existingLyr = await getOfflineLyrics(song.id);
+            const existingLyr = await getOfflineLyrics(finalSong.id);
             if (existingLyr?.text) {
               hasLyrics = true;
               totalSavedBytes += existingLyr.sizeBytes || 0;
             } else {
-              const lyr = await fetchLyrics(song);
+              const lyr = await fetchLyrics(finalSong);
               if (lyr) {
-                await putOfflineLyrics(song.id, lyr, 0, false);
+                await putOfflineLyrics(finalSong.id, lyr, 0, false);
                 hasLyrics = true;
                 totalSavedBytes += new Blob([lyr]).size;
               }
@@ -1621,23 +1714,24 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           if (controller.signal.aborted) throw new Error('PAUSED');
 
           const savedRecord: SavedSong = {
-            song,
+            song: finalSong,
             savedAt: new Date().toISOString(),
             fileSizeBytes: totalSavedBytes,
             assetKind,
-            hasAudioBlob: Boolean(audioBlob),
+            hasAudioBlob: true,
             hasArtworkBlob: artBytes > 0,
             hasLyrics,
             audioSource,
             lastPlayedAt: Date.now(),
           };
 
-          setSavedSongs((prev) => [savedRecord, ...prev.filter((s) => s.song.id !== song.id)]);
-          setDownloadQueue((prev) =>
+          setSavedSongs((prev) => [savedRecord, ...prev.filter((s) => s.song.id !== finalSong.id)]);
+          updateQueueSync((prev) =>
             prev.map((it) =>
-              it.song.id === song.id
+              it.song.id === finalSong.id
                 ? {
                     ...it,
+                    song: finalSong,
                     state: 'completed',
                     progress: 100,
                     downloadedBytes: totalSavedBytes,
@@ -1649,12 +1743,9 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           );
           await refreshStorageBreakdown();
         } catch (err) {
-          const aborted = controller.signal.aborted;
-          if (aborted) {
-            // paused or removed — keep state managed by caller
-          } else {
+          if (!controller.signal.aborted) {
             const msg = err instanceof Error ? err.message : 'Download failed';
-            setDownloadQueue((prev) =>
+            updateQueueSync((prev) =>
               prev.map((it) =>
                 it.song.id === song.id
                   ? {
@@ -1677,7 +1768,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     } finally {
       dlWorkerActiveRef.current = false;
     }
-  }, [refreshStorageBreakdown]);
+  }, [refreshStorageBreakdown, updateQueueSync]);
 
   // Kick download worker when queue / connectivity / wifi rule changes
   useEffect(() => {
@@ -1753,17 +1844,35 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       if (audio && audio.src) {
         shouldPlayRef.current = true;
         if (usingEqAudioRef.current && audioCtxRef.current?.state === 'suspended') {
-          void audioCtxRef.current.resume().catch(() => {});
+          void audioCtxRef.current.resume().catch(() => {
+            eqBrokenRef.current = true;
+          });
         }
         audio
           .play()
-          .then(() => setIsPlaying(true))
-          .catch(() => void loadAndPlay(currentSong));
+          .then(() => {
+            setIsPlaying(true);
+            setError(null);
+          })
+          .catch(() => {
+            if (usingEqAudioRef.current && activePlaybackUrlRef.current && playbackSourceRef.current && playbackSourceRef.current !== 'youtube' && playbackSourceRef.current !== 'offline') {
+              eqBrokenRef.current = true;
+              playHtmlAudio(
+                activePlaybackUrlRef.current,
+                playbackSourceRef.current,
+                currentSong.durationSeconds,
+                Boolean(activeObjectUrlRef.current),
+                true
+              );
+            } else {
+              void loadAndPlay(currentSong);
+            }
+          });
       } else {
         void loadAndPlay(currentSong);
       }
     }
-  }, [currentSong, isPlaying, pauseAllEngines, loadSpecificVideoId, startYtPolling, getActiveAudio, loadAndPlay]);
+  }, [currentSong, isPlaying, pauseAllEngines, loadSpecificVideoId, startYtPolling, getActiveAudio, loadAndPlay, playHtmlAudio]);
 
   const seek = useCallback(
     (seconds: number) => {
@@ -1825,6 +1934,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     pauseAllEngines();
     plainAudioRef.current?.removeAttribute('src');
     eqAudioRef.current?.removeAttribute('src');
+    activePlaybackUrlRef.current = null;
     revokeObjectUrl();
     if (ytReadyRef.current) {
       try {
@@ -1855,14 +1965,15 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     [savedSongs]
   );
 
-  const saveSong = useCallback((song: MusicSong) => {
-    if (song.isLocal) return;
-    const now = Date.now();
-    setDownloadQueue((prev) => {
-      const existing = prev.find((it) => it.song.id === song.id);
+  const saveSong = useCallback(
+    (song: MusicSong): SaveSongResult => {
+      if (song.isLocal) return 'local';
+      if (savedSongs.some((s) => s.song.id === song.id)) return 'already_saved';
+      const existing = dlQueueRef.current.find((it) => it.song.id === song.id);
       if (existing && (existing.state === 'queued' || existing.state === 'running')) {
-        return prev;
+        return 'already_queued';
       }
+      const now = Date.now();
       const nextItem: DownloadQueueItem = {
         song,
         state: 'queued',
@@ -1873,9 +1984,13 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         updatedAt: now,
         attempts: existing?.attempts ?? 0,
       };
-      return [nextItem, ...prev.filter((it) => it.song.id !== song.id)];
-    });
-  }, []);
+      updateQueueSync((prev) => [nextItem, ...prev.filter((it) => it.song.id !== song.id)]);
+      if (!isOnlineRef.current) return 'offline';
+      if (settingsRef.current.wifiOnlyDownload && !isWifiConnection()) return 'wifi_only';
+      return 'queued';
+    },
+    [savedSongs, updateQueueSync]
+  );
 
   const enqueueManyDownloads = useCallback(
     (songs: MusicSong[]): number => {
@@ -1885,7 +2000,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       if (eligible.length === 0) return 0;
       const now = Date.now();
       let added = 0;
-      setDownloadQueue((prev) => {
+      updateQueueSync((prev) => {
         const existingIds = new Set(
           prev
             .filter((i) => i.state === 'queued' || i.state === 'running' || i.state === 'paused')
@@ -1911,102 +2026,120 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       });
       return added;
     },
-    [savedSongs]
+    [savedSongs, updateQueueSync]
   );
 
-  const pauseDownload = useCallback((songId: string) => {
-    if (dlAbortRef.current?.songId === songId) {
-      dlAbortRef.current.controller.abort();
-    }
-    setDownloadQueue((prev) =>
-      prev.map((it) =>
-        it.song.id === songId && (it.state === 'queued' || it.state === 'running')
-          ? { ...it, state: 'paused', updatedAt: Date.now() }
-          : it
-      )
-    );
-  }, []);
+  const pauseDownload = useCallback(
+    (songId: string) => {
+      if (dlAbortRef.current?.songId === songId) {
+        dlAbortRef.current.controller.abort();
+      }
+      updateQueueSync((prev) =>
+        prev.map((it) =>
+          it.song.id === songId && (it.state === 'queued' || it.state === 'running')
+            ? { ...it, state: 'paused', updatedAt: Date.now() }
+            : it
+        )
+      );
+    },
+    [updateQueueSync]
+  );
 
-  const resumeDownload = useCallback((songId: string) => {
-    setDownloadQueue((prev) =>
-      prev.map((it) =>
-        it.song.id === songId && (it.state === 'paused' || it.state === 'failed')
-          ? { ...it, state: 'queued', error: undefined, updatedAt: Date.now() }
-          : it
-      )
-    );
-  }, []);
+  const resumeDownload = useCallback(
+    (songId: string) => {
+      updateQueueSync((prev) =>
+        prev.map((it) =>
+          it.song.id === songId && (it.state === 'paused' || it.state === 'failed')
+            ? { ...it, state: 'queued', error: undefined, updatedAt: Date.now() }
+            : it
+        )
+      );
+    },
+    [updateQueueSync]
+  );
 
-  const retryDownload = useCallback((songId: string) => {
-    setDownloadQueue((prev) =>
-      prev.map((it) =>
-        it.song.id === songId
-          ? { ...it, state: 'queued', progress: 0, error: undefined, updatedAt: Date.now() }
-          : it
-      )
-    );
-  }, []);
+  const retryDownload = useCallback(
+    (songId: string) => {
+      updateQueueSync((prev) =>
+        prev.map((it) =>
+          it.song.id === songId
+            ? { ...it, state: 'queued', progress: 0, error: undefined, updatedAt: Date.now() }
+            : it
+        )
+      );
+    },
+    [updateQueueSync]
+  );
 
-  const removeFromDownloadQueue = useCallback((songId: string) => {
-    if (dlAbortRef.current?.songId === songId) {
-      dlAbortRef.current.controller.abort();
-    }
-    setDownloadQueue((prev) => prev.filter((it) => it.song.id !== songId));
-  }, []);
+  const removeFromDownloadQueue = useCallback(
+    (songId: string) => {
+      if (dlAbortRef.current?.songId === songId) {
+        dlAbortRef.current.controller.abort();
+      }
+      updateQueueSync((prev) => prev.filter((it) => it.song.id !== songId));
+    },
+    [updateQueueSync]
+  );
 
   const pauseAllDownloads = useCallback(() => {
     if (dlAbortRef.current) dlAbortRef.current.controller.abort();
-    setDownloadQueue((prev) =>
+    updateQueueSync((prev) =>
       prev.map((it) =>
         it.state === 'queued' || it.state === 'running'
           ? { ...it, state: 'paused', updatedAt: Date.now() }
           : it
       )
     );
-  }, []);
+  }, [updateQueueSync]);
 
   const resumeAllDownloads = useCallback(() => {
-    setDownloadQueue((prev) =>
+    updateQueueSync((prev) =>
       prev.map((it) =>
         it.state === 'paused' ? { ...it, state: 'queued', updatedAt: Date.now() } : it
       )
     );
-  }, []);
+  }, [updateQueueSync]);
 
   const retryFailedDownloads = useCallback(() => {
-    setDownloadQueue((prev) =>
+    updateQueueSync((prev) =>
       prev.map((it) =>
         it.state === 'failed'
           ? { ...it, state: 'queued', progress: 0, error: undefined, updatedAt: Date.now() }
           : it
       )
     );
-  }, []);
+  }, [updateQueueSync]);
 
   const clearCompletedDownloads = useCallback(() => {
-    setDownloadQueue((prev) => prev.filter((it) => it.state !== 'completed'));
-  }, []);
+    updateQueueSync((prev) => prev.filter((it) => it.state !== 'completed'));
+  }, [updateQueueSync]);
 
   const clearDownloadQueue = useCallback(() => {
     if (dlAbortRef.current) dlAbortRef.current.controller.abort();
-    setDownloadQueue([]);
-  }, []);
+    updateQueueSync(() => []);
+  }, [updateQueueSync]);
 
   const removeSavedSong = useCallback(
     (songId: string) => {
+      if (dlAbortRef.current?.songId === songId) {
+        dlAbortRef.current.controller.abort();
+      }
       setSavedSongs((prev) => prev.filter((s) => s.song.id !== songId));
+      updateQueueSync((prev) => prev.filter((it) => it.song.id !== songId));
       void deleteOfflineAudio(songId).then(refreshStorageBreakdown);
     },
-    [refreshStorageBreakdown]
+    [refreshStorageBreakdown, updateQueueSync]
   );
 
   const clearSavedSongs = useCallback(async () => {
+    if (dlAbortRef.current) dlAbortRef.current.controller.abort();
     setSavedSongs([]);
+    updateQueueSync((prev) => prev.filter((it) => it.state !== 'completed'));
     await clearOfflineAudioByCategory('download');
     await refreshStorageBreakdown();
-  }, [refreshStorageBreakdown]);
+  }, [refreshStorageBreakdown, updateQueueSync]);
 
-  // Likes (+ optional auto-download like Meld)
+  // Likes (+ optional auto-download — side effect safely outside React state updater!)
   const isLiked = useCallback(
     (songId: string) => likedSongs.some((s) => s.id === songId),
     [likedSongs]
@@ -2014,15 +2147,17 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
 
   const toggleLike = useCallback(
     (song: MusicSong) => {
-      setLikedSongs((prev) => {
-        const exists = prev.some((s) => s.id === song.id);
-        if (!exists && settingsRef.current.autoDownloadLiked && !song.isLocal) {
-          saveSong(song);
-        }
-        return exists ? prev.filter((s) => s.id !== song.id) : [song, ...prev];
-      });
+      const exists = likedSongs.some((s) => s.id === song.id);
+      setLikedSongs((prev) =>
+        prev.some((s) => s.id === song.id)
+          ? prev.filter((s) => s.id !== song.id)
+          : [song, ...prev]
+      );
+      if (!exists && settingsRef.current.autoDownloadLiked && !song.isLocal) {
+        saveSong(song);
+      }
     },
-    [saveSong]
+    [likedSongs, saveSong]
   );
 
   // Local device audio/video import (Meld Android Local Files)
