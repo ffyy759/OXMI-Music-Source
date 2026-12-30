@@ -1,0 +1,477 @@
+package com.oxmi.oxmi_chat;
+
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Resolves official YouTube videoIds natively on Android so the standalone APK
+ * can play full-length songs via the official YouTube IFrame Player API without
+ * requiring a separate Node.js backend or API key.
+ */
+@CapacitorPlugin(name = "OxmiMusic")
+public class OxmiMusicPlugin extends Plugin {
+    private static final ExecutorService EXECUTOR = Executors.newCachedThreadPool();
+
+    private static final Set<String> STOP_WORDS = new HashSet<>(Arrays.asList(
+        "the", "and", "for", "from", "with", "feat", "featuring", "ft",
+        "official", "audio", "video", "song", "music", "original",
+        "motion", "picture", "soundtrack", "single", "deluxe", "edition", "remastered"
+    ));
+
+    private static final String[] EDITION_KEYWORDS = {
+        "remix", "unplugged", "lofi", "lo fi", "reprise", "sad", "female", "male",
+        "slowed", "reverb", "acoustic", "live", "instrumental", "karaoke", "cover",
+        "extended", "mashup", "8d", "sped up", "radio edit", "film version",
+        "title track", "version", "club mix", "dance mix", "dj", "duet", "symphony"
+    };
+
+    private static final Pattern FROM_PATTERN = Pattern.compile(
+        "[\\(\\[]\\s*from\\s+[\"'\\u201C\\u201D]?([^\"'\\u201C\\u201D\\)\\]]+)[\"'\\u201C\\u201D]?\\s*[\\)\\]]",
+        Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern PAREN_PATTERN = Pattern.compile("[\\(\\[]([^\\)\\]]+)[\\)\\]]");
+
+    private static class Candidate {
+        String videoId;
+        String title;
+        String owner;
+        int seconds;
+        int score;
+    }
+
+    @PluginMethod
+    public void resolveTrack(PluginCall call) {
+        final String title = call.getString("title", "").trim();
+        final String artist = call.getString("artist", "").trim();
+        final String album = call.getString("album", "").trim();
+        final int expectedDuration = call.getInt("duration", 0);
+
+        if (title.isEmpty()) {
+            call.reject("Missing title");
+            return;
+        }
+
+        EXECUTOR.execute(() -> {
+            try {
+                List<String> queries = buildSearchQueries(title, artist, album);
+                List<Candidate> best = null;
+                for (String q : queries) {
+                    List<Candidate> fetched = fetchCandidates(q);
+                    List<Candidate> scored = scoreAndSort(fetched, title, artist, album, expectedDuration);
+                    if (!scored.isEmpty()) {
+                        best = scored;
+                        break;
+                    }
+                }
+
+                if (best == null || best.isEmpty()) {
+                    call.reject("No matching track found");
+                    return;
+                }
+
+                JSArray candidatesArr = new JSArray();
+                int limit = Math.min(4, best.size());
+                for (int i = 0; i < limit; i++) {
+                    Candidate c = best.get(i);
+                    JSObject obj = new JSObject();
+                    obj.put("videoId", c.videoId);
+                    obj.put("title", c.title);
+                    if (c.seconds > 0) obj.put("durationSeconds", c.seconds);
+                    candidatesArr.put(obj);
+                }
+
+                Candidate top = best.get(0);
+                JSObject result = new JSObject();
+                result.put("source", "youtube");
+                result.put("videoId", top.videoId);
+                result.put("title", top.title);
+                if (top.seconds > 0) result.put("durationSeconds", top.seconds);
+                result.put("candidates", candidatesArr);
+                call.resolve(result);
+            } catch (Exception e) {
+                call.reject("Track resolution failed: " + e.getMessage());
+            }
+        });
+    }
+
+    private List<Candidate> fetchCandidates(String query) throws Exception {
+        String encoded = URLEncoder.encode(query, "UTF-8");
+        URL url = new URL("https://www.youtube.com/results?search_query=" + encoded + "&hl=en");
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+        conn.setRequestMethod("GET");
+        conn.setConnectTimeout(7000);
+        conn.setReadTimeout(8000);
+        conn.setRequestProperty("User-Agent",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36");
+        conn.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
+        conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+
+        int status = conn.getResponseCode();
+        if (status < 200 || status >= 300) {
+            conn.disconnect();
+            return Collections.emptyList();
+        }
+
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(
+            new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line);
+                sb.append('\n');
+            }
+        } finally {
+            conn.disconnect();
+        }
+
+        String html = sb.toString();
+        String jsonStr = extractInitialData(html);
+        if (jsonStr == null || jsonStr.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        JSONObject root = new JSONObject(jsonStr);
+        JSONArray sections = root
+            .optJSONObject("contents") != null
+            ? safeArray(root, "contents", "twoColumnSearchResultsRenderer", "primaryContents", "sectionListRenderer", "contents")
+            : new JSONArray();
+
+        List<Candidate> out = new ArrayList<>();
+        for (int i = 0; i < sections.length(); i++) {
+            JSONObject sec = sections.optJSONObject(i);
+            if (sec == null) continue;
+            JSONObject isr = sec.optJSONObject("itemSectionRenderer");
+            if (isr == null) continue;
+            JSONArray items = isr.optJSONArray("contents");
+            if (items == null) continue;
+            for (int j = 0; j < items.length(); j++) {
+                JSONObject item = items.optJSONObject(j);
+                if (item == null) continue;
+                JSONObject vr = item.optJSONObject("videoRenderer");
+                if (vr == null) continue;
+                String videoId = vr.optString("videoId", "");
+                if (videoId.isEmpty()) continue;
+
+                String vTitle = readRunsText(vr.optJSONObject("title"));
+                String owner = readRunsText(vr.optJSONObject("ownerText"));
+                if (owner.isEmpty()) owner = readRunsText(vr.optJSONObject("longBylineText"));
+
+                JSONObject lenObj = vr.optJSONObject("lengthText");
+                String lenText = lenObj != null ? lenObj.optString("simpleText", "") : "";
+                int seconds = parseDurationSeconds(lenText);
+
+                Candidate c = new Candidate();
+                c.videoId = videoId;
+                c.title = vTitle;
+                c.owner = owner;
+                c.seconds = seconds;
+                c.score = 0;
+                out.add(c);
+                if (out.size() >= 14) break;
+            }
+            if (out.size() >= 14) break;
+        }
+        return out;
+    }
+
+    private List<Candidate> scoreAndSort(
+        List<Candidate> rawList, String rawTitle, String rawArtist, String rawAlbum, int expectedDuration
+    ) {
+        Set<String> seen = new HashSet<>();
+        List<Candidate> scored = new ArrayList<>();
+        for (Candidate c : rawList) {
+            if (c.videoId == null || c.videoId.isEmpty() || seen.contains(c.videoId)) continue;
+            seen.add(c.videoId);
+            c.score = scoreVideo(c.title, c.owner, rawTitle, rawArtist, rawAlbum, c.seconds, expectedDuration);
+            if (c.score >= 22) {
+                scored.add(c);
+            }
+        }
+        scored.sort((a, b) -> Integer.compare(b.score, a.score));
+        return scored;
+    }
+
+    private String extractInitialData(String html) {
+        String[] markers = { "var ytInitialData = ", "window[\"ytInitialData\"] = " };
+        for (String marker : markers) {
+            int idx = html.indexOf(marker);
+            if (idx >= 0) {
+                int start = idx + marker.length();
+                int end = html.indexOf(";</script>", start);
+                if (end < 0) end = html.indexOf("</script>", start);
+                if (end > start) {
+                    String candidate = html.substring(start, end).trim();
+                    while (candidate.endsWith(";")) {
+                        candidate = candidate.substring(0, candidate.length() - 1).trim();
+                    }
+                    if (candidate.startsWith("{")) return candidate;
+                }
+            }
+        }
+        return null;
+    }
+
+    private JSONArray safeArray(JSONObject obj, String... path) {
+        JSONObject cur = obj;
+        for (int i = 0; i < path.length - 1; i++) {
+            if (cur == null) return new JSONArray();
+            cur = cur.optJSONObject(path[i]);
+        }
+        if (cur == null) return new JSONArray();
+        JSONArray arr = cur.optJSONArray(path[path.length - 1]);
+        return arr != null ? arr : new JSONArray();
+    }
+
+    private String readRunsText(JSONObject obj) {
+        if (obj == null) return "";
+        String simple = obj.optString("simpleText", "");
+        if (!simple.isEmpty()) return simple;
+        JSONArray runs = obj.optJSONArray("runs");
+        if (runs == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < runs.length(); i++) {
+            JSONObject r = runs.optJSONObject(i);
+            if (r != null) sb.append(r.optString("text", ""));
+        }
+        return sb.toString().trim();
+    }
+
+    private int parseDurationSeconds(String text) {
+        if (text == null || text.trim().isEmpty()) return 0;
+        String[] parts = text.trim().split(":");
+        int total = 0;
+        try {
+            for (String p : parts) {
+                total = total * 60 + Integer.parseInt(p.trim());
+            }
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+        return total;
+    }
+
+    private String normalize(String str) {
+        if (str == null) return "";
+        return str.toLowerCase(Locale.ROOT)
+            .replaceAll("['\"`\\u2019\\u2018\\u201C\\u201D]", "")
+            .replaceAll("[^a-z0-9\\s]", " ")
+            .replaceAll("\\s+", " ")
+            .trim();
+    }
+
+    private List<String> tokenize(String str) {
+        String norm = normalize(str);
+        if (norm.isEmpty()) return Collections.emptyList();
+        List<String> out = new ArrayList<>();
+        for (String w : norm.split(" ")) {
+            if (w.length() >= 2 && !STOP_WORDS.contains(w)) out.add(w);
+        }
+        return out;
+    }
+
+    private List<String> splitArtists(String rawArtist) {
+        if (rawArtist == null || rawArtist.isEmpty()) return Collections.emptyList();
+        String[] parts = rawArtist.split("(?i),|&|/|\\bfeat\\.?\\b|\\bfeaturing\\b|\\bft\\.?\\b|\\bx\\b");
+        List<String> out = new ArrayList<>();
+        for (String p : parts) {
+            String n = normalize(p);
+            if (n.length() >= 2 && !STOP_WORDS.contains(n)) out.add(n);
+        }
+        return out;
+    }
+
+    private String[] extractTitleParts(String rawTitle) {
+        String movieHint = "";
+        Matcher fm = FROM_PATTERN.matcher(rawTitle);
+        if (fm.find() && fm.group(1) != null) {
+            movieHint = normalize(fm.group(1));
+        }
+
+        StringBuilder parenBuilder = new StringBuilder();
+        Matcher pm = PAREN_PATTERN.matcher(rawTitle);
+        while (pm.find()) {
+            String inner = pm.group(1);
+            if (inner != null && !inner.trim().toLowerCase(Locale.ROOT).startsWith("from ")) {
+                parenBuilder.append(' ').append(inner);
+            }
+        }
+
+        String coreRaw = PAREN_PATTERN.matcher(rawTitle).replaceAll(" ");
+        coreRaw = coreRaw.replaceAll("(?i)\\s*-\\s*(from|single|remastered|official).*$", "");
+        String coreTitle = normalize(coreRaw);
+        if (coreTitle.isEmpty()) coreTitle = normalize(rawTitle);
+
+        String editionRaw = normalize(parenBuilder.toString());
+        StringBuilder editionFlags = new StringBuilder();
+        for (String kw : EDITION_KEYWORDS) {
+            if (editionRaw.contains(kw)) {
+                if (editionFlags.length() > 0) editionFlags.append(' ');
+                editionFlags.append(kw);
+            }
+        }
+        return new String[]{ coreTitle, movieHint, editionFlags.toString() };
+    }
+
+    private String extractAlbumHint(String rawAlbum) {
+        if (rawAlbum == null || rawAlbum.isEmpty()) return "";
+        String cleaned = PAREN_PATTERN.matcher(rawAlbum).replaceAll(" ")
+            .replaceAll("(?i)\\b(single|ep|original motion picture soundtrack|deluxe|edition|essentials|hits|collection)\\b", " ");
+        return normalize(cleaned);
+    }
+
+    private List<String> buildSearchQueries(String rawTitle, String rawArtist, String rawAlbum) {
+        String[] parts = extractTitleParts(rawTitle);
+        String coreTitle = parts[0];
+        String movieHint = parts[1];
+        String editionHint = parts[2];
+        String albumHint = extractAlbumHint(rawAlbum);
+        String context = !movieHint.isEmpty() ? movieHint : (!albumHint.isEmpty() && !albumHint.equals(coreTitle) ? albumHint : "");
+
+        List<String> artistsList = splitArtists(rawArtist);
+        StringBuilder artistsSb = new StringBuilder();
+        for (int i = 0; i < Math.min(2, artistsList.size()); i++) {
+            if (i > 0) artistsSb.append(' ');
+            artistsSb.append(artistsList.get(i));
+        }
+        String artists = artistsSb.toString();
+
+        String q1 = (coreTitle + " " + editionHint + " " + artists + " " + context + " official audio")
+            .replaceAll("\\s+", " ").trim();
+        String firstArtist = artistsList.isEmpty() ? "" : artistsList.get(0);
+        String q2 = (rawTitle.replaceAll("[\"'\\u201C\\u201D]", "") + " " + firstArtist + " song")
+            .replaceAll("\\s+", " ").trim();
+
+        List<String> queries = new ArrayList<>();
+        if (!q1.isEmpty()) queries.add(q1);
+        if (!q2.isEmpty() && !q2.equalsIgnoreCase(q1)) queries.add(q2);
+        return queries;
+    }
+
+    private int scoreVideo(
+        String videoTitle, String channelName, String rawTitle, String rawArtist, String rawAlbum,
+        int seconds, int expectedDuration
+    ) {
+        String[] parts = extractTitleParts(rawTitle);
+        String coreTitle = parts[0];
+        String movieHint = parts[1];
+        String editionHint = parts[2];
+        String albumHint = extractAlbumHint(rawAlbum);
+        String contextHint = !movieHint.isEmpty() ? movieHint : (!albumHint.isEmpty() && !albumHint.equals(coreTitle) ? albumHint : "");
+        List<String> artists = splitArtists(rawArtist);
+
+        String vt = normalize(videoTitle);
+        String cn = normalize(channelName);
+        String combined = vt + " " + cn;
+        String rawLower = videoTitle.toLowerCase(Locale.ROOT);
+        List<String> titleWords = tokenize(coreTitle);
+
+        int score = 0;
+        if (!coreTitle.isEmpty() && vt.contains(coreTitle)) {
+            score += 55;
+        } else if (!titleWords.isEmpty()) {
+            int matched = 0;
+            for (String w : titleWords) {
+                if (vt.contains(w)) matched++;
+            }
+            if (matched == 0) return -100;
+            double ratio = (double) matched / titleWords.size();
+            score += (int) Math.round(ratio * 42);
+            if (ratio < 0.6) score -= 28;
+        } else if (!coreTitle.isEmpty()) {
+            return -100;
+        }
+
+        if (!artists.isEmpty()) {
+            double hits = 0;
+            boolean matchedPrimary = false;
+            int max = Math.min(4, artists.size());
+            for (int i = 0; i < max; i++) {
+                String artist = artists.get(i);
+                boolean fullHit = combined.contains(artist);
+                List<String> tks = tokenize(artist);
+                boolean allTokensHit = !fullHit && tks.size() >= 2;
+                if (allTokensHit) {
+                    for (String tk : tks) {
+                        if (!combined.contains(tk)) { allTokensHit = false; break; }
+                    }
+                }
+                boolean partialHit = !fullHit && !allTokensHit && !tks.isEmpty()
+                    && tks.get(0).length() >= 4 && combined.contains(tks.get(0));
+                if (fullHit || allTokensHit) {
+                    hits += 1;
+                    if (i == 0) matchedPrimary = true;
+                } else if (partialHit) {
+                    hits += 0.5;
+                }
+            }
+            if (hits > 0) {
+                score += Math.min(30, (int) Math.round(hits * 15) + (matchedPrimary ? 6 : 0));
+            } else {
+                score -= 12;
+            }
+        }
+
+        if (contextHint.length() >= 3 && vt.contains(contextHint)) {
+            score += 14;
+        }
+
+        if (rawLower.contains("official audio") || rawLower.contains("full audio")) score += 16;
+        else if (rawLower.contains("official lyric") || rawLower.contains("lyrical")) score += 12;
+        else if (rawLower.contains("official")) score += 8;
+        else if (rawLower.contains("audio")) score += 6;
+        else if (rawLower.contains("lyrics") || rawLower.contains("lyric")) score += 5;
+
+        String requested = normalize(rawTitle) + " " + editionHint;
+        String[] badWords = { "jukebox", "full album", "nonstop", "non stop", "mashup", "reaction",
+            "status", "ringtone", "trailer", "teaser", "promo", "shorts", "karaoke",
+            "instrumental", "cover", "slowed", "reverb", "sped up", "nightcore", "8d",
+            "remix", "lofi", "lo fi", "unplugged", "acoustic", "live", "1 hour", "one hour", "loop" };
+        int[] penalties = { 70, 70, 65, 65, 45, 60, 55, 60, 55, 55, 40, 50, 45,
+            40, 32, 38, 35, 35, 45, 45, 28, 26, 26, 22, 22, 22, 65, 65, 45 };
+        for (int i = 0; i < badWords.length; i++) {
+            if (vt.contains(badWords[i]) && !requested.contains(badWords[i])) {
+                score -= penalties[i];
+            }
+        }
+
+        if (seconds > 0) {
+            if (seconds < 50) score -= 55;
+            if (seconds > 720) score -= 60;
+            if (expectedDuration > 30) {
+                int diff = Math.abs(seconds - expectedDuration);
+                if (diff <= 8) score += 22;
+                else if (diff <= 20) score += 14;
+                else if (diff <= 40) score += 5;
+                else if (diff <= 75) score -= 8;
+                else score -= 28;
+            }
+        }
+        return score;
+    }
+}

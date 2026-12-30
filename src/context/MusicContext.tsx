@@ -7,7 +7,7 @@ import type {
   SleepTimerMode,
 } from '../types/models';
 import { fetchLyrics } from '../services/musicApi';
-import { resolveFullTrack, type ResolvedCandidate } from '../services/fullTrackResolver';
+import { resolveFullTrack, resolveViaAudius, type ResolvedCandidate } from '../services/fullTrackResolver';
 
 const MUSIC_KEYS = {
   saved: 'oxmi_music_saved_v1',
@@ -491,9 +491,24 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     setIsBuffering(false);
     setYtVideoConfirmed(false);
     const s = currentSongRef.current;
-    if (s?.previewUrl) {
-      setError('Full embed unavailable for this song — playing 30s preview.');
-      playHtmlAudio(s.previewUrl, 'preview', 30);
+    const seqNow = resolveSeqRef.current;
+    if (s) {
+      void resolveViaAudius(s).then((audius) => {
+        if (seqNow !== resolveSeqRef.current) return;
+        if (audius?.source === 'audius' && audius.streamUrl) {
+          playHtmlAudio(audius.streamUrl, 'audius', audius.durationSeconds ?? s.durationSeconds);
+        } else if (s.previewUrl) {
+          setError('Full embed unavailable for this song — playing 30s preview.');
+          playHtmlAudio(s.previewUrl, 'preview', 30);
+        } else {
+          desiredYtVideoIdRef.current = null;
+          playbackSourceRef.current = null;
+          setPlaybackSource(null);
+          setYoutubeVideoId(null);
+          setIsPlaying(false);
+          setError('This track could not be played right now.');
+        }
+      });
     } else {
       desiredYtVideoIdRef.current = null;
       playbackSourceRef.current = null;

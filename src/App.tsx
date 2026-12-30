@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bell, Home, MessageSquare, Music2, Search, User, X } from 'lucide-react';
+import { Bell, Home, Loader2, MessageSquare, Music2, Search, User, X } from 'lucide-react';
 import { MusicProvider } from './context/MusicContext';
 import { OxmiProvider, useOxmi } from './context/OxmiContext';
 import { AuthScreen } from './screens/AuthScreen';
@@ -19,7 +19,7 @@ type OverlayView =
   | { type: 'profile'; uid: string; hidden?: boolean };
 
 function AppShell() {
-  const { currentUid, unreadChatsCount, unreadNotifsCount, toast, dismissToast } = useOxmi();
+  const { authReady, currentUid, unreadChatsCount, unreadNotifsCount, toast, dismissToast } = useOxmi();
 
   const [tab, setTab] = useState<Tab>('home');
   const [overlay, setOverlay] = useState<OverlayView>(null);
@@ -28,6 +28,15 @@ function AppShell() {
     peerUid: string;
     unlocked: boolean;
   } | null>(null);
+
+  if (!authReady) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-[#F8FAFC] dark:bg-[#070A14]">
+        <OxmiBrandLogo size={72} showWordmark axis="vertical" />
+        <Loader2 className="h-5 w-5 animate-spin text-[#7C3AED] dark:text-[#60A5FA]" />
+      </div>
+    );
+  }
 
   if (!currentUid) {
     return (

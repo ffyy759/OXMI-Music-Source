@@ -1,4 +1,40 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+  updateProfile as firebaseUpdateAuthProfile,
+} from 'firebase/auth';
+import {
+  arrayUnion,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  increment,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  runTransaction,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import {
+  onDisconnect,
+  onValue,
+  ref as rtdbRef,
+  remove as rtdbRemove,
+  serverTimestamp as rtdbServerTimestamp,
+  set as rtdbSet,
+} from 'firebase/database';
 import {
   type AppNotification,
   type AppUser,
@@ -8,6 +44,7 @@ import {
   type DisappearingMode,
   expiresAtFromMode,
   type PrivateUserData,
+  type UserPresence,
 } from '../types/models';
 import {
   createChatId,
@@ -15,10 +52,31 @@ import {
   PinHashHelper,
   Validators,
 } from '../utils/helpers';
-import { createSeedDatabase, type OxmiDatabase } from '../services/seedData';
+import {
+  auth,
+  db as firestore,
+  friendlyAuthError,
+  handleFirestoreError,
+  OperationType,
+  rtdb,
+  testFirestoreConnection,
+} from '../services/firebase';
 
-const STORAGE_KEY = 'oxmi_chat_db_v1';
 const THEME_KEY = 'oxmi_chat_theme_v1';
+const LEGACY_MOCK_DB_KEY = 'oxmi_chat_db_v1';
+
+export interface OxmiDatabase {
+  currentUid: string | null;
+  users: Record<string, AppUser>;
+  privateData: Record<string, PrivateUserData>;
+  presence: Record<string, UserPresence>;
+  followers: Record<string, string[]>;
+  following: Record<string, string[]>;
+  chats: Record<string, ChatConversation>;
+  messages: Record<string, ChatMessage[]>;
+  notifications: Record<string, AppNotification[]>;
+  privacySettings: Record<string, ChatPrivacySettings>;
+}
 
 const EMPTY_PRIVACY: ChatPrivacySettings = {
   lockedChats: {},
@@ -27,17 +85,149 @@ const EMPTY_PRIVACY: ChatPrivacySettings = {
   blockedUsers: {},
 };
 
-function loadDatabase(): OxmiDatabase {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as OxmiDatabase;
-      if (parsed && parsed.users && parsed.chats) return parsed;
+const EMPTY_DB: OxmiDatabase = {
+  currentUid: null,
+  users: {},
+  privateData: {},
+  presence: {},
+  followers: {},
+  following: {},
+  chats: {},
+  messages: {},
+  notifications: {},
+  privacySettings: {},
+};
+
+function toMillis(val: unknown): number {
+  if (!val) return 0;
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (val instanceof Timestamp) return val.toMillis();
+  if (typeof val === 'object' && val !== null && 'toMillis' in val && typeof (val as { toMillis: unknown }).toMillis === 'function') {
+    try {
+      return (val as { toMillis: () => number }).toMillis();
+    } catch {
+      return 0;
     }
-  } catch {
-    // ignore corrupt storage
   }
-  return createSeedDatabase();
+  if (typeof val === 'object' && val !== null && 'seconds' in val) {
+    const secs = Number((val as { seconds?: unknown }).seconds ?? 0);
+    return Number.isFinite(secs) ? secs * 1000 : 0;
+  }
+  if (typeof val === 'string') {
+    const parsed = Date.parse(val);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+}
+
+function mapUserDoc(uid: string, data: Record<string, unknown>): AppUser {
+  return {
+    uid: String(data.uid || uid),
+    fullName: String(data.fullName || data.name || 'OXMI User'),
+    username: String(data.username || 'user').toLowerCase(),
+    photoUrl: String(data.photoUrl || ''),
+    bio: String(data.bio || ''),
+    followersCount: Number(data.followersCount ?? 0),
+    followingCount: Number(data.followingCount ?? 0),
+    createdAt: toMillis(data.createdAt),
+    updatedAt: toMillis(data.updatedAt),
+  };
+}
+
+function mapChatDoc(chatId: string, data: Record<string, unknown>): ChatConversation {
+  const rawParticipants = Array.isArray(data.participants) ? data.participants.map(String) : [];
+  const rawMeta = (data.participantMeta ?? {}) as Record<string, Record<string, unknown>>;
+  const participantMeta: ChatConversation['participantMeta'] = {};
+  Object.entries(rawMeta).forEach(([k, v]) => {
+    participantMeta[k] = {
+      uid: String(v?.uid || k),
+      fullName: String(v?.fullName || v?.name || 'OXMI User'),
+      username: String(v?.username || 'user'),
+      photoUrl: String(v?.photoUrl || ''),
+    };
+  });
+
+  const rawUnread = (data.unreadCounts ?? {}) as Record<string, unknown>;
+  const unreadCounts: Record<string, number> = {};
+  Object.entries(rawUnread).forEach(([k, v]) => {
+    unreadCounts[k] = Number(v ?? 0);
+  });
+
+  const rawPinned = data.pinnedMessage as Record<string, unknown> | null | undefined;
+  const pinnedMessage =
+    rawPinned && rawPinned.messageId
+      ? {
+          messageId: String(rawPinned.messageId),
+          text: String(rawPinned.text || ''),
+          senderId: String(rawPinned.senderId || ''),
+          senderName: String(rawPinned.senderName || 'User'),
+          pinnedBy: String(rawPinned.pinnedBy || ''),
+          pinnedAt: toMillis(rawPinned.pinnedAt),
+        }
+      : null;
+
+  return {
+    chatId: String(data.chatId || chatId),
+    participants: rawParticipants,
+    participantMeta,
+    lastMessage: String(data.lastMessage || ''),
+    lastMessageId: String(data.lastMessageId || ''),
+    lastMessageSenderId: String(data.lastMessageSenderId || ''),
+    lastMessageAt: toMillis(data.lastMessageAt),
+    unreadCounts,
+    pinnedMessage,
+    disappearingMode: (data.disappearingMode as DisappearingMode) || '28d',
+    disappearingUpdatedBy: data.disappearingUpdatedBy ? String(data.disappearingUpdatedBy) : undefined,
+    disappearingUpdatedAt: data.disappearingUpdatedAt ? toMillis(data.disappearingUpdatedAt) : undefined,
+  };
+}
+
+function mapMessageDoc(chatId: string, msgId: string, data: Record<string, unknown>): ChatMessage {
+  const reactionsRaw = (data.reactions ?? {}) as Record<string, unknown>;
+  const reactions: Record<string, string> = {};
+  Object.entries(reactionsRaw).forEach(([k, v]) => {
+    if (typeof v === 'string' && v) reactions[k] = v;
+  });
+
+  return {
+    id: String(data.id || msgId),
+    chatId: String(data.chatId || chatId),
+    senderId: String(data.senderId || ''),
+    recipientId: String(data.recipientId || ''),
+    text: String(data.text || ''),
+    createdAt: toMillis(data.createdAt) || Date.now(),
+    expiresAt: data.expiresAt ? toMillis(data.expiresAt) : undefined,
+    seenAt: data.seenAt ? toMillis(data.seenAt) : undefined,
+    disappearingMode: (data.disappearingMode as DisappearingMode) || '28d',
+    readBy: Array.isArray(data.readBy) ? data.readBy.map(String) : [],
+    replyToMessageId: data.replyToMessageId ? String(data.replyToMessageId) : undefined,
+    replyToText: data.replyToText ? String(data.replyToText) : undefined,
+    replyToSenderId: data.replyToSenderId ? String(data.replyToSenderId) : undefined,
+    replyToSenderName: data.replyToSenderName ? String(data.replyToSenderName) : undefined,
+    isEdited: Boolean(data.isEdited),
+    editedAt: data.editedAt ? toMillis(data.editedAt) : undefined,
+    isUnsent: Boolean(data.isUnsent),
+    unsentAt: data.unsentAt ? toMillis(data.unsentAt) : undefined,
+    deletedFor: Array.isArray(data.deletedFor) ? data.deletedFor.map(String) : [],
+    reactions,
+  };
+}
+
+function mapNotificationDoc(id: string, data: Record<string, unknown>): AppNotification {
+  return {
+    id,
+    type: data.type === 'follow' ? 'follow' : 'message',
+    senderId: String(data.senderId || ''),
+    senderName: String(data.senderName || 'OXMI User'),
+    senderUsername: String(data.senderUsername || 'user'),
+    senderPhotoUrl: String(data.senderPhotoUrl || ''),
+    chatId: data.chatId ? String(data.chatId) : undefined,
+    preview: String(data.preview || ''),
+    messageCount: Number(data.messageCount ?? 1),
+    isRead: Boolean(data.isRead),
+    createdAt: toMillis(data.createdAt) || Date.now(),
+    expiresAt: data.expiresAt ? toMillis(data.expiresAt) : undefined,
+  };
 }
 
 export interface RegisterPayload {
@@ -52,6 +242,7 @@ export interface RegisterPayload {
 
 export interface OxmiContextValue {
   db: OxmiDatabase;
+  authReady: boolean;
   theme: 'dark' | 'light';
   toggleTheme: () => void;
   currentUid: string | null;
@@ -59,15 +250,16 @@ export interface OxmiContextValue {
   privacy: ChatPrivacySettings;
   unreadChatsCount: number;
   unreadNotifsCount: number;
-  typingPeers: Record<string, boolean>; // `${chatId}:${peerUid}` -> true
+  typingPeers: Record<string, boolean>;
   setLocalTyping: (chatId: string, isTyping: boolean) => void;
+  watchChat: (chatId: string | null) => void;
 
   // Auth
-  login: (email: string, password: string) => void;
-  register: (payload: RegisterPayload) => void;
-  logout: () => void;
-  resetPassword: (email: string) => void;
-  isUsernameAvailable: (username: string, excludeUid?: string) => boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (payload: RegisterPayload) => Promise<void>;
+  logout: () => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
+  isUsernameAvailable: (username: string, excludeUid?: string) => Promise<boolean>;
 
   // Users & Social
   getUser: (uid: string) => AppUser | undefined;
@@ -80,11 +272,12 @@ export interface OxmiContextValue {
     phoneNumber?: string;
     dateOfBirth?: string;
     address?: string;
-  }) => void;
+  }) => Promise<void>;
   isFollowing: (targetUid: string) => boolean;
-  toggleFollow: (targetUid: string) => void;
+  toggleFollow: (targetUid: string) => Promise<void>;
   getFollowers: (uid: string) => AppUser[];
   getFollowing: (uid: string) => AppUser[];
+  loadConnections: (uid: string) => Promise<void>;
   suggestedUsers: AppUser[];
   searchUsers: (query: string) => AppUser[];
 
@@ -94,37 +287,37 @@ export interface OxmiContextValue {
   isBlockedByMe: (targetUid: string) => boolean;
   verifyChatLockPassword: (chatId: string, password: string) => boolean;
   matchingHiddenUserIds: (query: string) => string[];
-  lockChat: (chatId: string, password: string) => void;
-  unlockChat: (chatId: string) => void;
-  hideProfile: (peerUid: string, password: string) => void;
-  blockUser: (targetUid: string) => void;
-  unblockUser: (targetUid: string) => void;
+  lockChat: (chatId: string, password: string) => Promise<void>;
+  unlockChat: (chatId: string) => Promise<void>;
+  hideProfile: (peerUid: string, password: string) => Promise<void>;
+  blockUser: (targetUid: string) => Promise<void>;
+  unblockUser: (targetUid: string) => Promise<void>;
 
   // Chats & Messages
   visibleConversations: ChatConversation[];
-  ensureConversation: (peerUid: string) => string;
+  ensureConversation: (peerUid: string) => Promise<string>;
   getMessages: (chatId: string) => ChatMessage[];
   sendMessage: (
     chatId: string,
     peerUid: string,
     text: string,
     replyTo?: ChatMessage | null
-  ) => void;
-  editMessage: (chatId: string, messageId: string, newText: string) => void;
-  unsendMessage: (chatId: string, messageId: string) => void;
-  deleteMessageForMe: (chatId: string, messageId: string) => void;
-  toggleReaction: (chatId: string, messageId: string, emoji: string) => void;
-  pinMessage: (chatId: string, message: ChatMessage) => void;
-  unpinMessage: (chatId: string) => void;
-  setDisappearingMode: (chatId: string, mode: DisappearingMode) => void;
-  markChatRead: (chatId: string) => void;
-  flushAfterViewMessages: (chatId: string, viewedIds: string[]) => void;
+  ) => Promise<void>;
+  editMessage: (chatId: string, messageId: string, newText: string) => Promise<void>;
+  unsendMessage: (chatId: string, messageId: string) => Promise<void>;
+  deleteMessageForMe: (chatId: string, messageId: string) => Promise<void>;
+  toggleReaction: (chatId: string, messageId: string, emoji: string) => Promise<void>;
+  pinMessage: (chatId: string, message: ChatMessage) => Promise<void>;
+  unpinMessage: (chatId: string) => Promise<void>;
+  setDisappearingMode: (chatId: string, mode: DisappearingMode) => Promise<void>;
+  markChatRead: (chatId: string) => Promise<void>;
+  flushAfterViewMessages: (chatId: string, viewedIds: string[]) => Promise<void>;
 
   // Notifications
   visibleNotifications: AppNotification[];
-  markNotificationRead: (id: string) => void;
-  markChatNotificationRead: (chatId: string) => void;
-  markAllNotificationsRead: () => void;
+  markNotificationRead: (id: string) => Promise<void>;
+  markChatNotificationRead: (chatId: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
 
   // Toast
   toast: { id: number; message: string; type: 'info' | 'error' | 'success' } | null;
@@ -135,21 +328,26 @@ export interface OxmiContextValue {
 const OxmiContext = createContext<OxmiContextValue | null>(null);
 
 export function OxmiProvider({ children }: { children: React.ReactNode }) {
-  const [db, setDb] = useState<OxmiDatabase>(() => loadDatabase());
+  const [db, setDb] = useState<OxmiDatabase>(EMPTY_DB);
+  const [authReady, setAuthReady] = useState(false);
+  const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     const saved = localStorage.getItem(THEME_KEY);
     return saved === 'light' ? 'light' : 'dark';
   });
   const [typingPeers, setTypingPeers] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<OxmiContextValue['toast']>(null);
+  const typingTimerRef = useRef<number | null>(null);
 
+  // Purge any leftover mock localStorage database from previous versions
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      localStorage.removeItem(LEGACY_MOCK_DB_KEY);
     } catch {
-      // ignore quota errors
+      // ignore
     }
-  }, [db]);
+    void testFirestoreConnection();
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -167,7 +365,7 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
       setToast({ id, message, type });
       window.setTimeout(() => {
         setToast((prev) => (prev?.id === id ? null : prev));
-      }, 3200);
+      }, 3400);
     },
     []
   );
@@ -175,62 +373,370 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   const dismissToast = useCallback(() => setToast(null), []);
   const toggleTheme = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), []);
 
+  // Auth state listener (real Firebase Authentication)
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (fbUser) => {
+      if (!fbUser) {
+        setDb({ ...EMPTY_DB, currentUid: null });
+        setTypingPeers({});
+        setActiveChatId(null);
+      } else {
+        setDb((prev) => ({
+          ...EMPTY_DB,
+          currentUid: fbUser.uid,
+          users: prev.currentUid === fbUser.uid ? prev.users : {},
+        }));
+      }
+      setAuthReady(true);
+    });
+    return unsub;
+  }, []);
+
   const currentUid = db.currentUid;
   const currentUser = currentUid ? db.users[currentUid] ?? null : null;
   const privacy = (currentUid && db.privacySettings[currentUid]) || EMPTY_PRIVACY;
 
-  const isUsernameAvailable = useCallback(
-    (username: string, excludeUid?: string) => {
-      const norm = Validators.normalizeUsername(username);
-      if (!Validators.isValidUsernameFormat(norm)) return false;
+  // Real-time listeners gated on authenticated user
+  useEffect(() => {
+    if (!authReady || !currentUid) return;
+
+    const unsubs: Array<() => void> = [];
+
+    // 1) Users directory (bounded for quota efficiency)
+    const usersQuery = query(collection(firestore, 'users'), limit(100));
+    unsubs.push(
+      onSnapshot(
+        usersQuery,
+        (snap) => {
+          const nextUsers: Record<string, AppUser> = {};
+          snap.forEach((d) => {
+            nextUsers[d.id] = mapUserDoc(d.id, d.data() as Record<string, unknown>);
+          });
+          setDb((prev) => ({ ...prev, users: nextUsers }));
+        },
+        (err) => {
+          try {
+            handleFirestoreError(err, OperationType.LIST, 'users');
+          } catch {
+            // Logged structured error cleanly
+          }
+        }
+      )
+    );
+
+    // 2) Current user's private info
+    const privPath = `users/${currentUid}/private/data`;
+    unsubs.push(
+      onSnapshot(
+        doc(firestore, 'users', currentUid, 'private', 'data'),
+        (snap) => {
+          if (!snap.exists()) return;
+          const data = snap.data() as Record<string, unknown>;
+          setDb((prev) => ({
+            ...prev,
+            privateData: {
+              ...prev.privateData,
+              [currentUid]: {
+                email: String(data.email || auth.currentUser?.email || ''),
+                phoneNumber: String(data.phoneNumber || ''),
+                dateOfBirth: String(data.dateOfBirth || ''),
+                address: String(data.address || ''),
+              },
+            },
+          }));
+        },
+        (err) => {
+          try {
+            handleFirestoreError(err, OperationType.GET, privPath);
+          } catch {
+            // Logged cleanly
+          }
+        }
+      )
+    );
+
+    // 3) Current user's privacy settings (locked/hidden/blocked)
+    const privacyPath = `users/${currentUid}/privacy/settings`;
+    unsubs.push(
+      onSnapshot(
+        doc(firestore, 'users', currentUid, 'privacy', 'settings'),
+        (snap) => {
+          const data = snap.exists() ? (snap.data() as Partial<ChatPrivacySettings>) : {};
+          setDb((prev) => ({
+            ...prev,
+            privacySettings: {
+              ...prev.privacySettings,
+              [currentUid]: {
+                lockedChats: (data.lockedChats ?? {}) as Record<string, string>,
+                hiddenChats: (data.hiddenChats ?? {}) as Record<string, string>,
+                hiddenUsers: (data.hiddenUsers ?? {}) as Record<string, string>,
+                blockedUsers: (data.blockedUsers ?? {}) as Record<string, boolean>,
+              },
+            },
+          }));
+        },
+        (err) => {
+          try {
+            handleFirestoreError(err, OperationType.GET, privacyPath);
+          } catch {
+            // Logged cleanly
+          }
+        }
+      )
+    );
+
+    // 4) Current user's following & followers
+    unsubs.push(
+      onSnapshot(
+        query(collection(firestore, 'users', currentUid, 'following'), limit(200)),
+        (snap) => {
+          const ids = snap.docs.map((d) => d.id);
+          setDb((prev) => ({ ...prev, following: { ...prev.following, [currentUid]: ids } }));
+        },
+        () => {
+          // Non-fatal if subcollection missing
+        }
+      )
+    );
+    unsubs.push(
+      onSnapshot(
+        query(collection(firestore, 'users', currentUid, 'followers'), limit(200)),
+        (snap) => {
+          const ids = snap.docs.map((d) => d.id);
+          setDb((prev) => ({ ...prev, followers: { ...prev.followers, [currentUid]: ids } }));
+        },
+        () => {
+          // Non-fatal if subcollection missing
+        }
+      )
+    );
+
+    // 5) Real-time conversations list
+    const chatsQuery = query(
+      collection(firestore, 'chats'),
+      where('participants', 'array-contains', currentUid),
+      limit(60)
+    );
+    unsubs.push(
+      onSnapshot(
+        chatsQuery,
+        (snap) => {
+          const nextChats: Record<string, ChatConversation> = {};
+          snap.forEach((d) => {
+            nextChats[d.id] = mapChatDoc(d.id, d.data() as Record<string, unknown>);
+          });
+          setDb((prev) => ({ ...prev, chats: nextChats }));
+        },
+        (err) => {
+          try {
+            handleFirestoreError(err, OperationType.LIST, 'chats');
+          } catch {
+            // Logged cleanly
+          }
+        }
+      )
+    );
+
+    // 6) Notifications
+    const notifsQuery = query(
+      collection(firestore, 'users', currentUid, 'notifications'),
+      orderBy('createdAt', 'desc'),
+      limit(50)
+    );
+    unsubs.push(
+      onSnapshot(
+        notifsQuery,
+        (snap) => {
+          const items = snap.docs.map((d) =>
+            mapNotificationDoc(d.id, d.data() as Record<string, unknown>)
+          );
+          setDb((prev) => ({
+            ...prev,
+            notifications: { ...prev.notifications, [currentUid]: items },
+          }));
+        },
+        () => {
+          // Non-fatal if index not created yet
+        }
+      )
+    );
+
+    // 7) Realtime Database presence (online/lastSeen + onDisconnect)
+    try {
+      const myPresenceRef = rtdbRef(rtdb, `presence/${currentUid}`);
+      const connectedRef = rtdbRef(rtdb, '.info/connected');
+      const unsubConn = onValue(connectedRef, (snap) => {
+        if (snap.val() === true) {
+          void onDisconnect(myPresenceRef).set({
+            isOnline: false,
+            lastSeen: rtdbServerTimestamp(),
+          });
+          void rtdbSet(myPresenceRef, {
+            isOnline: true,
+            lastSeen: rtdbServerTimestamp(),
+          });
+        }
+      });
+      unsubs.push(unsubConn);
+
+      const allPresenceRef = rtdbRef(rtdb, 'presence');
+      const unsubPresence = onValue(
+        allPresenceRef,
+        (snap) => {
+          const raw = (snap.val() ?? {}) as Record<string, { isOnline?: boolean; lastSeen?: number }>;
+          const mapped: Record<string, UserPresence> = {};
+          Object.entries(raw).forEach(([uid, val]) => {
+            mapped[uid] = {
+              isOnline: Boolean(val?.isOnline),
+              lastSeen: Number(val?.lastSeen ?? 0),
+            };
+          });
+          setDb((prev) => ({ ...prev, presence: mapped }));
+        },
+        () => {
+          // ignore if RTDB rules restrict root read
+        }
+      );
+      unsubs.push(unsubPresence);
+    } catch {
+      // Non-fatal if RTDB unavailable
+    }
+
+    return () => {
+      unsubs.forEach((u) => {
+        try {
+          u();
+        } catch {
+          // ignore
+        }
+      });
+    };
+  }, [authReady, currentUid]);
+
+  // Real-time message & typing listeners for the currently open chat room
+  useEffect(() => {
+    if (!authReady || !currentUid || !activeChatId) return;
+
+    const msgQuery = query(
+      collection(firestore, 'chats', activeChatId, 'messages'),
+      orderBy('createdAt', 'asc'),
+      limit(200)
+    );
+    const unsubMsgs = onSnapshot(
+      msgQuery,
+      (snap) => {
+        const list = snap.docs.map((d) =>
+          mapMessageDoc(activeChatId, d.id, d.data() as Record<string, unknown>)
+        );
+        setDb((prev) => ({
+          ...prev,
+          messages: { ...prev.messages, [activeChatId]: list },
+        }));
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, `chats/${activeChatId}/messages`);
+        } catch {
+          // Logged cleanly
+        }
+      }
+    );
+
+    let unsubTyping: (() => void) | null = null;
+    try {
+      const typingRef = rtdbRef(rtdb, `typing/${activeChatId}`);
+      unsubTyping = onValue(
+        typingRef,
+        (snap) => {
+          const val = (snap.val() ?? {}) as Record<string, boolean>;
+          setTypingPeers((prev) => {
+            const next = { ...prev };
+            Object.keys(next).forEach((k) => {
+              if (k.startsWith(`${activeChatId}:`)) delete next[k];
+            });
+            Object.entries(val).forEach(([uid, isTyping]) => {
+              if (uid !== currentUid && isTyping) {
+                next[`${activeChatId}:${uid}`] = true;
+              }
+            });
+            return next;
+          });
+        },
+        () => {
+          // ignore if RTDB typing path restricted
+        }
+      );
+    } catch {
+      // ignore
+    }
+
+    return () => {
+      unsubMsgs();
+      unsubTyping?.();
+    };
+  }, [authReady, currentUid, activeChatId]);
+
+  const watchChat = useCallback((chatId: string | null) => {
+    setActiveChatId(chatId);
+  }, []);
+
+  const isUsernameAvailable = useCallback(async (username: string, excludeUid?: string) => {
+    const norm = Validators.normalizeUsername(username);
+    if (!Validators.isValidUsernameFormat(norm)) return false;
+
+    try {
+      const unameSnap = await getDoc(doc(firestore, 'usernames', norm));
+      if (unameSnap.exists()) {
+        const owner = String((unameSnap.data() as { uid?: string }).uid || '');
+        if (!excludeUid || owner !== excludeUid) return false;
+      }
+    } catch {
+      // Fall through to users query check
+    }
+
+    try {
+      const q = query(collection(firestore, 'users'), where('username', '==', norm), limit(2));
+      const snap = await getDocs(q);
+      const conflict = snap.docs.some((d) => d.id !== excludeUid);
+      return !conflict;
+    } catch {
       return !Object.values(db.users).some(
         (u) => u.uid !== excludeUid && u.username.toLowerCase() === norm
       );
-    },
-    [db.users]
-  );
+    }
+  }, [db.users]);
 
-  const login = useCallback(
-    (email: string, password: string) => {
-      const normEmail = email.trim().toLowerCase();
-      const entry = Object.entries(db.privateData).find(
-        ([, info]) => info.email.toLowerCase() === normEmail
-      );
-      if (!entry) {
-        throw new Error('No account found with that email address.');
-      }
-      const [uid, info] = entry;
-      if (!PinHashHelper.verifySecret(password, info.passwordHash)) {
-        throw new Error('Incorrect password. Please try again.');
-      }
-      setDb((prev) => ({
-        ...prev,
-        currentUid: uid,
-        presence: { ...prev.presence, [uid]: { isOnline: true, lastSeen: Date.now() } },
-      }));
-    },
-    [db.privateData]
-  );
+  const login = useCallback(async (email: string, password: string) => {
+    try {
+      await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+    } catch (err) {
+      throw new Error(friendlyAuthError(err));
+    }
+  }, []);
 
   const register = useCallback(
-    (payload: RegisterPayload) => {
+    async (payload: RegisterPayload) => {
       const normUsername = Validators.normalizeUsername(payload.username);
       const normEmail = payload.email.trim().toLowerCase();
       if (!Validators.isValidUsernameFormat(normUsername)) {
         throw new Error('Invalid username');
       }
-      if (!isUsernameAvailable(normUsername)) {
+      const available = await isUsernameAvailable(normUsername);
+      if (!available) {
         throw new Error('Username already taken');
       }
-      const emailTaken = Object.values(db.privateData).some(
-        (p) => p.email.toLowerCase() === normEmail
-      );
-      if (emailTaken) {
-        throw new Error('An account with this email already exists.');
+
+      let uid = '';
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, normEmail, payload.password);
+        uid = cred.user.uid;
+        await firebaseUpdateAuthProfile(cred.user, { displayName: payload.fullName.trim() });
+      } catch (err) {
+        throw new Error(friendlyAuthError(err));
       }
-      const uid = `user_${Date.now()}`;
+
       const now = Date.now();
-      const newUser: AppUser = {
+      const userDoc: AppUser = {
         uid,
         fullName: payload.fullName.trim(),
         username: normUsername,
@@ -241,58 +747,65 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
         createdAt: now,
         updatedAt: now,
       };
-      const newPriv: PrivateUserData = {
+      const privDoc: PrivateUserData = {
         email: normEmail,
         phoneNumber: payload.phoneNumber.trim(),
         dateOfBirth: payload.dateOfBirth,
         address: payload.address.trim(),
-        passwordHash: PinHashHelper.hashSecret(payload.password),
       };
-      setDb((prev) => ({
-        ...prev,
-        currentUid: uid,
-        users: { ...prev.users, [uid]: newUser },
-        privateData: { ...prev.privateData, [uid]: newPriv },
-        presence: { ...prev.presence, [uid]: { isOnline: true, lastSeen: now } },
-        followers: { ...prev.followers, [uid]: [] },
-        following: { ...prev.following, [uid]: [] },
-        notifications: { ...prev.notifications, [uid]: [] },
-        privacySettings: { ...prev.privacySettings, [uid]: { ...EMPTY_PRIVACY } },
-      }));
-    },
-    [db.privateData, isUsernameAvailable]
-  );
 
-  const logout = useCallback(() => {
-    setDb((prev) => {
-      if (!prev.currentUid) return prev;
-      return {
-        ...prev,
-        currentUid: null,
-        presence: {
-          ...prev.presence,
-          [prev.currentUid]: { isOnline: false, lastSeen: Date.now() },
-        },
-      };
-    });
-  }, []);
-
-  const resetPassword = useCallback(
-    (email: string) => {
-      const norm = email.trim().toLowerCase();
-      const exists = Object.values(db.privateData).some((p) => p.email.toLowerCase() === norm);
-      if (!exists) {
-        throw new Error('No account found with that email address.');
+      try {
+        const batch = writeBatch(firestore);
+        batch.set(doc(firestore, 'users', uid), {
+          ...userDoc,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        batch.set(doc(firestore, 'usernames', normUsername), {
+          uid,
+          createdAt: serverTimestamp(),
+        });
+        batch.set(doc(firestore, 'users', uid, 'private', 'data'), {
+          ...privDoc,
+          updatedAt: serverTimestamp(),
+        });
+        batch.set(doc(firestore, 'users', uid, 'privacy', 'settings'), EMPTY_PRIVACY);
+        await batch.commit();
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
       }
     },
-    [db.privateData]
+    [isUsernameAvailable]
   );
+
+  const logout = useCallback(async () => {
+    const uid = auth.currentUser?.uid;
+    if (uid) {
+      try {
+        await rtdbSet(rtdbRef(rtdb, `presence/${uid}`), {
+          isOnline: false,
+          lastSeen: rtdbServerTimestamp(),
+        });
+      } catch {
+        // ignore
+      }
+    }
+    await signOut(auth);
+  }, []);
+
+  const resetPassword = useCallback(async (email: string) => {
+    try {
+      await sendPasswordResetEmail(auth, email.trim().toLowerCase());
+    } catch (err) {
+      throw new Error(friendlyAuthError(err));
+    }
+  }, []);
 
   const getUser = useCallback((uid: string) => db.users[uid], [db.users]);
   const getPrivateInfo = useCallback((uid: string) => db.privateData[uid], [db.privateData]);
 
   const updateProfile = useCallback(
-    (data: {
+    async (data: {
       fullName: string;
       username: string;
       bio: string;
@@ -301,63 +814,81 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
       dateOfBirth?: string;
       address?: string;
     }) => {
-      if (!currentUid) return;
+      if (!currentUid || !currentUser) return;
       const normUsername = Validators.normalizeUsername(data.username);
       if (!Validators.isValidUsernameFormat(normUsername)) {
         throw new Error('Invalid username');
       }
-      if (!isUsernameAvailable(normUsername, currentUid)) {
-        throw new Error('Username already taken');
+      const oldUsername = currentUser.username.toLowerCase();
+      if (normUsername !== oldUsername) {
+        const avail = await isUsernameAvailable(normUsername, currentUid);
+        if (!avail) throw new Error('Username already taken');
       }
-      setDb((prev) => {
-        const user = prev.users[currentUid];
-        if (!user) return prev;
-        const updatedUser: AppUser = {
-          ...user,
-          fullName: data.fullName.trim(),
-          username: normUsername,
-          bio: data.bio.trim(),
-          photoUrl: data.photoUrl,
-          updatedAt: Date.now(),
-        };
-        const updatedChats = { ...prev.chats };
-        Object.keys(updatedChats).forEach((cid) => {
-          const c = updatedChats[cid];
+
+      const fullName = data.fullName.trim();
+      const bio = data.bio.trim();
+
+      try {
+        const batch = writeBatch(firestore);
+        batch.set(
+          doc(firestore, 'users', currentUid),
+          {
+            uid: currentUid,
+            fullName,
+            username: normUsername,
+            bio,
+            photoUrl: data.photoUrl,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+
+        if (normUsername !== oldUsername) {
+          batch.set(doc(firestore, 'usernames', normUsername), {
+            uid: currentUid,
+            updatedAt: serverTimestamp(),
+          });
+          if (oldUsername) {
+            batch.delete(doc(firestore, 'usernames', oldUsername));
+          }
+        }
+
+        const priv = db.privateData[currentUid];
+        batch.set(
+          doc(firestore, 'users', currentUid, 'private', 'data'),
+          {
+            email: priv?.email || auth.currentUser?.email || '',
+            phoneNumber: data.phoneNumber ?? priv?.phoneNumber ?? '',
+            dateOfBirth: data.dateOfBirth ?? priv?.dateOfBirth ?? '',
+            address: data.address ?? priv?.address ?? '',
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+
+        // Refresh participant metadata in active conversations
+        Object.values(db.chats).forEach((c) => {
           if (c.participants.includes(currentUid)) {
-            updatedChats[cid] = {
-              ...c,
-              participantMeta: {
-                ...c.participantMeta,
-                [currentUid]: {
-                  uid: currentUid,
-                  fullName: updatedUser.fullName,
-                  username: updatedUser.username,
-                  photoUrl: updatedUser.photoUrl,
-                },
+            batch.update(doc(firestore, 'chats', c.chatId), {
+              [`participantMeta.${currentUid}`]: {
+                uid: currentUid,
+                fullName,
+                username: normUsername,
+                photoUrl: data.photoUrl,
               },
-            };
+            });
           }
         });
-        const priv = prev.privateData[currentUid];
-        return {
-          ...prev,
-          users: { ...prev.users, [currentUid]: updatedUser },
-          chats: updatedChats,
-          privateData: priv
-            ? {
-                ...prev.privateData,
-                [currentUid]: {
-                  ...priv,
-                  phoneNumber: data.phoneNumber ?? priv.phoneNumber,
-                  dateOfBirth: data.dateOfBirth ?? priv.dateOfBirth,
-                  address: data.address ?? priv.address,
-                },
-              }
-            : prev.privateData,
-        };
-      });
+
+        await batch.commit();
+        if (auth.currentUser) {
+          await firebaseUpdateAuthProfile(auth.currentUser, { displayName: fullName });
+        }
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `users/${currentUid}`);
+      }
     },
-    [currentUid, isUsernameAvailable]
+    [currentUid, currentUser, db.chats, db.privateData, isUsernameAvailable]
   );
 
   const isFollowing = useCallback(
@@ -368,61 +899,65 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
     [currentUid, db.following]
   );
 
+  const loadConnections = useCallback(async (uid: string) => {
+    try {
+      const [flSnap, fgSnap] = await Promise.all([
+        getDocs(query(collection(firestore, 'users', uid, 'followers'), limit(200))),
+        getDocs(query(collection(firestore, 'users', uid, 'following'), limit(200))),
+      ]);
+      setDb((prev) => ({
+        ...prev,
+        followers: { ...prev.followers, [uid]: flSnap.docs.map((d) => d.id) },
+        following: { ...prev.following, [uid]: fgSnap.docs.map((d) => d.id) },
+      }));
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const toggleFollow = useCallback(
-    (targetUid: string) => {
-      if (!currentUid || currentUid === targetUid) return;
-      setDb((prev) => {
-        const myFollowing = prev.following[currentUid] ?? [];
-        const targetFollowers = prev.followers[targetUid] ?? [];
-        const currentlyFollowing = myFollowing.includes(targetUid);
+    async (targetUid: string) => {
+      if (!currentUid || currentUid === targetUid || !currentUser) return;
+      const myFollowRef = doc(firestore, 'users', currentUid, 'following', targetUid);
+      const targetFollowerRef = doc(firestore, 'users', targetUid, 'followers', currentUid);
+      const meRef = doc(firestore, 'users', currentUid);
+      const targetRef = doc(firestore, 'users', targetUid);
+      const currentlyFollowing = (db.following[currentUid] ?? []).includes(targetUid);
 
-        const nextMyFollowing = currentlyFollowing
-          ? myFollowing.filter((id) => id !== targetUid)
-          : [...myFollowing, targetUid];
-        const nextTargetFollowers = currentlyFollowing
-          ? targetFollowers.filter((id) => id !== currentUid)
-          : Array.from(new Set([...targetFollowers, currentUid]));
+      try {
+        await runTransaction(firestore, async (tx) => {
+          if (currentlyFollowing) {
+            tx.delete(myFollowRef);
+            tx.delete(targetFollowerRef);
+            tx.update(meRef, { followingCount: increment(-1) });
+            tx.update(targetRef, { followersCount: increment(-1) });
+          } else {
+            tx.set(myFollowRef, { uid: targetUid, createdAt: serverTimestamp() });
+            tx.set(targetFollowerRef, { uid: currentUid, createdAt: serverTimestamp() });
+            tx.update(meRef, { followingCount: increment(1) });
+            tx.update(targetRef, { followersCount: increment(1) });
+          }
+        });
 
-        const me = prev.users[currentUid];
-        const target = prev.users[targetUid];
-        if (!me || !target) return prev;
-
-        const nextUsers = {
-          ...prev.users,
-          [currentUid]: { ...me, followingCount: nextMyFollowing.length },
-          [targetUid]: { ...target, followersCount: nextTargetFollowers.length },
-        };
-
-        const nextNotifs = { ...prev.notifications };
         if (!currentlyFollowing) {
-          const items = nextNotifs[targetUid] ?? [];
-          nextNotifs[targetUid] = [
-            {
-              id: `notif_follow_${currentUid}_${Date.now()}`,
-              type: 'follow',
-              senderId: currentUid,
-              senderName: me.fullName,
-              senderUsername: me.username,
-              senderPhotoUrl: me.photoUrl,
-              preview: '',
-              messageCount: 1,
-              isRead: false,
-              createdAt: Date.now(),
-            },
-            ...items,
-          ];
+          const notifRef = doc(firestore, 'users', targetUid, 'notifications', `follow_${currentUid}`);
+          await setDoc(notifRef, {
+            type: 'follow',
+            senderId: currentUid,
+            senderName: currentUser.fullName,
+            senderUsername: currentUser.username,
+            senderPhotoUrl: currentUser.photoUrl,
+            preview: '',
+            messageCount: 1,
+            isRead: false,
+            createdAt: serverTimestamp(),
+          });
         }
-
-        return {
-          ...prev,
-          users: nextUsers,
-          following: { ...prev.following, [currentUid]: nextMyFollowing },
-          followers: { ...prev.followers, [targetUid]: nextTargetFollowers },
-          notifications: nextNotifs,
-        };
-      });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `users/${currentUid}/following/${targetUid}`);
+      }
     },
-    [currentUid]
+    [currentUid, currentUser, db.following]
   );
 
   const getFollowers = useCallback(
@@ -462,8 +997,8 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   );
 
   const matchingHiddenUserIds = useCallback(
-    (query: string) => {
-      const trimmed = query.trim();
+    (queryStr: string) => {
+      const trimmed = queryStr.trim();
       if (trimmed.length < 4 || !currentUid) return [];
       const seen = new Set<string>();
       const out: string[] = [];
@@ -486,73 +1021,67 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
     [currentUid, privacy]
   );
 
-  const updatePrivacy = useCallback(
-    (updater: (prev: ChatPrivacySettings) => ChatPrivacySettings) => {
+  const savePrivacy = useCallback(
+    async (next: ChatPrivacySettings) => {
       if (!currentUid) return;
-      setDb((prev) => ({
-        ...prev,
-        privacySettings: {
-          ...prev.privacySettings,
-          [currentUid]: updater(prev.privacySettings[currentUid] ?? EMPTY_PRIVACY),
-        },
-      }));
+      try {
+        await setDoc(doc(firestore, 'users', currentUid, 'privacy', 'settings'), next);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `users/${currentUid}/privacy/settings`);
+      }
     },
     [currentUid]
   );
 
   const lockChat = useCallback(
-    (chatId: string, password: string) => {
+    async (chatId: string, password: string) => {
       const hash = PinHashHelper.hashSecret(password);
-      updatePrivacy((p) => ({ ...p, lockedChats: { ...p.lockedChats, [chatId]: hash } }));
+      await savePrivacy({ ...privacy, lockedChats: { ...privacy.lockedChats, [chatId]: hash } });
     },
-    [updatePrivacy]
+    [privacy, savePrivacy]
   );
 
   const unlockChat = useCallback(
-    (chatId: string) => {
-      updatePrivacy((p) => {
-        const next = { ...p.lockedChats };
-        delete next[chatId];
-        return { ...p, lockedChats: next };
-      });
+    async (chatId: string) => {
+      const next = { ...privacy.lockedChats };
+      delete next[chatId];
+      await savePrivacy({ ...privacy, lockedChats: next });
     },
-    [updatePrivacy]
+    [privacy, savePrivacy]
   );
 
   const hideProfile = useCallback(
-    (peerUid: string, password: string) => {
+    async (peerUid: string, password: string) => {
       if (!currentUid) return;
       const hash = PinHashHelper.hashSecret(password);
       const cid = createChatId(currentUid, peerUid);
-      updatePrivacy((p) => ({
-        ...p,
-        hiddenUsers: { ...p.hiddenUsers, [peerUid]: hash },
-        hiddenChats: { ...p.hiddenChats, [cid]: hash },
-      }));
+      await savePrivacy({
+        ...privacy,
+        hiddenUsers: { ...privacy.hiddenUsers, [peerUid]: hash },
+        hiddenChats: { ...privacy.hiddenChats, [cid]: hash },
+      });
     },
-    [currentUid, updatePrivacy]
+    [currentUid, privacy, savePrivacy]
   );
 
   const blockUser = useCallback(
-    (targetUid: string) => {
+    async (targetUid: string) => {
       if (!currentUid) return;
-      updatePrivacy((p) => ({ ...p, blockedUsers: { ...p.blockedUsers, [targetUid]: true } }));
+      await savePrivacy({ ...privacy, blockedUsers: { ...privacy.blockedUsers, [targetUid]: true } });
       if ((db.following[currentUid] ?? []).includes(targetUid)) {
-        toggleFollow(targetUid);
+        await toggleFollow(targetUid);
       }
     },
-    [currentUid, db.following, toggleFollow, updatePrivacy]
+    [currentUid, privacy, db.following, toggleFollow, savePrivacy]
   );
 
   const unblockUser = useCallback(
-    (targetUid: string) => {
-      updatePrivacy((p) => {
-        const next = { ...p.blockedUsers };
-        delete next[targetUid];
-        return { ...p, blockedUsers: next };
-      });
+    async (targetUid: string) => {
+      const next = { ...privacy.blockedUsers };
+      delete next[targetUid];
+      await savePrivacy({ ...privacy, blockedUsers: next });
     },
-    [updatePrivacy]
+    [privacy, savePrivacy]
   );
 
   const suggestedUsers = useMemo(
@@ -564,8 +1093,8 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   );
 
   const searchUsers = useCallback(
-    (query: string) => {
-      const q = query.trim().toLowerCase();
+    (qRaw: string) => {
+      const q = qRaw.trim().toLowerCase();
       return Object.values(db.users).filter((u) => {
         if (u.uid === currentUid) return false;
         if (isUserHidden(u.uid)) return false;
@@ -599,32 +1128,45 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   }, [visibleConversations, currentUid, privacy.blockedUsers]);
 
   const ensureConversation = useCallback(
-    (peerUid: string) => {
+    async (peerUid: string) => {
       if (!currentUid) return '';
       const chatId = createChatId(currentUid, peerUid);
       if (db.chats[chatId]) return chatId;
+
       const me = db.users[currentUid];
       const peer = db.users[peerUid];
-      if (!me || !peer) return chatId;
-      const newChat: ChatConversation = {
-        chatId,
-        participants: [currentUid, peerUid],
-        participantMeta: {
-          [currentUid]: { uid: me.uid, fullName: me.fullName, username: me.username, photoUrl: me.photoUrl },
-          [peerUid]: { uid: peer.uid, fullName: peer.fullName, username: peer.username, photoUrl: peer.photoUrl },
-        },
-        lastMessage: '',
-        lastMessageId: '',
-        lastMessageSenderId: '',
-        lastMessageAt: Date.now(),
-        unreadCounts: { [currentUid]: 0, [peerUid]: 0 },
-        disappearingMode: '28d',
-      };
-      setDb((prev) => ({
-        ...prev,
-        chats: { ...prev.chats, [chatId]: newChat },
-        messages: { ...prev.messages, [chatId]: prev.messages[chatId] ?? [] },
-      }));
+      const chatRef = doc(firestore, 'chats', chatId);
+      try {
+        const snap = await getDoc(chatRef);
+        if (!snap.exists()) {
+          await setDoc(chatRef, {
+            chatId,
+            participants: [currentUid, peerUid],
+            participantMeta: {
+              [currentUid]: {
+                uid: currentUid,
+                fullName: me?.fullName ?? 'OXMI User',
+                username: me?.username ?? 'user',
+                photoUrl: me?.photoUrl ?? '',
+              },
+              [peerUid]: {
+                uid: peerUid,
+                fullName: peer?.fullName ?? 'OXMI User',
+                username: peer?.username ?? 'user',
+                photoUrl: peer?.photoUrl ?? '',
+              },
+            },
+            lastMessage: '',
+            lastMessageId: '',
+            lastMessageSenderId: '',
+            lastMessageAt: serverTimestamp(),
+            unreadCounts: { [currentUid]: 0, [peerUid]: 0 },
+            disappearingMode: '28d',
+          });
+        }
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `chats/${chatId}`);
+      }
       return chatId;
     },
     [currentUid, db.chats, db.users]
@@ -642,290 +1184,302 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
     [db.messages, currentUid]
   );
 
-  const setLocalTyping = useCallback((_chatId: string, _isTyping: boolean) => {
-    // Ephemeral typing simulation handled cleanly during auto-replies
-  }, []);
+  const setLocalTyping = useCallback(
+    (chatId: string, isTyping: boolean) => {
+      if (!currentUid || !chatId) return;
+      try {
+        const tRef = rtdbRef(rtdb, `typing/${chatId}/${currentUid}`);
+        if (typingTimerRef.current) {
+          window.clearTimeout(typingTimerRef.current);
+          typingTimerRef.current = null;
+        }
+        if (isTyping) {
+          void rtdbSet(tRef, true);
+          void onDisconnect(tRef).remove();
+          typingTimerRef.current = window.setTimeout(() => {
+            void rtdbRemove(tRef);
+          }, 3500);
+        } else {
+          void rtdbRemove(tRef);
+        }
+      } catch {
+        // ignore
+      }
+    },
+    [currentUid]
+  );
 
   const sendMessage = useCallback(
-    (chatId: string, peerUid: string, text: string, replyTo?: ChatMessage | null) => {
+    async (chatId: string, peerUid: string, text: string, replyTo?: ChatMessage | null) => {
       if (!currentUid || !text.trim()) return;
       const trimmed = text.trim();
       const now = Date.now();
-      const msgId = `msg_${now}_${Math.random().toString(36).slice(2, 7)}`;
+      const me = db.users[currentUid];
+      const peer = db.users[peerUid];
+      const chat = db.chats[chatId];
+      const mode: DisappearingMode = chat?.disappearingMode ?? '28d';
 
-      setDb((prev) => {
-        const chat = prev.chats[chatId];
-        const mode: DisappearingMode = chat?.disappearingMode ?? '28d';
-        const me = prev.users[currentUid];
-        const peer = prev.users[peerUid];
-        const replySenderName = replyTo
-          ? replyTo.senderId === currentUid
-            ? me?.fullName ?? 'You'
-            : peer?.fullName ?? 'User'
-          : undefined;
+      const msgRef = doc(collection(firestore, 'chats', chatId, 'messages'));
+      const replySenderName = replyTo
+        ? replyTo.senderId === currentUid
+          ? me?.fullName ?? 'You'
+          : peer?.fullName ?? 'User'
+        : undefined;
 
-        const newMsg: ChatMessage = {
-          id: msgId,
-          chatId,
-          senderId: currentUid,
-          recipientId: peerUid,
-          text: trimmed,
-          createdAt: now,
-          expiresAt: expiresAtFromMode(mode, now),
-          disappearingMode: mode,
-          readBy: [currentUid],
-          replyToMessageId: replyTo?.id,
-          replyToText: replyTo?.text,
-          replyToSenderId: replyTo?.senderId,
-          replyToSenderName: replySenderName,
-          deletedFor: [],
-          reactions: {},
-        };
+      const msgPayload: Record<string, unknown> = {
+        id: msgRef.id,
+        chatId,
+        senderId: currentUid,
+        recipientId: peerUid,
+        text: trimmed,
+        createdAt: serverTimestamp(),
+        expiresAt: Timestamp.fromMillis(expiresAtFromMode(mode, now)),
+        disappearingMode: mode,
+        readBy: [currentUid],
+        deletedFor: [],
+        reactions: {},
+      };
+      if (replyTo) {
+        msgPayload.replyToMessageId = replyTo.id;
+        msgPayload.replyToText = replyTo.text;
+        msgPayload.replyToSenderId = replyTo.senderId;
+        msgPayload.replyToSenderName = replySenderName ?? 'User';
+      }
 
-        const existingMsgs = prev.messages[chatId] ?? [];
-        const updatedChat: ChatConversation = chat
-          ? {
-              ...chat,
-              lastMessage: trimmed,
-              lastMessageId: msgId,
-              lastMessageSenderId: currentUid,
-              lastMessageAt: now,
-              unreadCounts: {
-                ...chat.unreadCounts,
-                [currentUid]: 0,
-                [peerUid]: (chat.unreadCounts[peerUid] ?? 0) + 1,
-              },
-            }
-          : {
-              chatId,
-              participants: [currentUid, peerUid],
-              participantMeta: {
-                [currentUid]: {
-                  uid: currentUid,
-                  fullName: me?.fullName ?? 'User',
-                  username: me?.username ?? 'user',
-                  photoUrl: me?.photoUrl ?? '',
-                },
-                [peerUid]: {
-                  uid: peerUid,
-                  fullName: peer?.fullName ?? 'User',
-                  username: peer?.username ?? 'user',
-                  photoUrl: peer?.photoUrl ?? '',
-                },
-              },
-              lastMessage: trimmed,
-              lastMessageId: msgId,
-              lastMessageSenderId: currentUid,
-              lastMessageAt: now,
-              unreadCounts: { [currentUid]: 0, [peerUid]: 1 },
-              disappearingMode: '28d',
-            };
+      try {
+        const batch = writeBatch(firestore);
+        batch.set(msgRef, msgPayload);
 
-        return {
-          ...prev,
-          chats: { ...prev.chats, [chatId]: updatedChat },
-          messages: { ...prev.messages, [chatId]: [...existingMsgs, newMsg] },
-        };
-      });
-
-      // Gentle simulated typing indicator & quick reply for online demo peers
-      if (!privacy.blockedUsers[peerUid] && db.presence[peerUid]?.isOnline) {
-        const key = `${chatId}:${peerUid}`;
-        window.setTimeout(() => {
-          setTypingPeers((prev) => ({ ...prev, [key]: true }));
-        }, 700);
-        window.setTimeout(() => {
-          setTypingPeers((prev) => {
-            const next = { ...prev };
-            delete next[key];
-            return next;
+        const chatRef = doc(firestore, 'chats', chatId);
+        if (chat) {
+          batch.update(chatRef, {
+            lastMessage: trimmed,
+            lastMessageId: msgRef.id,
+            lastMessageSenderId: currentUid,
+            lastMessageAt: serverTimestamp(),
+            [`unreadCounts.${currentUid}`]: 0,
+            [`unreadCounts.${peerUid}`]: increment(1),
           });
-        }, 2300);
+        } else {
+          batch.set(chatRef, {
+            chatId,
+            participants: [currentUid, peerUid],
+            participantMeta: {
+              [currentUid]: {
+                uid: currentUid,
+                fullName: me?.fullName ?? 'OXMI User',
+                username: me?.username ?? 'user',
+                photoUrl: me?.photoUrl ?? '',
+              },
+              [peerUid]: {
+                uid: peerUid,
+                fullName: peer?.fullName ?? 'OXMI User',
+                username: peer?.username ?? 'user',
+                photoUrl: peer?.photoUrl ?? '',
+              },
+            },
+            lastMessage: trimmed,
+            lastMessageId: msgRef.id,
+            lastMessageSenderId: currentUid,
+            lastMessageAt: serverTimestamp(),
+            unreadCounts: { [currentUid]: 0, [peerUid]: 1 },
+            disappearingMode: mode,
+          });
+        }
+
+        // Group unread notification for recipient
+        const notifRef = doc(firestore, 'users', peerUid, 'notifications', `msg_active_${chatId}`);
+        batch.set(
+          notifRef,
+          {
+            type: 'message',
+            senderId: currentUid,
+            senderName: me?.fullName ?? 'OXMI User',
+            senderUsername: me?.username ?? 'user',
+            senderPhotoUrl: me?.photoUrl ?? '',
+            chatId,
+            preview: trimmed.slice(0, 120),
+            messageCount: increment(1),
+            isRead: false,
+            createdAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+
+        await batch.commit();
+        setLocalTyping(chatId, false);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `chats/${chatId}/messages`);
       }
     },
-    [currentUid, db.presence, privacy.blockedUsers]
+    [currentUid, db.chats, db.users, setLocalTyping]
   );
 
-  const editMessage = useCallback((chatId: string, messageId: string, newText: string) => {
-    const trimmed = newText.trim();
-    if (!trimmed) return;
-    setDb((prev) => {
-      const msgs = (prev.messages[chatId] ?? []).map((m) =>
-        m.id === messageId ? { ...m, text: trimmed, isEdited: true, editedAt: Date.now() } : m
-      );
-      const chat = prev.chats[chatId];
-      const nextChat =
-        chat && chat.lastMessageId === messageId ? { ...chat, lastMessage: trimmed } : chat;
-      return {
-        ...prev,
-        messages: { ...prev.messages, [chatId]: msgs },
-        chats: nextChat ? { ...prev.chats, [chatId]: nextChat } : prev.chats,
-      };
-    });
-  }, []);
+  const editMessage = useCallback(
+    async (chatId: string, messageId: string, newText: string) => {
+      const trimmed = newText.trim();
+      if (!trimmed) return;
+      try {
+        const batch = writeBatch(firestore);
+        batch.update(doc(firestore, 'chats', chatId, 'messages', messageId), {
+          text: trimmed,
+          isEdited: true,
+          editedAt: serverTimestamp(),
+        });
+        if (db.chats[chatId]?.lastMessageId === messageId) {
+          batch.update(doc(firestore, 'chats', chatId), { lastMessage: trimmed });
+        }
+        await batch.commit();
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `chats/${chatId}/messages/${messageId}`);
+      }
+    },
+    [db.chats]
+  );
 
-  const unsendMessage = useCallback((chatId: string, messageId: string) => {
-    setDb((prev) => {
-      const msgs = (prev.messages[chatId] ?? []).map((m) =>
-        m.id === messageId
-          ? { ...m, text: 'Message unsent', isUnsent: true, unsentAt: Date.now(), reactions: {} }
-          : m
-      );
-      const chat = prev.chats[chatId];
-      const nextChat =
-        chat && chat.lastMessageId === messageId
-          ? { ...chat, lastMessage: 'Message unsent' }
-          : chat;
-      const clearedPin =
-        nextChat?.pinnedMessage?.messageId === messageId ? { ...nextChat, pinnedMessage: null } : nextChat;
-      return {
-        ...prev,
-        messages: { ...prev.messages, [chatId]: msgs },
-        chats: clearedPin ? { ...prev.chats, [chatId]: clearedPin } : prev.chats,
-      };
-    });
-  }, []);
+  const unsendMessage = useCallback(
+    async (chatId: string, messageId: string) => {
+      try {
+        const batch = writeBatch(firestore);
+        batch.update(doc(firestore, 'chats', chatId, 'messages', messageId), {
+          text: 'Message unsent',
+          isUnsent: true,
+          unsentAt: serverTimestamp(),
+          reactions: {},
+        });
+        const chat = db.chats[chatId];
+        const chatUpdates: Record<string, unknown> = {};
+        if (chat?.lastMessageId === messageId) chatUpdates.lastMessage = 'Message unsent';
+        if (chat?.pinnedMessage?.messageId === messageId) chatUpdates.pinnedMessage = null;
+        if (Object.keys(chatUpdates).length > 0) {
+          batch.update(doc(firestore, 'chats', chatId), chatUpdates);
+        }
+        await batch.commit();
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `chats/${chatId}/messages/${messageId}`);
+      }
+    },
+    [db.chats]
+  );
 
   const deleteMessageForMe = useCallback(
-    (chatId: string, messageId: string) => {
+    async (chatId: string, messageId: string) => {
       if (!currentUid) return;
-      setDb((prev) => {
-        const msgs = (prev.messages[chatId] ?? []).map((m) =>
-          m.id === messageId
-            ? { ...m, deletedFor: Array.from(new Set([...m.deletedFor, currentUid])) }
-            : m
-        );
-        return { ...prev, messages: { ...prev.messages, [chatId]: msgs } };
-      });
+      try {
+        await updateDoc(doc(firestore, 'chats', chatId, 'messages', messageId), {
+          deletedFor: arrayUnion(currentUid),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `chats/${chatId}/messages/${messageId}`);
+      }
     },
     [currentUid]
   );
 
   const toggleReaction = useCallback(
-    (chatId: string, messageId: string, emoji: string) => {
+    async (chatId: string, messageId: string, emoji: string) => {
       if (!currentUid) return;
-      setDb((prev) => {
-        const msgs = (prev.messages[chatId] ?? []).map((m) => {
-          if (m.id !== messageId) return m;
-          const next = { ...m.reactions };
-          if (next[currentUid] === emoji) {
-            delete next[currentUid];
-          } else {
-            next[currentUid] = emoji;
-          }
-          return { ...m, reactions: next };
+      const msg = (db.messages[chatId] ?? []).find((m) => m.id === messageId);
+      const nextVal = msg?.reactions[currentUid] === emoji ? '' : emoji;
+      try {
+        await updateDoc(doc(firestore, 'chats', chatId, 'messages', messageId), {
+          [`reactions.${currentUid}`]: nextVal,
         });
-        return { ...prev, messages: { ...prev.messages, [chatId]: msgs } };
-      });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `chats/${chatId}/messages/${messageId}`);
+      }
     },
-    [currentUid]
+    [currentUid, db.messages]
   );
 
   const pinMessage = useCallback(
-    (chatId: string, message: ChatMessage) => {
+    async (chatId: string, message: ChatMessage) => {
       if (!currentUid) return;
-      setDb((prev) => {
-        const chat = prev.chats[chatId];
-        if (!chat) return prev;
-        const sender = prev.users[message.senderId];
-        return {
-          ...prev,
-          chats: {
-            ...prev.chats,
-            [chatId]: {
-              ...chat,
-              pinnedMessage: {
-                messageId: message.id,
-                text: message.text,
-                senderId: message.senderId,
-                senderName: sender?.fullName ?? 'User',
-                pinnedBy: currentUid,
-                pinnedAt: Date.now(),
-              },
-            },
+      const sender = db.users[message.senderId];
+      try {
+        await updateDoc(doc(firestore, 'chats', chatId), {
+          pinnedMessage: {
+            messageId: message.id,
+            text: message.text,
+            senderId: message.senderId,
+            senderName: sender?.fullName ?? 'User',
+            pinnedBy: currentUid,
+            pinnedAt: serverTimestamp(),
           },
-        };
-      });
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `chats/${chatId}`);
+      }
     },
-    [currentUid]
+    [currentUid, db.users]
   );
 
-  const unpinMessage = useCallback((chatId: string) => {
-    setDb((prev) => {
-      const chat = prev.chats[chatId];
-      if (!chat) return prev;
-      return { ...prev, chats: { ...prev.chats, [chatId]: { ...chat, pinnedMessage: null } } };
-    });
+  const unpinMessage = useCallback(async (chatId: string) => {
+    try {
+      await updateDoc(doc(firestore, 'chats', chatId), { pinnedMessage: null });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `chats/${chatId}`);
+    }
   }, []);
 
   const setDisappearingMode = useCallback(
-    (chatId: string, mode: DisappearingMode) => {
+    async (chatId: string, mode: DisappearingMode) => {
       if (!currentUid) return;
-      setDb((prev) => {
-        const chat = prev.chats[chatId];
-        if (!chat) return prev;
-        return {
-          ...prev,
-          chats: {
-            ...prev.chats,
-            [chatId]: {
-              ...chat,
-              disappearingMode: mode,
-              disappearingUpdatedBy: currentUid,
-              disappearingUpdatedAt: Date.now(),
-            },
-          },
-        };
-      });
+      try {
+        await updateDoc(doc(firestore, 'chats', chatId), {
+          disappearingMode: mode,
+          disappearingUpdatedBy: currentUid,
+          disappearingUpdatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `chats/${chatId}`);
+      }
     },
     [currentUid]
   );
 
   const markChatRead = useCallback(
-    (chatId: string) => {
+    async (chatId: string) => {
       if (!currentUid) return;
-      setDb((prev) => {
-        const chat = prev.chats[chatId];
-        if (!chat) return prev;
-        const needsUnreadReset = (chat.unreadCounts[currentUid] ?? 0) > 0;
-        const nextNotifs = (prev.notifications[currentUid] ?? []).map((n) =>
-          n.chatId === chatId && !n.isRead ? { ...n, isRead: true } : n
-        );
-        const nextMsgs = (prev.messages[chatId] ?? []).map((m) =>
-          m.senderId !== currentUid && !m.readBy.includes(currentUid)
-            ? { ...m, readBy: [...m.readBy, currentUid], seenAt: Date.now() }
-            : m
-        );
-        if (!needsUnreadReset && nextMsgs.every((m, idx) => m === (prev.messages[chatId] ?? [])[idx])) {
-          return prev;
+      const chat = db.chats[chatId];
+      const needsUnreadReset = Boolean(chat && (chat.unreadCounts[currentUid] ?? 0) > 0);
+      const unreadMsgs = (db.messages[chatId] ?? []).filter(
+        (m) => m.senderId !== currentUid && !m.readBy.includes(currentUid)
+      );
+      if (!needsUnreadReset && unreadMsgs.length === 0) return;
+
+      try {
+        const batch = writeBatch(firestore);
+        if (needsUnreadReset) {
+          batch.update(doc(firestore, 'chats', chatId), {
+            [`unreadCounts.${currentUid}`]: 0,
+          });
         }
-        return {
-          ...prev,
-          chats: {
-            ...prev.chats,
-            [chatId]: {
-              ...chat,
-              unreadCounts: { ...chat.unreadCounts, [currentUid]: 0 },
-            },
-          },
-          messages: { ...prev.messages, [chatId]: nextMsgs },
-          notifications: { ...prev.notifications, [currentUid]: nextNotifs },
-        };
-      });
+        unreadMsgs.slice(-40).forEach((m) => {
+          batch.update(doc(firestore, 'chats', chatId, 'messages', m.id), {
+            readBy: arrayUnion(currentUid),
+            seenAt: serverTimestamp(),
+          });
+        });
+        const notifRef = doc(firestore, 'users', currentUid, 'notifications', `msg_active_${chatId}`);
+        batch.set(notifRef, { isRead: true, messageCount: 0 }, { merge: true });
+        await batch.commit();
+      } catch {
+        // Non-fatal
+      }
     },
-    [currentUid]
+    [currentUid, db.chats, db.messages]
   );
 
-  const flushAfterViewMessages = useCallback((chatId: string, viewedIds: string[]) => {
+  const flushAfterViewMessages = useCallback(async (chatId: string, viewedIds: string[]) => {
     if (viewedIds.length === 0) return;
-    const set = new Set(viewedIds);
-    setDb((prev) => ({
-      ...prev,
-      messages: {
-        ...prev.messages,
-        [chatId]: (prev.messages[chatId] ?? []).filter((m) => !set.has(m.id)),
-      },
-    }));
+    try {
+      await Promise.all(
+        viewedIds.map((id) => deleteDoc(doc(firestore, 'chats', chatId, 'messages', id)))
+      );
+    } catch {
+      // Non-fatal
+    }
   }, []);
 
   // Notifications
@@ -944,50 +1498,55 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   );
 
   const markNotificationRead = useCallback(
-    (id: string) => {
+    async (id: string) => {
       if (!currentUid) return;
-      setDb((prev) => ({
-        ...prev,
-        notifications: {
-          ...prev.notifications,
-          [currentUid]: (prev.notifications[currentUid] ?? []).map((n) =>
-            n.id === id ? { ...n, isRead: true } : n
-          ),
-        },
-      }));
+      try {
+        await updateDoc(doc(firestore, 'users', currentUid, 'notifications', id), {
+          isRead: true,
+        });
+      } catch {
+        // Non-fatal
+      }
     },
     [currentUid]
   );
 
   const markChatNotificationRead = useCallback(
-    (chatId: string) => {
+    async (chatId: string) => {
       if (!currentUid) return;
-      setDb((prev) => ({
-        ...prev,
-        notifications: {
-          ...prev.notifications,
-          [currentUid]: (prev.notifications[currentUid] ?? []).map((n) =>
-            n.chatId === chatId ? { ...n, isRead: true } : n
-          ),
-        },
-      }));
+      try {
+        await setDoc(
+          doc(firestore, 'users', currentUid, 'notifications', `msg_active_${chatId}`),
+          { isRead: true, messageCount: 0 },
+          { merge: true }
+        );
+      } catch {
+        // Non-fatal
+      }
     },
     [currentUid]
   );
 
-  const markAllNotificationsRead = useCallback(() => {
+  const markAllNotificationsRead = useCallback(async () => {
     if (!currentUid) return;
-    setDb((prev) => ({
-      ...prev,
-      notifications: {
-        ...prev.notifications,
-        [currentUid]: (prev.notifications[currentUid] ?? []).map((n) => ({ ...n, isRead: true })),
-      },
-    }));
-  }, [currentUid]);
+    const unread = (db.notifications[currentUid] ?? []).filter((n) => !n.isRead);
+    if (unread.length === 0) return;
+    try {
+      const batch = writeBatch(firestore);
+      unread.forEach((n) => {
+        batch.update(doc(firestore, 'users', currentUid, 'notifications', n.id), {
+          isRead: true,
+        });
+      });
+      await batch.commit();
+    } catch {
+      // Non-fatal
+    }
+  }, [currentUid, db.notifications]);
 
   const value: OxmiContextValue = {
     db,
+    authReady,
     theme,
     toggleTheme,
     currentUid,
@@ -997,6 +1556,7 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
     unreadNotifsCount,
     typingPeers,
     setLocalTyping,
+    watchChat,
     login,
     register,
     logout,
@@ -1009,6 +1569,7 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
     toggleFollow,
     getFollowers,
     getFollowing,
+    loadConnections,
     suggestedUsers,
     searchUsers,
     isUserHidden,

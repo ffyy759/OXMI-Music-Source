@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Ban,
@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Edit3,
   EyeOff,
+  Loader2,
   LockOpen,
   LogOut,
   MessageSquare,
@@ -57,6 +58,7 @@ export function ProfileScreen({
 
   const [subView, setSubView] = useState<SubView>('main');
   const [hideModalOpen, setHideModalOpen] = useState(false);
+  const [openingChat, setOpeningChat] = useState(false);
 
   const user = getUser(uid);
   const isOwn = currentUid === uid;
@@ -144,7 +146,11 @@ export function ProfileScreen({
               </button>
               <button
                 type="button"
-                onClick={logout}
+                onClick={() => {
+                  void logout().catch((err) =>
+                    showToast(err instanceof Error ? err.message : 'Unable to log out', 'error')
+                  );
+                }}
                 title="Log Out"
                 aria-label="Log Out"
                 className="flex h-9 w-9 items-center justify-center rounded-xl text-[#EF4444] hover:bg-red-500/10"
@@ -232,8 +238,11 @@ export function ProfileScreen({
               <button
                 type="button"
                 onClick={() => {
-                  unblockUser(uid);
-                  showToast(`${user.fullName} has been unblocked`, 'success');
+                  void unblockUser(uid)
+                    .then(() => showToast(`${user.fullName} has been unblocked`, 'success'))
+                    .catch((err) =>
+                      showToast(err instanceof Error ? err.message : 'Unable to unblock user', 'error')
+                    );
                 }}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-[#60A5FA] hover:bg-slate-50 dark:border-[#24304A] dark:hover:bg-[#1B253D]"
               >
@@ -244,7 +253,11 @@ export function ProfileScreen({
               <>
                 <button
                   type="button"
-                  onClick={() => toggleFollow(uid)}
+                  onClick={() => {
+                    void toggleFollow(uid).catch((err) =>
+                      showToast(err instanceof Error ? err.message : 'Unable to update follow', 'error')
+                    );
+                  }}
                   className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition ${
                     following
                       ? 'border border-slate-300 text-slate-800 hover:bg-slate-50 dark:border-[#24304A] dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]'
@@ -256,13 +269,25 @@ export function ProfileScreen({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    const chatId = ensureConversation(uid);
-                    onOpenChat(chatId, uid);
+                  disabled={openingChat}
+                  onClick={async () => {
+                    setOpeningChat(true);
+                    try {
+                      const chatId = await ensureConversation(uid);
+                      if (chatId) onOpenChat(chatId, uid);
+                    } catch (err) {
+                      showToast(err instanceof Error ? err.message : 'Unable to open chat', 'error');
+                    } finally {
+                      setOpeningChat(false);
+                    }
                   }}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 dark:border-[#24304A] dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]"
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-60 dark:border-[#24304A] dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]"
                 >
-                  <MessageSquare className="h-4 w-4" />
+                  {openingChat ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <MessageSquare className="h-4 w-4" />
+                  )}
                   Message
                 </button>
               </>
@@ -339,11 +364,17 @@ export function ProfileScreen({
               type="button"
               onClick={() => {
                 if (blocked) {
-                  unblockUser(uid);
-                  showToast(`${user.fullName} has been unblocked`, 'success');
+                  void unblockUser(uid)
+                    .then(() => showToast(`${user.fullName} has been unblocked`, 'success'))
+                    .catch((err) =>
+                      showToast(err instanceof Error ? err.message : 'Unable to unblock user', 'error')
+                    );
                 } else {
-                  blockUser(uid);
-                  showToast(`${user.fullName} has been blocked`, 'info');
+                  void blockUser(uid)
+                    .then(() => showToast(`${user.fullName} has been blocked`, 'info'))
+                    .catch((err) =>
+                      showToast(err instanceof Error ? err.message : 'Unable to block user', 'error')
+                    );
                 }
               }}
               className={`flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3.5 text-left text-sm font-medium hover:bg-slate-50 dark:border-[#24304A] dark:hover:bg-[#1B253D] ${
@@ -369,10 +400,15 @@ export function ProfileScreen({
             showToast('This password is already used for another hidden profile.', 'error');
             return;
           }
-          hideProfile(uid, pw);
           setHideModalOpen(false);
-          showToast('Profile hidden everywhere.', 'success');
-          onBack?.();
+          void hideProfile(uid, pw)
+            .then(() => {
+              showToast('Profile hidden everywhere.', 'success');
+              onBack?.();
+            })
+            .catch((err) =>
+              showToast(err instanceof Error ? err.message : 'Unable to hide profile', 'error')
+            );
         }}
       />
     </div>
@@ -391,13 +427,37 @@ function EditProfileView({ onBack }: { onBack: () => void }) {
   const [phone, setPhone] = useState(priv?.phoneNumber ?? '');
   const [dob, setDob] = useState(priv?.dateOfBirth ?? '');
   const [address, setAddress] = useState(priv?.address ?? '');
-
-  if (!currentUser) return null;
+  const [saving, setSaving] = useState(false);
+  const [usernameStatus, setUsernameStatus] = useState<'idle' | 'checking' | 'available' | 'taken'>('idle');
 
   const normUsername = Validators.normalizeUsername(username);
-  const unchanged = normUsername === currentUser.username.toLowerCase();
+  const unchanged = Boolean(currentUser && normUsername === currentUser.username.toLowerCase());
   const validFormat = Validators.isValidUsernameFormat(username);
-  const available = unchanged || (validFormat && isUsernameAvailable(username, currentUser.uid));
+
+  useEffect(() => {
+    if (!currentUser || unchanged || !validFormat) {
+      setUsernameStatus('idle');
+      return;
+    }
+    let cancelled = false;
+    setUsernameStatus('checking');
+    const timer = window.setTimeout(() => {
+      isUsernameAvailable(username, currentUser.uid)
+        .then((avail) => {
+          if (!cancelled) setUsernameStatus(avail ? 'available' : 'taken');
+        })
+        .catch(() => {
+          if (!cancelled) setUsernameStatus('idle');
+        });
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [username, currentUser, unchanged, validFormat, isUsernameAvailable]);
+
+  if (!currentUser) return null;
 
   const handleAvatarUpload = (file: File) => {
     const reader = new FileReader();
@@ -418,7 +478,7 @@ function EditProfileView({ onBack }: { onBack: () => void }) {
     reader.readAsDataURL(file);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const err =
       Validators.fullName(fullName) ||
@@ -430,12 +490,19 @@ function EditProfileView({ onBack }: { onBack: () => void }) {
       showToast(err, 'error');
       return;
     }
+    if (!unchanged && usernameStatus === 'taken') {
+      showToast('That username is already taken.', 'error');
+      return;
+    }
+    setSaving(true);
     try {
-      updateProfile({ fullName, username, bio, photoUrl, phoneNumber: phone, dateOfBirth: dob, address });
+      await updateProfile({ fullName, username, bio, photoUrl, phoneNumber: phone, dateOfBirth: dob, address });
       showToast('Profile saved successfully!', 'success');
       onBack();
     } catch (ex) {
       showToast(ex instanceof Error ? ex.message : 'Unable to save profile', 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -483,8 +550,24 @@ function EditProfileView({ onBack }: { onBack: () => void }) {
           <div>
             <Field label="Username" value={username} onChange={setUsername} />
             {!unchanged && username.trim().length > 0 && (
-              <p className={`mt-1 text-xs font-medium ${available ? 'text-[#22C55E]' : 'text-[#EF4444]'}`}>
-                {!validFormat ? 'Invalid username' : available ? 'Available' : 'Username already taken'}
+              <p
+                className={`mt-1 text-xs font-medium ${
+                  !validFormat || usernameStatus === 'taken'
+                    ? 'text-[#EF4444]'
+                    : usernameStatus === 'available'
+                      ? 'text-[#22C55E]'
+                      : 'text-slate-500 dark:text-[#94A3B8]'
+                }`}
+              >
+                {!validFormat
+                  ? 'Invalid username'
+                  : usernameStatus === 'checking'
+                    ? 'Checking availability...'
+                    : usernameStatus === 'available'
+                      ? 'Available'
+                      : usernameStatus === 'taken'
+                        ? 'Username already taken'
+                        : ''}
               </p>
             )}
           </div>
@@ -520,9 +603,11 @@ function EditProfileView({ onBack }: { onBack: () => void }) {
 
         <button
           type="submit"
-          className="w-full rounded-xl oxmi-brand-gradient py-3 text-sm font-bold text-white shadow-lg shadow-[#7C3AED]/25 transition hover:opacity-95"
+          disabled={saving || usernameStatus === 'checking'}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl oxmi-brand-gradient py-3 text-sm font-bold text-white shadow-lg shadow-[#7C3AED]/25 transition hover:opacity-95 disabled:opacity-70"
         >
-          Save Changes
+          {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+          <span>{saving ? 'Saving...' : 'Save Changes'}</span>
         </button>
       </form>
     </div>
@@ -618,8 +703,11 @@ function BlockedUsersView({
                   <button
                     type="button"
                     onClick={() => {
-                      unblockUser(id);
-                      showToast(`${user.fullName} has been unblocked`, 'success');
+                      void unblockUser(id)
+                        .then(() => showToast(`${user.fullName} has been unblocked`, 'success'))
+                        .catch((err) =>
+                          showToast(err instanceof Error ? err.message : 'Unable to unblock user', 'error')
+                        );
                     }}
                     className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-semibold text-[#60A5FA] hover:bg-slate-50 dark:border-[#24304A] dark:hover:bg-[#1B253D]"
                   >
@@ -646,8 +734,12 @@ function ConnectionsView({
   onBack: () => void;
   onOpenProfile: (uid: string) => void;
 }) {
-  const { db, getFollowers, getFollowing, isUserHidden } = useOxmi();
+  const { db, getFollowers, getFollowing, loadConnections, isUserHidden } = useOxmi();
   const [tab, setTab] = useState<'followers' | 'following'>(initialTab);
+
+  useEffect(() => {
+    void loadConnections(uid);
+  }, [uid, loadConnections]);
 
   const list = (tab === 'followers' ? getFollowers(uid) : getFollowing(uid)).filter(
     (u) => !isUserHidden(u.uid)

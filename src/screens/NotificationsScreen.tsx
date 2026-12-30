@@ -39,7 +39,9 @@ export function NotificationsScreen({
         {visibleNotifications.some((n) => !n.isRead) && (
           <button
             type="button"
-            onClick={markAllNotificationsRead}
+            onClick={() => {
+              void markAllNotificationsRead().catch(() => {});
+            }}
             className="text-xs font-semibold text-[#2563EB] hover:underline dark:text-[#60A5FA]"
           >
             Mark all read
@@ -65,9 +67,9 @@ export function NotificationsScreen({
                   onClick={() => {
                     if (!notif.isRead) {
                       if (isMessage && notif.chatId) {
-                        markChatNotificationRead(notif.chatId);
+                        void markChatNotificationRead(notif.chatId).catch(() => {});
                       } else {
-                        markNotificationRead(notif.id);
+                        void markNotificationRead(notif.id).catch(() => {});
                       }
                     }
                     if (isMessage && notif.chatId) {

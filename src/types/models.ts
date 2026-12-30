@@ -62,7 +62,7 @@ export interface PrivateUserData {
   phoneNumber: string;
   dateOfBirth: string; // ISO YYYY-MM-DD
   address: string;
-  passwordHash: string;
+  passwordHash?: string;
 }
 
 export interface UserPresence {

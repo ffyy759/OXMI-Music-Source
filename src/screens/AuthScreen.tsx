@@ -1,20 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  AtSign,
   Calendar,
   CheckCircle2,
   Eye,
   EyeOff,
+  Loader2,
   Lock,
   Mail,
   MapPin,
   Phone,
   ShieldCheck,
   User,
-  AtSign,
 } from 'lucide-react';
 import { useOxmi } from '../context/OxmiContext';
-import { DEMO_LOGIN_EMAIL, DEMO_LOGIN_PASSWORD } from '../services/seedData';
 import { Validators } from '../utils/helpers';
 import { OxmiBrandLogo } from '../components/Common';
 
@@ -40,11 +40,12 @@ function LoginForm({
   onGoForgot: () => void;
 }) {
   const { login, showToast } = useOxmi();
-  const [email, setEmail] = useState(DEMO_LOGIN_EMAIL);
-  const [password, setPassword] = useState(DEMO_LOGIN_PASSWORD);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const err = Validators.email(email);
     if (err) {
@@ -55,10 +56,13 @@ function LoginForm({
       showToast('Password is required.', 'error');
       return;
     }
+    setLoading(true);
     try {
-      login(email, password);
+      await login(email, password);
     } catch (ex) {
       showToast(ex instanceof Error ? ex.message : 'Login failed', 'error');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -81,10 +85,12 @@ function LoginForm({
               <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-[#64748B]" />
               <input
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 pl-10 pr-3.5 text-sm text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
+                disabled={loading}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 pl-10 pr-3.5 text-sm text-slate-900 outline-none focus:border-[#7C3AED] disabled:opacity-60 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
               />
             </div>
           </label>
@@ -97,10 +103,12 @@ function LoginForm({
               <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-[#64748B]" />
               <input
                 type={showPw ? 'text' : 'password'}
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 pl-10 pr-10 text-sm text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
+                disabled={loading}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 pl-10 pr-10 text-sm text-slate-900 outline-none focus:border-[#7C3AED] disabled:opacity-60 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
               />
               <button
                 type="button"
@@ -117,7 +125,8 @@ function LoginForm({
             <button
               type="button"
               onClick={onGoForgot}
-              className="text-xs font-semibold text-[#2563EB] hover:underline dark:text-[#60A5FA]"
+              disabled={loading}
+              className="text-xs font-semibold text-[#2563EB] hover:underline disabled:opacity-60 dark:text-[#60A5FA]"
             >
               Forgot Password?
             </button>
@@ -125,22 +134,21 @@ function LoginForm({
 
           <button
             type="submit"
-            className="w-full rounded-xl oxmi-brand-gradient py-3 text-sm font-bold text-white shadow-lg shadow-[#7C3AED]/25 transition hover:opacity-95 active:scale-[0.99]"
+            disabled={loading}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl oxmi-brand-gradient py-3 text-sm font-bold text-white shadow-lg shadow-[#7C3AED]/25 transition hover:opacity-95 active:scale-[0.99] disabled:opacity-70"
           >
-            Log In
+            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+            <span>{loading ? 'Logging In...' : 'Log In'}</span>
           </button>
         </form>
 
-        <p className="mt-5 text-center text-xs text-slate-500 dark:text-[#64748B]">
-          Demo account pre-filled ({DEMO_LOGIN_EMAIL} / {DEMO_LOGIN_PASSWORD})
-        </p>
-
-        <p className="mt-5 text-center text-sm text-slate-600 dark:text-[#94A3B8]">
+        <p className="mt-6 text-center text-sm text-slate-600 dark:text-[#94A3B8]">
           New to OXMI CHAT?{' '}
           <button
             type="button"
             onClick={onGoRegister}
-            className="font-bold text-[#2563EB] hover:underline dark:text-[#60A5FA]"
+            disabled={loading}
+            className="font-bold text-[#2563EB] hover:underline disabled:opacity-60 dark:text-[#60A5FA]"
           >
             Create Account
           </button>
@@ -160,11 +168,36 @@ function RegisterForm({ onBack }: { onBack: () => void }) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [address, setAddress] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [usernameStatus, setUsernameStatus] = useState<'idle' | 'checking' | 'available' | 'taken'>('idle');
 
-  const usernameValidFormat = username.trim().length > 0 && Validators.isValidUsernameFormat(username);
-  const usernameAvailable = usernameValidFormat && isUsernameAvailable(username);
+  const trimmedUsername = username.trim();
+  const usernameValidFormat = trimmedUsername.length > 0 && Validators.isValidUsernameFormat(trimmedUsername);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (!usernameValidFormat) {
+      setUsernameStatus('idle');
+      return;
+    }
+    let cancelled = false;
+    setUsernameStatus('checking');
+    const timer = window.setTimeout(() => {
+      isUsernameAvailable(trimmedUsername)
+        .then((avail) => {
+          if (!cancelled) setUsernameStatus(avail ? 'available' : 'taken');
+        })
+        .catch(() => {
+          if (!cancelled) setUsernameStatus('idle');
+        });
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [trimmedUsername, usernameValidFormat, isUsernameAvailable]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const errs = [
       Validators.fullName(fullName),
@@ -181,11 +214,19 @@ function RegisterForm({ onBack }: { onBack: () => void }) {
       showToast(errs[0]!, 'error');
       return;
     }
+    if (usernameStatus === 'taken') {
+      showToast('That username is already taken.', 'error');
+      return;
+    }
+
+    setLoading(true);
     try {
-      register({ fullName, username, dateOfBirth: dob, phoneNumber: phone, email, password, address });
+      await register({ fullName, username, dateOfBirth: dob, phoneNumber: phone, email, password, address });
       showToast('Account created! Welcome to OXMI CHAT.', 'success');
     } catch (ex) {
       showToast(ex instanceof Error ? ex.message : 'Registration failed', 'error');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -195,7 +236,8 @@ function RegisterForm({ onBack }: { onBack: () => void }) {
         <button
           type="button"
           onClick={onBack}
-          className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-[#94A3B8] dark:hover:text-white"
+          disabled={loading}
+          className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 disabled:opacity-60 dark:text-[#94A3B8] dark:hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Log In
@@ -210,42 +252,108 @@ function RegisterForm({ onBack }: { onBack: () => void }) {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-3.5">
           <div className="grid gap-3.5 sm:grid-cols-2">
-            <InputField icon={<User className="h-4 w-4" />} label="Full Name *" value={fullName} onChange={setFullName} placeholder="Your full name" />
+            <InputField
+              icon={<User className="h-4 w-4" />}
+              label="Full Name *"
+              value={fullName}
+              onChange={setFullName}
+              placeholder="Your full name"
+              disabled={loading}
+            />
             <div>
-              <InputField icon={<AtSign className="h-4 w-4" />} label="Username *" value={username} onChange={setUsername} placeholder="unique_username" />
-              {username.trim().length > 0 && (
+              <InputField
+                icon={<AtSign className="h-4 w-4" />}
+                label="Username *"
+                value={username}
+                onChange={setUsername}
+                placeholder="unique_username"
+                disabled={loading}
+              />
+              {trimmedUsername.length > 0 && (
                 <p
                   className={`mt-1 text-xs font-medium ${
                     !usernameValidFormat
                       ? 'text-[#EF4444]'
-                      : usernameAvailable
+                      : usernameStatus === 'available'
                         ? 'text-[#22C55E]'
-                        : 'text-[#EF4444]'
+                        : usernameStatus === 'taken'
+                          ? 'text-[#EF4444]'
+                          : 'text-slate-500 dark:text-[#94A3B8]'
                   }`}
                 >
                   {!usernameValidFormat
                     ? 'Use 3–24 lowercase letters, numbers, . or _'
-                    : usernameAvailable
-                      ? `@${username.trim().toLowerCase()} is available`
-                      : 'Username already taken'}
+                    : usernameStatus === 'checking'
+                      ? 'Checking availability...'
+                      : usernameStatus === 'available'
+                        ? `@${trimmedUsername.toLowerCase()} is available`
+                        : usernameStatus === 'taken'
+                          ? 'Username already taken'
+                          : ''}
                 </p>
               )}
             </div>
           </div>
 
           <div className="grid gap-3.5 sm:grid-cols-2">
-            <InputField icon={<Calendar className="h-4 w-4" />} label="Date of Birth * (Private)" type="date" value={dob} onChange={setDob} />
-            <InputField icon={<Phone className="h-4 w-4" />} label="Phone * (Private)" type="tel" value={phone} onChange={setPhone} placeholder="+91 98765 43210" />
+            <InputField
+              icon={<Calendar className="h-4 w-4" />}
+              label="Date of Birth * (Private)"
+              type="date"
+              value={dob}
+              onChange={setDob}
+              disabled={loading}
+            />
+            <InputField
+              icon={<Phone className="h-4 w-4" />}
+              label="Phone * (Private)"
+              type="tel"
+              value={phone}
+              onChange={setPhone}
+              placeholder="+91 98765 43210"
+              disabled={loading}
+            />
           </div>
 
-          <InputField icon={<Mail className="h-4 w-4" />} label="Email Address * (Private)" type="email" value={email} onChange={setEmail} placeholder="you@example.com" />
+          <InputField
+            icon={<Mail className="h-4 w-4" />}
+            label="Email Address * (Private)"
+            type="email"
+            value={email}
+            onChange={setEmail}
+            placeholder="you@example.com"
+            disabled={loading}
+          />
 
           <div className="grid gap-3.5 sm:grid-cols-2">
-            <InputField icon={<Lock className="h-4 w-4" />} label="Password *" type="password" value={password} onChange={setPassword} placeholder="8+ chars, letters & numbers" />
-            <InputField icon={<Lock className="h-4 w-4" />} label="Confirm Password *" type="password" value={confirmPassword} onChange={setConfirmPassword} placeholder="Re-enter password" />
+            <InputField
+              icon={<Lock className="h-4 w-4" />}
+              label="Password *"
+              type="password"
+              value={password}
+              onChange={setPassword}
+              placeholder="8+ chars, letters & numbers"
+              disabled={loading}
+            />
+            <InputField
+              icon={<Lock className="h-4 w-4" />}
+              label="Confirm Password *"
+              type="password"
+              value={confirmPassword}
+              onChange={setConfirmPassword}
+              placeholder="Re-enter password"
+              disabled={loading}
+            />
           </div>
 
-          <InputField icon={<MapPin className="h-4 w-4" />} label="Address (Optional & Private)" value={address} onChange={setAddress} placeholder="City, State" />
+          <InputField
+            icon={<MapPin className="h-4 w-4" />}
+            label="Address (Optional & Private)"
+            value={address}
+            onChange={setAddress}
+            placeholder="City, State"
+            disabled={loading}
+          />
 
           <div className="flex items-start gap-2.5 rounded-xl border border-[#7C3AED]/30 bg-[#7C3AED]/10 p-3 text-xs text-slate-700 dark:text-[#CBD5E1]">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#7C3AED] dark:text-[#60A5FA]" />
@@ -254,9 +362,11 @@ function RegisterForm({ onBack }: { onBack: () => void }) {
 
           <button
             type="submit"
-            className="w-full rounded-xl oxmi-brand-gradient py-3 text-sm font-bold text-white shadow-lg shadow-[#7C3AED]/25 transition hover:opacity-95"
+            disabled={loading || usernameStatus === 'checking'}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl oxmi-brand-gradient py-3 text-sm font-bold text-white shadow-lg shadow-[#7C3AED]/25 transition hover:opacity-95 disabled:opacity-70"
           >
-            Create Account
+            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+            <span>{loading ? 'Creating Account...' : 'Create Account'}</span>
           </button>
         </form>
       </div>
@@ -268,19 +378,23 @@ function ForgotForm({ onBack }: { onBack: () => void }) {
   const { resetPassword, showToast } = useOxmi();
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const err = Validators.email(email);
     if (err) {
       showToast(err, 'error');
       return;
     }
+    setLoading(true);
     try {
-      resetPassword(email);
+      await resetPassword(email);
       setSent(true);
     } catch (ex) {
       showToast(ex instanceof Error ? ex.message : 'Unable to send reset link', 'error');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -290,7 +404,8 @@ function ForgotForm({ onBack }: { onBack: () => void }) {
         <button
           type="button"
           onClick={onBack}
-          className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-[#94A3B8] dark:hover:text-white"
+          disabled={loading}
+          className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 disabled:opacity-60 dark:text-[#94A3B8] dark:hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Log In
@@ -330,12 +445,15 @@ function ForgotForm({ onBack }: { onBack: () => void }) {
               value={email}
               onChange={setEmail}
               placeholder="you@example.com"
+              disabled={loading}
             />
             <button
               type="submit"
-              className="w-full rounded-xl oxmi-brand-gradient py-3 text-sm font-bold text-white"
+              disabled={loading}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl oxmi-brand-gradient py-3 text-sm font-bold text-white disabled:opacity-70"
             >
-              Send Reset Link
+              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>{loading ? 'Sending...' : 'Send Reset Link'}</span>
             </button>
           </form>
         )}
@@ -351,6 +469,7 @@ function InputField({
   onChange,
   placeholder,
   type = 'text',
+  disabled = false,
 }: {
   icon: React.ReactNode;
   label: string;
@@ -358,6 +477,7 @@ function InputField({
   onChange: (val: string) => void;
   placeholder?: string;
   type?: string;
+  disabled?: boolean;
 }) {
   return (
     <label className="block">
@@ -373,7 +493,8 @@ function InputField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
+          disabled={disabled}
+          className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-[#7C3AED] disabled:opacity-60 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
         />
       </div>
     </label>

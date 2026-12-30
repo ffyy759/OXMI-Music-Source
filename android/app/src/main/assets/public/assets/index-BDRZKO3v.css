@@ -629,6 +629,10 @@
     display: block;
   }
 
+  .contents {
+    display: contents;
+  }
+
   .flex {
     display: flex;
   }
@@ -1015,6 +1019,10 @@
 
   .gap-3\.5 {
     gap: calc(var(--spacing) * 3.5);
+  }
+
+  .gap-5 {
+    gap: calc(var(--spacing) * 5);
   }
 
   :where(.space-y-0\.5 > :not(:last-child)) {
@@ -2160,6 +2168,14 @@
 
   .disabled\:opacity-40:disabled {
     opacity: .4;
+  }
+
+  .disabled\:opacity-60:disabled {
+    opacity: .6;
+  }
+
+  .disabled\:opacity-70:disabled {
+    opacity: .7;
   }
 
   @media (min-width: 40rem) {

@@ -1,3 +1,4 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { MusicSong } from '../types/models';
 
 export interface ResolvedCandidate {
@@ -14,9 +15,26 @@ export interface ResolvedTrack {
   durationSeconds?: number;
 }
 
-// Bumped to v2 to clear any previously cached mismatches
-const CACHE_KEY = 'oxmi_full_track_cache_v2';
-const LEGACY_CACHE_KEYS = ['oxmi_full_track_cache_v1'];
+interface OxmiMusicNativePlugin {
+  resolveTrack(opts: {
+    title: string;
+    artist: string;
+    album?: string;
+    duration?: number;
+  }): Promise<{
+    source?: string;
+    videoId?: string;
+    title?: string;
+    durationSeconds?: number;
+    candidates?: ResolvedCandidate[];
+  }>;
+}
+
+const OxmiMusicNative = registerPlugin<OxmiMusicNativePlugin>('OxmiMusic');
+
+// Bumped to v3 to clear any stale pre-APK caches
+const CACHE_KEY = 'oxmi_full_track_cache_v3';
+const LEGACY_CACHE_KEYS = ['oxmi_full_track_cache_v1', 'oxmi_full_track_cache_v2'];
 const memoryCache = new Map<string, ResolvedTrack>();
 let cacheLoaded = false;
 
@@ -182,12 +200,39 @@ async function resolveViaClientYouTubeApi(song: MusicSong): Promise<ResolvedTrac
   }
 }
 
+async function resolveViaNativeCapacitor(song: MusicSong): Promise<ResolvedTrack | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const data = await OxmiMusicNative.resolveTrack({
+      title: song.title,
+      artist: song.artist,
+      album: song.album,
+      duration: song.durationSeconds,
+    });
+    if (data?.source === 'youtube' && data.videoId) {
+      const candidates =
+        Array.isArray(data.candidates) && data.candidates.length > 0
+          ? data.candidates
+          : [{ videoId: data.videoId, title: data.title, durationSeconds: data.durationSeconds }];
+      return {
+        source: 'youtube',
+        videoId: data.videoId,
+        candidates,
+        durationSeconds: data.durationSeconds ?? song.durationSeconds,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 async function resolveViaServer(song: MusicSong): Promise<ResolvedTrack | null> {
   const base = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '').replace(/\/$/, '');
-  // On Capacitor native origin (https://localhost or capacitor://) skip relative /api if no base URL is set
   const isCapacitorLocal =
     !base &&
-    (window.location.protocol === 'capacitor:' ||
+    (Capacitor.isNativePlatform() ||
+      window.location.protocol === 'capacitor:' ||
       window.location.protocol === 'file:' ||
       (window.location.hostname === 'localhost' && window.location.port === ''));
   if (isCapacitorLocal) return null;
@@ -233,7 +278,7 @@ async function resolveViaServer(song: MusicSong): Promise<ResolvedTrack | null> 
   }
 }
 
-async function resolveViaAudius(song: MusicSong): Promise<ResolvedTrack | null> {
+export async function resolveViaAudius(song: MusicSong): Promise<ResolvedTrack | null> {
   try {
     const coreTitle = coreTitleOf(song.title);
     const artists = splitArtists(song.artist);
@@ -260,7 +305,6 @@ async function resolveViaAudius(song: MusicSong): Promise<ResolvedTrack | null> 
       const it = normalize(item.title ?? '');
       const ia = normalize(item.user?.name ?? '');
 
-      // Avoid remixes/slowed/covers unless requested
       for (const kw of ['remix', 'slowed', 'reverb', 'cover', 'mashup', '8d', 'sped up']) {
         if (it.includes(kw) && !req.includes(kw)) return false;
       }
@@ -295,28 +339,35 @@ export async function resolveFullTrack(song: MusicSong): Promise<ResolvedTrack> 
   const cached = memoryCache.get(key);
   if (cached) return cached;
 
-  // 1) Official YouTube Data API v3 (works on web & standalone APK if VITE_YOUTUBE_API_KEY is set)
+  // 1) Official YouTube Data API v3 (if VITE_YOUTUBE_API_KEY is set)
   const clientYt = await resolveViaClientYouTubeApi(song);
   if (clientYt) {
     saveCache(key, clientYt);
     return clientYt;
   }
 
-  // 2) Server-side /api/music/resolve -> official YouTube IFrame videoId + scored candidates
+  // 2) Native Android Capacitor plugin (works directly inside standalone APK — no server needed!)
+  const nativeYt = await resolveViaNativeCapacitor(song);
+  if (nativeYt) {
+    saveCache(key, nativeYt);
+    return nativeYt;
+  }
+
+  // 3) Server-side /api/music/resolve (web preview or hosted VITE_API_BASE_URL)
   const serverYt = await resolveViaServer(song);
   if (serverYt) {
     saveCache(key, serverYt);
     return serverYt;
   }
 
-  // 3) Direct CORS-friendly Audius full-track stream (strict title + artist + duration match)
+  // 4) Direct CORS-friendly Audius full-track stream
   const audius = await resolveViaAudius(song);
   if (audius) {
     saveCache(key, audius);
     return audius;
   }
 
-  // 4) Fallback: original iTunes 30-second preview
+  // 5) Fallback: original iTunes 30-second preview
   return {
     source: 'preview',
     streamUrl: song.previewUrl,

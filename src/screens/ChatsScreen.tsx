@@ -355,11 +355,17 @@ export function ChatsScreen({
                     onClick={() => {
                       setMenuChat(null);
                       if (blocked) {
-                        unblockUser(peerUid);
-                        showToast(`${peerName} has been unblocked`, 'success');
+                        void unblockUser(peerUid)
+                          .then(() => showToast(`${peerName} has been unblocked`, 'success'))
+                          .catch((err) =>
+                            showToast(err instanceof Error ? err.message : 'Unable to unblock user', 'error')
+                          );
                       } else {
-                        blockUser(peerUid);
-                        showToast(`${peerName} has been blocked`, 'info');
+                        void blockUser(peerUid)
+                          .then(() => showToast(`${peerName} has been blocked`, 'info'))
+                          .catch((err) =>
+                            showToast(err instanceof Error ? err.message : 'Unable to block user', 'error')
+                          );
                       }
                     }}
                     className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-slate-100 dark:hover:bg-[#1B253D] ${
@@ -401,8 +407,12 @@ export function ChatsScreen({
         onClose={() => setPwModal(null)}
         onConfirm={(pw) => {
           if (pwModal?.type === 'lock_set') {
-            lockChat(pwModal.chatId, pw);
-            showToast('Chat locked successfully', 'success');
+            const targetChatId = pwModal.chatId;
+            void lockChat(targetChatId, pw)
+              .then(() => showToast('Chat locked successfully', 'success'))
+              .catch((err) =>
+                showToast(err instanceof Error ? err.message : 'Unable to lock chat', 'error')
+              );
           }
           setPwModal(null);
         }}
@@ -417,8 +427,12 @@ export function ChatsScreen({
         onClose={() => setPwModal(null)}
         onConfirm={() => {
           if (pwModal?.type === 'lock_remove') {
-            unlockChat(pwModal.chatId);
-            showToast('Chat lock removed', 'success');
+            const targetChatId = pwModal.chatId;
+            void unlockChat(targetChatId)
+              .then(() => showToast('Chat lock removed', 'success'))
+              .catch((err) =>
+                showToast(err instanceof Error ? err.message : 'Unable to remove lock', 'error')
+              );
           }
           setPwModal(null);
         }}
@@ -435,9 +449,15 @@ export function ChatsScreen({
             if (matchingHiddenUserIds(pw).length > 0) {
               showToast('This password is already used for another hidden profile.', 'error');
             } else {
-              hideProfile(pwModal.peerUid, pw);
-              showToast('Profile hidden everywhere.', 'success');
-              if (activeChat?.peerUid === pwModal.peerUid) onCloseChat();
+              const targetUid = pwModal.peerUid;
+              void hideProfile(targetUid, pw)
+                .then(() => {
+                  showToast('Profile hidden everywhere.', 'success');
+                  if (activeChat?.peerUid === targetUid) onCloseChat();
+                })
+                .catch((err) =>
+                  showToast(err instanceof Error ? err.message : 'Unable to hide profile', 'error')
+                );
             }
           }
           setPwModal(null);
@@ -479,6 +499,8 @@ function ChatRoom({
     isBlockedByMe,
     verifyChatLockPassword,
     typingPeers,
+    watchChat,
+    setLocalTyping,
     showToast,
   } = useOxmi();
 
@@ -501,8 +523,17 @@ function ChatRoom({
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    if (!unlocked) return;
+    watchChat(chatId);
+    return () => {
+      setLocalTyping(chatId, false);
+      watchChat(null);
+    };
+  }, [chatId, unlocked, watchChat, setLocalTyping]);
+
+  useEffect(() => {
     if (unlocked) {
-      markChatRead(chatId);
+      void markChatRead(chatId).catch(() => {});
       messages.forEach((m) => {
         if (m.disappearingMode === 'after_view' && m.senderId !== currentUid) {
           viewedAfterViewRef.current.add(m.id);
@@ -515,7 +546,7 @@ function ChatRoom({
     const ids = viewedAfterViewRef.current;
     return () => {
       if (ids.size > 0) {
-        flushAfterViewMessages(chatId, Array.from(ids));
+        void flushAfterViewMessages(chatId, Array.from(ids)).catch(() => {});
       }
     };
   }, [chatId, flushAfterViewMessages]);
@@ -541,18 +572,31 @@ function ChatRoom({
     );
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = text.trim();
     if (!trimmed) return;
+    setLocalTyping(chatId, false);
     if (editingMsg) {
-      editMessage(chatId, editingMsg.id, trimmed);
+      const target = editingMsg;
       setEditingMsg(null);
       setText('');
+      try {
+        await editMessage(chatId, target.id, trimmed);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Unable to edit message', 'error');
+      }
     } else {
-      sendMessage(chatId, peerUid, trimmed, replyTo);
+      const targetReply = replyTo;
       setReplyTo(null);
       setText('');
+      try {
+        await sendMessage(chatId, peerUid, trimmed, targetReply);
+      } catch (err) {
+        setText(trimmed);
+        setReplyTo(targetReply);
+        showToast(err instanceof Error ? err.message : 'Unable to send message', 'error');
+      }
     }
   };
 
@@ -644,7 +688,11 @@ function ChatRoom({
           </button>
           <button
             type="button"
-            onClick={() => unpinMessage(chatId)}
+            onClick={() => {
+              void unpinMessage(chatId).catch((err) =>
+                showToast(err instanceof Error ? err.message : 'Unable to unpin message', 'error')
+              );
+            }}
             aria-label="Unpin message"
             className="rounded-lg p-1 text-slate-400 hover:bg-slate-200 dark:hover:bg-[#1B253D]"
           >
@@ -745,7 +793,11 @@ function ChatRoom({
                           <button
                             key={emoji}
                             type="button"
-                            onClick={() => toggleReaction(chatId, msg.id, emoji)}
+                            onClick={() => {
+                              void toggleReaction(chatId, msg.id, emoji).catch((err) =>
+                                showToast(err instanceof Error ? err.message : 'Unable to react', 'error')
+                              );
+                            }}
                             className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${
                               currentUid && uids.includes(currentUid)
                                 ? 'border-[#7C3AED]/60 bg-[#7C3AED]/15 text-slate-900 dark:text-white'
@@ -814,7 +866,11 @@ function ChatRoom({
           <input
             type="text"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setText(val);
+              setLocalTyping(chatId, val.trim().length > 0);
+            }}
             maxLength={APP_CONSTANTS.maxMessageLength}
             placeholder={editingMsg ? 'Update message...' : 'Message...'}
             className="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
@@ -846,8 +902,11 @@ function ChatRoom({
                   key={emoji}
                   type="button"
                   onClick={() => {
-                    toggleReaction(chatId, activeMsgMenu.id, emoji);
+                    const targetId = activeMsgMenu.id;
                     setActiveMsgMenu(null);
+                    void toggleReaction(chatId, targetId, emoji).catch((err) =>
+                      showToast(err instanceof Error ? err.message : 'Unable to react', 'error')
+                    );
                   }}
                   className="flex h-9 w-9 items-center justify-center rounded-xl text-xl transition hover:scale-110 hover:bg-white dark:hover:bg-[#1B253D]"
                 >
@@ -884,9 +943,13 @@ function ChatRoom({
               <button
                 type="button"
                 onClick={() => {
-                  pinMessage(chatId, activeMsgMenu);
-                  showToast('Message pinned', 'success');
+                  const target = activeMsgMenu;
                   setActiveMsgMenu(null);
+                  void pinMessage(chatId, target)
+                    .then(() => showToast('Message pinned', 'success'))
+                    .catch((err) =>
+                      showToast(err instanceof Error ? err.message : 'Unable to pin message', 'error')
+                    );
                 }}
                 className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100 dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]"
               >
@@ -911,8 +974,11 @@ function ChatRoom({
                   <button
                     type="button"
                     onClick={() => {
-                      unsendMessage(chatId, activeMsgMenu.id);
+                      const targetId = activeMsgMenu.id;
                       setActiveMsgMenu(null);
+                      void unsendMessage(chatId, targetId).catch((err) =>
+                        showToast(err instanceof Error ? err.message : 'Unable to unsend message', 'error')
+                      );
                     }}
                     className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#EF4444] hover:bg-slate-100 dark:hover:bg-[#1B253D]"
                   >
@@ -924,8 +990,11 @@ function ChatRoom({
               <button
                 type="button"
                 onClick={() => {
-                  deleteMessageForMe(chatId, activeMsgMenu.id);
+                  const targetId = activeMsgMenu.id;
                   setActiveMsgMenu(null);
+                  void deleteMessageForMe(chatId, targetId).catch((err) =>
+                    showToast(err instanceof Error ? err.message : 'Unable to delete message', 'error')
+                  );
                 }}
                 className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#EF4444] hover:bg-slate-100 dark:hover:bg-[#1B253D]"
               >
@@ -962,9 +1031,12 @@ function ChatRoom({
                     key={mode}
                     type="button"
                     onClick={() => {
-                      setDisappearingMode(chatId, mode);
                       setTimerMenuOpen(false);
-                      showToast(`Disappearing timer set to ${item.label}`, 'success');
+                      void setDisappearingMode(chatId, mode)
+                        .then(() => showToast(`Disappearing timer set to ${item.label}`, 'success'))
+                        .catch((err) =>
+                          showToast(err instanceof Error ? err.message : 'Unable to update timer', 'error')
+                        );
                     }}
                     className={`w-full rounded-2xl border p-3 text-left transition ${
                       active
