@@ -424,6 +424,114 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  app.get('/api/music/suggest', async (req, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+    if (!q) {
+      res.json({ suggestions: [] });
+      return;
+    }
+    try {
+      const url = `https://suggestqueries-clients6.youtube.com/complete/search?client=youtube&ds=yt&hl=en&gl=IN&q=${encodeURIComponent(q)}`;
+      const upstream = await fetch(url, {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        },
+      });
+      if (!upstream.ok) {
+        res.json({ suggestions: [] });
+        return;
+      }
+      const raw = await upstream.text();
+      // YouTube returns JSONP: window.google.ac.h([query, [[suggestion, ...], ...]])
+      const start = raw.indexOf('(');
+      const end = raw.lastIndexOf(')');
+      if (start < 0 || end <= start) {
+        res.json({ suggestions: [] });
+        return;
+      }
+      const parsed = JSON.parse(raw.slice(start + 1, end)) as [string, Array<[string, ...unknown[]]>];
+      const list = Array.isArray(parsed?.[1])
+        ? parsed[1]
+            .map((entry) => (Array.isArray(entry) ? String(entry[0] ?? '').trim() : ''))
+            .filter(Boolean)
+            .slice(0, 8)
+        : [];
+      res.json({ suggestions: list });
+    } catch {
+      res.json({ suggestions: [] });
+    }
+  });
+
+  app.get('/api/music/search', async (req, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 140) : '';
+    const limitRaw = typeof req.query.limit === 'string' ? Number(req.query.limit) : 18;
+    const maxItems = Math.min(25, Math.max(4, Number.isFinite(limitRaw) ? limitRaw : 18));
+    if (!q) {
+      res.json({ songs: [] });
+      return;
+    }
+    try {
+      const result = await ytSearch(q);
+      const songs = (result?.videos ?? [])
+        .filter((v) => {
+          if (!v.videoId || !v.title) return false;
+          // Keep realistic music tracks (skip < 35s shorts and > 25m full movies/jukeboxes)
+          if (typeof v.seconds === 'number' && v.seconds > 0 && (v.seconds < 35 || v.seconds > 1500)) {
+            return false;
+          }
+          return true;
+        })
+        .slice(0, maxItems)
+        .map((v) => ({
+          id: `yt_${v.videoId}`,
+          youtubeVideoId: v.videoId,
+          title: v.title,
+          artist: (v.author?.name ?? 'YouTube Music').replace(/\s*-\s*Topic$/i, '').trim(),
+          durationSeconds: typeof v.seconds === 'number' && v.seconds > 0 ? v.seconds : undefined,
+          thumbnailUrl: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
+        }));
+      res.json({ songs });
+    } catch {
+      res.status(502).json({ songs: [] });
+    }
+  });
+
+  app.get('/api/music/home', async (_req, res) => {
+    const shelves: Array<{ title: string; query: string }> = [
+      { title: 'Trending on YouTube', query: 'trending hindi songs official music video' },
+      { title: 'Arijit Singh Hits', query: 'Arijit Singh latest songs official' },
+      { title: 'Late Night Vibes', query: 'The Weeknd official music video' },
+      { title: 'Global Hits', query: 'Dua Lipa official music video' },
+      { title: 'Chill & Lo-Fi', query: 'hindi lofi songs chill' },
+    ];
+    try {
+      const settled = await Promise.allSettled(
+        shelves.map(async (shelf) => {
+          const result = await ytSearch(shelf.query);
+          const songs = (result?.videos ?? [])
+            .filter((v) => v.videoId && v.title && (!v.seconds || (v.seconds >= 60 && v.seconds <= 900)))
+            .slice(0, 10)
+            .map((v) => ({
+              id: `yt_${v.videoId}`,
+              youtubeVideoId: v.videoId,
+              title: v.title,
+              artist: (v.author?.name ?? 'YouTube Music').replace(/\s*-\s*Topic$/i, '').trim(),
+              durationSeconds: typeof v.seconds === 'number' && v.seconds > 0 ? v.seconds : undefined,
+              thumbnailUrl: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
+            }));
+          return { title: shelf.title, songs };
+        })
+      );
+      const sections = settled
+        .filter((s): s is PromiseFulfilledResult<{ title: string; songs: unknown[] }> => s.status === 'fulfilled' && s.value.songs.length > 0)
+        .map((s) => s.value);
+      res.json({ sections });
+    } catch {
+      res.json({ sections: [] });
+    }
+  });
+
   app.get('/api/music/resolve', async (req, res) => {
     const title = typeof req.query.title === 'string' ? req.query.title.trim().slice(0, 140) : '';
     const artist = typeof req.query.artist === 'string' ? req.query.artist.trim().slice(0, 160) : '';

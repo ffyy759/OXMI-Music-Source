@@ -1,4 +1,27 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { LyricLine, MusicSection, MusicSong } from '../types/models';
+
+interface OxmiMusicSearchPlugin {
+  getSuggestions(opts: { query: string }): Promise<{ suggestions?: string[] }>;
+  searchSongs(opts: { query: string; limit?: number }): Promise<{ songs?: MusicSong[] }>;
+}
+
+const OxmiMusicNative = registerPlugin<OxmiMusicSearchPlugin>('OxmiMusic');
+
+function getApiBase(): string {
+  return ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '').replace(/\/$/, '');
+}
+
+function isCapacitorLocal(): boolean {
+  const base = getApiBase();
+  return (
+    !base &&
+    (Capacitor.isNativePlatform() ||
+      window.location.protocol === 'capacitor:' ||
+      window.location.protocol === 'file:' ||
+      (window.location.hostname === 'localhost' && window.location.port === ''))
+  );
+}
 
 interface ItunesTrack {
   trackId: number;
@@ -28,18 +51,16 @@ function mapItunesTrack(item: ItunesTrack): MusicSong | null {
   };
 }
 
-export async function searchMusicSongs(query: string, limit = 18): Promise<MusicSong[]> {
-  const q = query.trim();
-  if (!q) return [];
-  const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=${limit}`;
+async function searchItunesFallback(q: string, limit: number): Promise<MusicSong[]> {
   try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('Search request failed');
+    const res = await fetch(
+      `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=${limit}`
+    );
+    if (!res.ok) throw new Error('iTunes failed');
     const data = (await res.json()) as { results?: ItunesTrack[] };
-    const songs = (data.results ?? [])
+    return (data.results ?? [])
       .map(mapItunesTrack)
       .filter((s): s is MusicSong => s !== null && Boolean(s.previewUrl));
-    return songs;
   } catch {
     return FALLBACK_SONGS.filter(
       (s) =>
@@ -49,11 +70,79 @@ export async function searchMusicSongs(query: string, limit = 18): Promise<Music
   }
 }
 
+export async function searchMusicSongs(query: string, limit = 18): Promise<MusicSong[]> {
+  const q = query.trim();
+  if (!q) return [];
+
+  // 1) Native Android Capacitor plugin — real YouTube search inside standalone APK
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const data = await OxmiMusicNative.searchSongs({ query: q, limit });
+      if (Array.isArray(data?.songs) && data.songs.length > 0) {
+        return data.songs;
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  // 2) Server YouTube search (/api/music/search) — real YouTube results on web & hosted backend
+  if (!isCapacitorLocal()) {
+    try {
+      const base = getApiBase();
+      const res = await fetch(
+        `${base}/api/music/search?q=${encodeURIComponent(q)}&limit=${limit}`
+      );
+      if (res.ok) {
+        const data = (await res.json()) as { songs?: MusicSong[] };
+        if (Array.isArray(data.songs) && data.songs.length > 0) {
+          return data.songs;
+        }
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  // 3) Fallback to iTunes Search API if YouTube unreachable
+  return searchItunesFallback(q, limit);
+}
+
 export async function fetchMusicSuggestions(query: string): Promise<string[]> {
   const q = query.trim();
   if (!q) return [];
+
+  // 1) Native Android Capacitor plugin — real YouTube autocomplete inside standalone APK
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const data = await OxmiMusicNative.getSuggestions({ query: q });
+      if (Array.isArray(data?.suggestions) && data.suggestions.length > 0) {
+        return data.suggestions;
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  // 2) Server YouTube autocomplete (/api/music/suggest)
+  if (!isCapacitorLocal()) {
+    try {
+      const base = getApiBase();
+      const res = await fetch(`${base}/api/music/suggest?q=${encodeURIComponent(q)}`);
+      if (res.ok) {
+        const data = (await res.json()) as { suggestions?: string[] };
+        if (Array.isArray(data.suggestions) && data.suggestions.length > 0) {
+          return data.suggestions;
+        }
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  // 3) Fallback suggestion builder
   try {
-    const songs = await searchMusicSongs(q, 8);
+    const songs = await searchItunesFallback(q, 8);
     const seen = new Set<string>();
     const suggestions: string[] = [];
     for (const s of songs) {
@@ -71,11 +160,28 @@ export async function fetchMusicSuggestions(query: string): Promise<string[]> {
 }
 
 export async function fetchHomeMusicSections(): Promise<MusicSection[]> {
+  // Fast single-request home shelves from server when available
+  if (!isCapacitorLocal()) {
+    try {
+      const base = getApiBase();
+      const res = await fetch(`${base}/api/music/home`);
+      if (res.ok) {
+        const data = (await res.json()) as { sections?: MusicSection[] };
+        if (Array.isArray(data.sections) && data.sections.length > 0) {
+          return data.sections;
+        }
+      }
+    } catch {
+      // fall through to parallel searchMusicSongs
+    }
+  }
+
   const shelves: Array<{ title: string; query: string }> = [
-    { title: 'Trending Now', query: 'Arijit Singh' },
-    { title: 'Late Night Vibes', query: 'The Weeknd' },
-    { title: 'Global Hits', query: 'Dua Lipa' },
-    { title: 'Chill & Lo-Fi', query: 'lofi beats' },
+    { title: 'Trending on YouTube', query: 'trending hindi songs official music video' },
+    { title: 'Arijit Singh Hits', query: 'Arijit Singh latest songs official' },
+    { title: 'Late Night Vibes', query: 'The Weeknd official music video' },
+    { title: 'Global Hits', query: 'Dua Lipa official music video' },
+    { title: 'Chill & Lo-Fi', query: 'hindi lofi songs chill' },
   ];
 
   const results = await Promise.allSettled(

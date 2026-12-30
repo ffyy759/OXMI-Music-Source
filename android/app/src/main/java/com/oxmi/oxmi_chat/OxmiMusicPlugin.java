@@ -120,6 +120,104 @@ public class OxmiMusicPlugin extends Plugin {
         });
     }
 
+    @PluginMethod
+    public void getSuggestions(PluginCall call) {
+        final String q = call.getString("query", "").trim();
+        if (q.isEmpty()) {
+            JSObject out = new JSObject();
+            out.put("suggestions", new JSArray());
+            call.resolve(out);
+            return;
+        }
+
+        EXECUTOR.execute(() -> {
+            JSArray list = new JSArray();
+            try {
+                String encoded = URLEncoder.encode(q, "UTF-8");
+                URL url = new URL("https://suggestqueries-clients6.youtube.com/complete/search?client=youtube&ds=yt&hl=en&gl=IN&q=" + encoded);
+                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(6000);
+                conn.setRequestProperty("User-Agent",
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36");
+
+                if (conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
+                    StringBuilder sb = new StringBuilder();
+                    try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = reader.readLine()) != null) {
+                            sb.append(line);
+                        }
+                    }
+                    String raw = sb.toString();
+                    int start = raw.indexOf('(');
+                    int end = raw.lastIndexOf(')');
+                    if (start >= 0 && end > start) {
+                        JSONArray root = new JSONArray(raw.substring(start + 1, end));
+                        JSONArray entries = root.optJSONArray(1);
+                        if (entries != null) {
+                            for (int i = 0; i < entries.length() && list.length() < 8; i++) {
+                                JSONArray entry = entries.optJSONArray(i);
+                                if (entry != null) {
+                                    String label = entry.optString(0, "").trim();
+                                    if (!label.isEmpty()) list.put(label);
+                                }
+                            }
+                        }
+                    }
+                }
+                conn.disconnect();
+            } catch (Exception ignored) {
+                // return empty list gracefully
+            }
+            JSObject out = new JSObject();
+            out.put("suggestions", list);
+            call.resolve(out);
+        });
+    }
+
+    @PluginMethod
+    public void searchSongs(PluginCall call) {
+        final String q = call.getString("query", "").trim();
+        final int limit = Math.min(25, Math.max(4, call.getInt("limit", 18)));
+        if (q.isEmpty()) {
+            JSObject out = new JSObject();
+            out.put("songs", new JSArray());
+            call.resolve(out);
+            return;
+        }
+
+        EXECUTOR.execute(() -> {
+            try {
+                List<Candidate> fetched = fetchCandidates(q);
+                JSArray songsArr = new JSArray();
+                for (Candidate c : fetched) {
+                    if (c.videoId == null || c.videoId.isEmpty() || c.title == null || c.title.isEmpty()) continue;
+                    if (c.seconds > 0 && (c.seconds < 35 || c.seconds > 1500)) continue;
+                    String artist = c.owner == null ? "YouTube Music" : c.owner.replaceAll("(?i)\\s*-\\s*Topic$", "").trim();
+                    if (artist.isEmpty()) artist = "YouTube Music";
+
+                    JSObject obj = new JSObject();
+                    obj.put("id", "yt_" + c.videoId);
+                    obj.put("youtubeVideoId", c.videoId);
+                    obj.put("title", c.title);
+                    obj.put("artist", artist);
+                    if (c.seconds > 0) obj.put("durationSeconds", c.seconds);
+                    obj.put("thumbnailUrl", "https://i.ytimg.com/vi/" + c.videoId + "/hqdefault.jpg");
+                    songsArr.put(obj);
+                    if (songsArr.length() >= limit) break;
+                }
+                JSObject out = new JSObject();
+                out.put("songs", songsArr);
+                call.resolve(out);
+            } catch (Exception e) {
+                call.reject("YouTube search failed: " + e.getMessage());
+            }
+        });
+    }
+
     private List<Candidate> fetchCandidates(String query) throws Exception {
         String encoded = URLEncoder.encode(query, "UTF-8");
         URL url = new URL("https://www.youtube.com/results?search_query=" + encoded + "&hl=en");
@@ -193,9 +291,9 @@ public class OxmiMusicPlugin extends Plugin {
                 c.seconds = seconds;
                 c.score = 0;
                 out.add(c);
-                if (out.size() >= 14) break;
+                if (out.size() >= 20) break;
             }
-            if (out.size() >= 14) break;
+            if (out.size() >= 20) break;
         }
         return out;
     }

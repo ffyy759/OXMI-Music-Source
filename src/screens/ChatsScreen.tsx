@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
   ArrowLeft,
   Ban,
+  Check,
+  CheckCheck,
   Clock,
   Copy,
   Edit3,
@@ -14,6 +17,7 @@ import {
   Reply,
   Search,
   Send,
+  Smile,
   SquarePen,
   Trash2,
   Undo2,
@@ -30,6 +34,27 @@ import {
 import { DateFormatter } from '../utils/helpers';
 import { EmptyState, OxmiAvatar, TypingIndicator } from '../components/Common';
 import { PasswordModal } from '../components/SecurityModal';
+
+const COMPOSER_EMOJIS = ['😀', '😂', '😍', '🥰', '😎', '🔥', '❤️', '🙏', '👍', '🎉', '😮', '😢', '💯', '✨'];
+
+function renderTextWithMentions(text: string, isMine: boolean) {
+  const parts = text.split(/(@[a-zA-Z0-9._]+)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('@') && part.length > 1) {
+      return (
+        <span
+          key={i}
+          className={`font-semibold ${
+            isMine ? 'text-white underline decoration-white/60' : 'text-[#2563EB] dark:text-[#60A5FA]'
+          }`}
+        >
+          {part}
+        </span>
+      );
+    }
+    return <React.Fragment key={i}>{part}</React.Fragment>;
+  });
+}
 
 export function ChatsScreen({
   activeChat,
@@ -59,6 +84,7 @@ export function ChatsScreen({
     hideProfile,
     blockUser,
     unblockUser,
+    clearChatForMe,
     typingPeers,
     showToast,
   } = useOxmi();
@@ -353,6 +379,22 @@ export function ChatsScreen({
                   <button
                     type="button"
                     onClick={() => {
+                      const targetId = menuChat.chatId;
+                      setMenuChat(null);
+                      void clearChatForMe(targetId)
+                        .then(() => showToast('Chat cleared for you', 'success'))
+                        .catch((err) =>
+                          showToast(err instanceof Error ? err.message : 'Unable to clear chat', 'error')
+                        );
+                    }}
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100 dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]"
+                  >
+                    <Trash2 className="h-4 w-4 text-[#F59E0B]" />
+                    <span>Clear Chat for Me</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
                       setMenuChat(null);
                       if (blocked) {
                         void unblockUser(peerUid)
@@ -467,6 +509,207 @@ export function ChatsScreen({
   );
 }
 
+function SwipeableMessageRow({
+  msg,
+  isMine,
+  peerUid,
+  highlighted,
+  onReply,
+  onOpenMenu,
+  onJumpTo,
+  onToggleReaction,
+  currentUid,
+}: {
+  msg: ChatMessage;
+  isMine: boolean;
+  peerUid: string;
+  highlighted: boolean;
+  onReply: (m: ChatMessage) => void;
+  onOpenMenu: (m: ChatMessage) => void;
+  onJumpTo: (id: string) => void;
+  onToggleReaction: (id: string, emoji: string) => void;
+  currentUid: string | null;
+}) {
+  const [dragX, setDragX] = useState(0);
+  const startRef = useRef<{ x: number; y: number } | null>(null);
+  const triggeredRef = useRef(false);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (msg.isUnsent) return;
+    const t = e.touches[0];
+    startRef.current = { x: t.clientX, y: t.clientY };
+    triggeredRef.current = false;
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!startRef.current || msg.isUnsent) return;
+    const t = e.touches[0];
+    const dx = t.clientX - startRef.current.x;
+    const dy = Math.abs(t.clientY - startRef.current.y);
+    if (dy > 24 && Math.abs(dx) < 20) {
+      startRef.current = null;
+      setDragX(0);
+      return;
+    }
+    if (dx > 8) {
+      const clamped = Math.min(72, dx);
+      setDragX(clamped);
+      if (clamped >= 56 && !triggeredRef.current) {
+        triggeredRef.current = true;
+        if (navigator.vibrate) navigator.vibrate(12);
+      }
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (triggeredRef.current && !msg.isUnsent) {
+      onReply(msg);
+    }
+    startRef.current = null;
+    triggeredRef.current = false;
+    setDragX(0);
+  };
+
+  const grouped = Object.entries(msg.reactions).reduce<Record<string, string[]>>(
+    (acc, [uid, emoji]) => {
+      if (!emoji) return acc;
+      acc[emoji] = acc[emoji] ? [...acc[emoji], uid] : [uid];
+      return acc;
+    },
+    {}
+  );
+
+  const isSeen = isMine && msg.readBy.includes(peerUid);
+
+  return (
+    <div
+      id={`msg-${msg.id}`}
+      className={`group/msg relative flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
+    >
+      {/* Swipe reply arrow indicator */}
+      {dragX > 6 && (
+        <div
+          className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-[#60A5FA] transition-opacity"
+          style={{
+            opacity: Math.min(1, dragX / 52),
+            transform: `translateY(-50%) scale(${0.7 + Math.min(0.4, dragX / 150)})`,
+          }}
+        >
+          <Reply className="h-5 w-5" />
+        </div>
+      )}
+
+      <div
+        className={`flex max-w-full items-center gap-1.5 ${isMine ? 'flex-row-reverse' : 'flex-row'}`}
+        style={{
+          transform: dragX > 0 ? `translateX(${dragX}px)` : undefined,
+          transition: dragX === 0 ? 'transform 180ms ease-out' : undefined,
+        }}
+      >
+        <div
+          onClick={() => !msg.isUnsent && onOpenMenu(msg)}
+          className={`max-w-[82vw] cursor-pointer rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed transition sm:max-w-md ${
+            highlighted ? 'ring-2 ring-[#60A5FA]' : ''
+          } ${
+            msg.isUnsent
+              ? 'border border-dashed border-slate-300 bg-transparent italic text-slate-400 dark:border-[#24304A] dark:text-[#64748B]'
+              : isMine
+                ? 'oxmi-sent-bubble rounded-br-md text-white shadow-sm'
+                : 'rounded-bl-md border border-slate-200 bg-white text-slate-900 dark:border-[#24304A] dark:bg-[#1B2438] dark:text-[#F8FAFC]'
+          }`}
+        >
+          {msg.replyToMessageId && !msg.isUnsent && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onJumpTo(msg.replyToMessageId!);
+              }}
+              className={`mb-2 block w-full rounded-lg border-l-2 px-2.5 py-1.5 text-left text-xs ${
+                isMine
+                  ? 'border-white/70 bg-white/15 text-white/95'
+                  : 'border-[#7C3AED] bg-slate-100 text-slate-700 dark:border-[#60A5FA] dark:bg-[#111827] dark:text-[#CBD5E1]'
+              }`}
+            >
+              <span className="font-semibold">{msg.replyToSenderName ?? 'Reply'}</span>
+              <p className="truncate opacity-85">{msg.replyToText}</p>
+            </button>
+          )}
+
+          <p className="whitespace-pre-wrap break-words">
+            {msg.isUnsent ? msg.text : renderTextWithMentions(msg.text, isMine)}
+          </p>
+
+          <div
+            className={`mt-1 flex items-center justify-end gap-1.5 text-[10px] ${
+              isMine && !msg.isUnsent
+                ? 'text-white/75'
+                : 'text-slate-400 dark:text-[#64748B]'
+            }`}
+          >
+            {msg.isEdited && !msg.isUnsent && <span>Edited</span>}
+            {msg.disappearingMode === 'after_view' && !msg.isUnsent && (
+              <span>After viewing</span>
+            )}
+            <span className="tabular-nums">
+              {DateFormatter.formatMessageTime(msg.createdAt)}
+            </span>
+            {isMine && !msg.isUnsent && (
+              <span title={isSeen ? 'Seen' : 'Sent'} className="inline-flex items-center">
+                {isSeen ? (
+                  <CheckCheck className="h-3.5 w-3.5 text-[#BAE6FD]" />
+                ) : (
+                  <Check className="h-3 w-3 opacity-80" />
+                )}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* One-tap Reply / Tag button beside every message bubble */}
+        {!msg.isUnsent && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onReply(msg);
+            }}
+            title="Reply / Tag message"
+            aria-label="Reply to message"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-75 transition hover:bg-slate-200/80 hover:text-[#7C3AED] hover:opacity-100 md:opacity-0 md:group-hover/msg:opacity-100 dark:hover:bg-[#1B253D] dark:hover:text-[#60A5FA]"
+          >
+            <Reply className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+
+      {Object.keys(grouped).length > 0 && (
+        <div className="mt-1 flex flex-wrap gap-1 px-1">
+          {Object.entries(grouped).map(([emoji, uids]) => (
+            <button
+              key={emoji}
+              type="button"
+              onClick={() => onToggleReaction(msg.id, emoji)}
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${
+                currentUid && uids.includes(currentUid)
+                  ? 'border-[#7C3AED]/60 bg-[#7C3AED]/15 text-slate-900 dark:text-white'
+                  : 'border-slate-200 bg-white text-slate-700 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1]'
+              }`}
+            >
+              <span>{emoji}</span>
+              {uids.length > 1 && <span className="tabular-nums">{uids.length}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ChatRoom({
   chatId,
   peerUid,
@@ -494,6 +737,7 @@ function ChatRoom({
     unpinMessage,
     setDisappearingMode,
     markChatRead,
+    clearChatForMe,
     flushAfterViewMessages,
     isChatLocked,
     isBlockedByMe,
@@ -511,6 +755,7 @@ function ChatRoom({
   const blocked = isBlockedByMe(peerUid);
   const online = !blocked && (db.presence[peerUid]?.isOnline ?? false);
   const peerTyping = !blocked && Boolean(typingPeers[`${chatId}:${peerUid}`]);
+  const unreadForMe = chat?.unreadCounts[currentUid ?? ''] ?? 0;
 
   const [unlocked, setUnlocked] = useState(initiallyUnlocked || !locked);
   const [text, setText] = useState('');
@@ -518,9 +763,16 @@ function ChatRoom({
   const [editingMsg, setEditingMsg] = useState<ChatMessage | null>(null);
   const [activeMsgMenu, setActiveMsgMenu] = useState<ChatMessage | null>(null);
   const [timerMenuOpen, setTimerMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
   const viewedAfterViewRef = useRef<Set<string>>(new Set());
+  const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!unlocked) return;
@@ -540,7 +792,7 @@ function ChatRoom({
         }
       });
     }
-  }, [chatId, unlocked, messages.length, currentUid, markChatRead]);
+  }, [chatId, unlocked, messages.length, unreadForMe, currentUid, markChatRead]);
 
   useEffect(() => {
     const ids = viewedAfterViewRef.current;
@@ -552,8 +804,30 @@ function ChatRoom({
   }, [chatId, flushAfterViewMessages]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, peerTyping]);
+    if (!showScrollBottom) {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages.length, peerTyping, showScrollBottom]);
+
+  const handleScroll = () => {
+    const el = scrollAreaRef.current;
+    if (!el) return;
+    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollBottom(distFromBottom > 180);
+  };
+
+  const startReply = (msg: ChatMessage) => {
+    setEditingMsg(null);
+    setReplyTo(msg);
+    setEmojiOpen(false);
+    window.setTimeout(() => inputRef.current?.focus(), 40);
+  };
+
+  const displayedMessages = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return messages;
+    return messages.filter((m) => !m.isUnsent && m.text.toLowerCase().includes(q));
+  }, [messages, searchQuery]);
 
   if (!unlocked) {
     return (
@@ -575,8 +849,10 @@ function ChatRoom({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || sending) return;
     setLocalTyping(chatId, false);
+    setEmojiOpen(false);
+    setSending(true);
     if (editingMsg) {
       const target = editingMsg;
       setEditingMsg(null);
@@ -584,7 +860,11 @@ function ChatRoom({
       try {
         await editMessage(chatId, target.id, trimmed);
       } catch (err) {
+        setEditingMsg(target);
+        setText(trimmed);
         showToast(err instanceof Error ? err.message : 'Unable to edit message', 'error');
+      } finally {
+        setSending(false);
       }
     } else {
       const targetReply = replyTo;
@@ -592,27 +872,35 @@ function ChatRoom({
       setText('');
       try {
         await sendMessage(chatId, peerUid, trimmed, targetReply);
+        setShowScrollBottom(false);
+        bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
       } catch (err) {
         setText(trimmed);
         setReplyTo(targetReply);
         showToast(err instanceof Error ? err.message : 'Unable to send message', 'error');
+      } finally {
+        setSending(false);
       }
     }
   };
 
   const jumpToMessage = (id: string) => {
-    const el = document.getElementById(`msg-${id}`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      setHighlightedId(id);
-      window.setTimeout(() => setHighlightedId(null), 1600);
-    }
+    setSearchOpen(false);
+    setSearchQuery('');
+    window.setTimeout(() => {
+      const el = document.getElementById(`msg-${id}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setHighlightedId(id);
+        window.setTimeout(() => setHighlightedId(null), 1600);
+      }
+    }, 60);
   };
 
   const currentMode: DisappearingMode = chat?.disappearingMode ?? '28d';
 
   return (
-    <div className="flex h-full w-full flex-col bg-[#F8FAFC] dark:bg-[#070A14]">
+    <div className="relative flex h-full w-full flex-col bg-[#F8FAFC] dark:bg-[#070A14]">
       {/* Chat Header */}
       <header className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2.5 dark:border-[#24304A] dark:bg-[#0B0F1B]">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -658,6 +946,22 @@ function ChatRoom({
         <div className="flex items-center gap-1">
           <button
             type="button"
+            onClick={() => {
+              setSearchOpen((v) => !v);
+              setSearchQuery('');
+            }}
+            title="Search in chat"
+            aria-label="Search in chat"
+            className={`flex h-8 w-8 items-center justify-center rounded-xl transition ${
+              searchOpen
+                ? 'bg-[#7C3AED]/15 text-[#7C3AED] dark:text-[#60A5FA]'
+                : 'text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]'
+            }`}
+          >
+            <Search className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
             onClick={() => setTimerMenuOpen(true)}
             title="Disappearing messages timer"
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#24304A] dark:text-[#CBD5E1] dark:hover:bg-[#151D30]"
@@ -665,8 +969,48 @@ function ChatRoom({
             <Clock className="h-3.5 w-3.5 text-[#60A5FA]" />
             <span>{DISAPPEARING_MODES[currentMode].shortLabel}</span>
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              void clearChatForMe(chatId)
+                .then(() => showToast('Chat cleared for you', 'success'))
+                .catch((err) =>
+                  showToast(err instanceof Error ? err.message : 'Unable to clear chat', 'error')
+                );
+            }}
+            title="Clear chat for me"
+            aria-label="Clear chat for me"
+            className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-[#EF4444] dark:text-[#94A3B8] dark:hover:bg-[#151D30]"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
         </div>
       </header>
+
+      {/* In-Chat Search Bar */}
+      {searchOpen && (
+        <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-[#24304A] dark:bg-[#111827]">
+          <Search className="h-4 w-4 shrink-0 text-slate-400" />
+          <input
+            autoFocus
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search messages in this chat..."
+            className="flex-1 bg-transparent text-sm text-slate-900 outline-none dark:text-[#F8FAFC]"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setSearchOpen(false);
+              setSearchQuery('');
+            }}
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-200 dark:hover:bg-[#1B253D]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Pinned Message Banner */}
       {chat?.pinnedMessage && (
@@ -702,27 +1046,27 @@ function ChatRoom({
       )}
 
       {/* Messages area */}
-      <div className="flex-1 overflow-y-auto px-4 py-4">
-        {messages.length === 0 ? (
+      <div
+        ref={scrollAreaRef}
+        onScroll={handleScroll}
+        className="flex-1 overflow-y-auto px-4 py-4"
+      >
+        {displayedMessages.length === 0 ? (
           <EmptyState
             icon={<MessageSquare className="h-6 w-6" />}
-            title={`Say hello to ${peer?.fullName ?? 'your friend'}`}
-            subtitle={`Messages auto-delete after ${DISAPPEARING_MODES[currentMode].label.toLowerCase()}.`}
+            title={searchQuery ? 'No matching messages' : `Say hello to ${peer?.fullName ?? 'your friend'}`}
+            subtitle={
+              searchQuery
+                ? 'Try a different keyword.'
+                : `Swipe right or tap reply on any message to tag it. Auto-deletes after ${DISAPPEARING_MODES[currentMode].label.toLowerCase()}.`
+            }
           />
         ) : (
           <div className="mx-auto flex max-w-2xl flex-col gap-2">
-            {messages.map((msg, idx) => {
+            {displayedMessages.map((msg, idx) => {
               const isMine = msg.senderId === currentUid;
-              const prev = idx > 0 ? messages[idx - 1] : null;
+              const prev = idx > 0 ? displayedMessages[idx - 1] : null;
               const showDay = !prev || !DateFormatter.isSameDay(prev.createdAt, msg.createdAt);
-              const grouped = Object.entries(msg.reactions).reduce<Record<string, string[]>>(
-                (acc, [uid, emoji]) => {
-                  if (!emoji) return acc;
-                  acc[emoji] = acc[emoji] ? [...acc[emoji], uid] : [uid];
-                  return acc;
-                },
-                {}
-              );
 
               return (
                 <React.Fragment key={msg.id}>
@@ -733,84 +1077,21 @@ function ChatRoom({
                       </span>
                     </div>
                   )}
-
-                  <div
-                    id={`msg-${msg.id}`}
-                    className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
-                  >
-                    <div
-                      onClick={() => !msg.isUnsent && setActiveMsgMenu(msg)}
-                      className={`max-w-[82%] cursor-pointer rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed transition ${
-                        highlightedId === msg.id ? 'ring-2 ring-[#60A5FA]' : ''
-                      } ${
-                        msg.isUnsent
-                          ? 'border border-dashed border-slate-300 bg-transparent italic text-slate-400 dark:border-[#24304A] dark:text-[#64748B]'
-                          : isMine
-                            ? 'oxmi-sent-bubble text-white rounded-br-md shadow-sm'
-                            : 'bg-white text-slate-900 border border-slate-200 rounded-bl-md dark:border-[#24304A] dark:bg-[#1B2438] dark:text-[#F8FAFC]'
-                      }`}
-                    >
-                      {msg.replyToMessageId && !msg.isUnsent && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            jumpToMessage(msg.replyToMessageId!);
-                          }}
-                          className={`mb-2 block w-full rounded-lg px-2.5 py-1.5 text-left text-xs ${
-                            isMine
-                              ? 'bg-white/15 text-white/90'
-                              : 'bg-slate-100 text-slate-600 dark:bg-[#111827] dark:text-[#94A3B8]'
-                          }`}
-                        >
-                          <span className="font-semibold">{msg.replyToSenderName ?? 'Reply'}</span>
-                          <p className="truncate opacity-85">{msg.replyToText}</p>
-                        </button>
-                      )}
-
-                      <p className="whitespace-pre-wrap break-words">{msg.text}</p>
-
-                      <div
-                        className={`mt-1 flex items-center justify-end gap-1.5 text-[10px] ${
-                          isMine && !msg.isUnsent
-                            ? 'text-white/75'
-                            : 'text-slate-400 dark:text-[#64748B]'
-                        }`}
-                      >
-                        {msg.isEdited && !msg.isUnsent && <span>Edited</span>}
-                        {msg.disappearingMode === 'after_view' && !msg.isUnsent && (
-                          <span>After viewing</span>
-                        )}
-                        <span className="tabular-nums">
-                          {DateFormatter.formatMessageTime(msg.createdAt)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {Object.keys(grouped).length > 0 && (
-                      <div className="mt-1 flex flex-wrap gap-1 px-1">
-                        {Object.entries(grouped).map(([emoji, uids]) => (
-                          <button
-                            key={emoji}
-                            type="button"
-                            onClick={() => {
-                              void toggleReaction(chatId, msg.id, emoji).catch((err) =>
-                                showToast(err instanceof Error ? err.message : 'Unable to react', 'error')
-                              );
-                            }}
-                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${
-                              currentUid && uids.includes(currentUid)
-                                ? 'border-[#7C3AED]/60 bg-[#7C3AED]/15 text-slate-900 dark:text-white'
-                                : 'border-slate-200 bg-white text-slate-700 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1]'
-                            }`}
-                          >
-                            <span>{emoji}</span>
-                            {uids.length > 1 && <span className="tabular-nums">{uids.length}</span>}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  <SwipeableMessageRow
+                    msg={msg}
+                    isMine={isMine}
+                    peerUid={peerUid}
+                    highlighted={highlightedId === msg.id}
+                    currentUid={currentUid}
+                    onReply={startReply}
+                    onOpenMenu={setActiveMsgMenu}
+                    onJumpTo={jumpToMessage}
+                    onToggleReaction={(id, emoji) => {
+                      void toggleReaction(chatId, id, emoji).catch((err) =>
+                        showToast(err instanceof Error ? err.message : 'Unable to react', 'error')
+                      );
+                    }}
+                  />
                 </React.Fragment>
               );
             })}
@@ -826,10 +1107,25 @@ function ChatRoom({
         )}
       </div>
 
+      {/* Scroll to bottom button */}
+      {showScrollBottom && (
+        <button
+          type="button"
+          onClick={() => {
+            setShowScrollBottom(false);
+            bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+          }}
+          aria-label="Scroll to latest message"
+          className="absolute bottom-20 right-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-lg hover:bg-slate-50 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
+        >
+          <ArrowDown className="h-4.5 w-4.5" />
+        </button>
+      )}
+
       {/* Reply / Edit indicator */}
       {(replyTo || editingMsg) && (
         <div className="flex items-center justify-between border-t border-slate-200 bg-slate-100 px-4 py-2 dark:border-[#24304A] dark:bg-[#111827]">
-          <div className="min-w-0">
+          <div className="min-w-0 border-l-2 border-[#7C3AED] pl-2.5 dark:border-[#60A5FA]">
             <p className="text-xs font-semibold text-[#2563EB] dark:text-[#60A5FA]">
               {editingMsg
                 ? 'Editing message'
@@ -853,6 +1149,38 @@ function ChatRoom({
         </div>
       )}
 
+      {/* Quick Emoji Picker strip */}
+      {emojiOpen && !blocked && (
+        <div className="flex items-center gap-1 overflow-x-auto border-t border-slate-200 bg-white px-3 py-2 dark:border-[#24304A] dark:bg-[#111827]">
+          {COMPOSER_EMOJIS.map((em) => (
+            <button
+              key={em}
+              type="button"
+              onClick={() => {
+                setText((prev) => `${prev}${em}`);
+                inputRef.current?.focus();
+              }}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xl hover:bg-slate-100 dark:hover:bg-[#1B253D]"
+            >
+              {em}
+            </button>
+          ))}
+          {peer?.username && (
+            <button
+              type="button"
+              onClick={() => {
+                setText((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}@${peer.username} `);
+                setEmojiOpen(false);
+                inputRef.current?.focus();
+              }}
+              className="ml-1 shrink-0 rounded-xl border border-[#7C3AED]/40 bg-[#7C3AED]/10 px-2.5 py-1.5 text-xs font-semibold text-[#7C3AED] dark:text-[#60A5FA]"
+            >
+              @{peer.username}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Composer */}
       {blocked ? (
         <div className="border-t border-slate-200 bg-white px-4 py-4 text-center text-sm text-slate-500 dark:border-[#24304A] dark:bg-[#0B0F1B] dark:text-[#94A3B8]">
@@ -863,7 +1191,20 @@ function ChatRoom({
           onSubmit={handleSubmit}
           className="flex items-center gap-2 border-t border-slate-200 bg-white px-3 py-2.5 pb-safe dark:border-[#24304A] dark:bg-[#0B0F1B]"
         >
+          <button
+            type="button"
+            onClick={() => setEmojiOpen((v) => !v)}
+            aria-label="Emoji and mention"
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition ${
+              emojiOpen
+                ? 'bg-[#7C3AED]/15 text-[#7C3AED] dark:text-[#60A5FA]'
+                : 'text-slate-500 hover:bg-slate-100 dark:text-[#94A3B8] dark:hover:bg-[#151D30]'
+            }`}
+          >
+            <Smile className="h-5 w-5" />
+          </button>
           <input
+            ref={inputRef}
             type="text"
             value={text}
             onChange={(e) => {
@@ -877,7 +1218,7 @@ function ChatRoom({
           />
           <button
             type="submit"
-            disabled={!text.trim()}
+            disabled={!text.trim() || sending}
             aria-label="Send message"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full oxmi-brand-gradient text-white shadow-md shadow-[#7C3AED]/25 transition hover:opacity-95 disabled:opacity-40"
           >
@@ -919,14 +1260,14 @@ function ChatRoom({
               <button
                 type="button"
                 onClick={() => {
-                  setReplyTo(activeMsgMenu);
-                  setEditingMsg(null);
+                  const target = activeMsgMenu;
                   setActiveMsgMenu(null);
+                  startReply(target);
                 }}
                 className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100 dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]"
               >
                 <Reply className="h-4 w-4 text-[#60A5FA]" />
-                <span>Reply</span>
+                <span>Reply / Tag</span>
               </button>
               <button
                 type="button"
@@ -965,6 +1306,7 @@ function ChatRoom({
                       setReplyTo(null);
                       setText(activeMsgMenu.text);
                       setActiveMsgMenu(null);
+                      window.setTimeout(() => inputRef.current?.focus(), 40);
                     }}
                     className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100 dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]"
                   >

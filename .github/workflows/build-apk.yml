@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Android Release APK
 
 on:
   push:
@@ -10,6 +10,9 @@ on:
       - main
       - master
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-apk:
@@ -81,16 +84,63 @@ jobs:
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
+      - name: Prepare Release Keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          OXMI_KEYSTORE_PASSWORD: ${{ secrets.OXMI_KEYSTORE_PASSWORD }}
+          OXMI_KEY_ALIAS: ${{ secrets.OXMI_KEY_ALIAS }}
+          OXMI_KEY_PASSWORD: ${{ secrets.OXMI_KEY_PASSWORD }}
+        run: |
+          KEYSTORE_PATH="$RUNNER_TEMP/oxmi-release.jks"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$OXMI_KEYSTORE_PASSWORD" ] && [ -n "$OXMI_KEY_ALIAS" ]; then
+            echo "Using repository release keystore secret"
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            echo "OXMI_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "OXMI_KEYSTORE_PASSWORD=$OXMI_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "OXMI_KEY_ALIAS=$OXMI_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "OXMI_KEY_PASSWORD=${OXMI_KEY_PASSWORD:-$OXMI_KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
+          else
+            echo "No release keystore secret found — generating signed release keystore"
+            GEN_PASS="$(openssl rand -hex 16)"
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
+              -storetype JKS \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -alias oxmi_release \
+              -storepass "$GEN_PASS" \
+              -keypass "$GEN_PASS" \
+              -dname "CN=OXMI CHAT, OU=Mobile, O=OXMI, L=India, ST=India, C=IN"
+            echo "OXMI_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "OXMI_KEYSTORE_PASSWORD=$GEN_PASS" >> "$GITHUB_ENV"
+            echo "OXMI_KEY_ALIAS=oxmi_release" >> "$GITHUB_ENV"
+            echo "OXMI_KEY_PASSWORD=$GEN_PASS" >> "$GITHUB_ENV"
+          fi
+
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
 
-      - name: Build Debug APK
+      - name: Build Signed Release APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleRelease --no-daemon
 
-      - name: Upload Debug APK artifact
+      - name: Package final Release APK
+        shell: bash
+        run: |
+          APK_SRC="android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            echo "Release APK not found at $APK_SRC"
+            ls -la android/app/build/outputs/apk/release/ || true
+            exit 1
+          fi
+          cp "$APK_SRC" OXMI-CHAT-release.apk
+          ls -lh OXMI-CHAT-release.apk
+
+      - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: oxmi-chat-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: OXMI-CHAT-release-apk
+          path: OXMI-CHAT-release.apk
           retention-days: 30

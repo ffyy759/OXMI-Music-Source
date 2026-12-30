@@ -7147,6 +7147,16 @@ const createLucideIcon = (iconName, iconNode) => {
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
+const ArrowDown = createLucideIcon("ArrowDown", [
+  ["path", { d: "M12 5v14", key: "s699le" }],
+  ["path", { d: "m19 12-7 7-7-7", key: "1idqje" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
 const ArrowLeft = createLucideIcon("ArrowLeft", [
   ["path", { d: "m12 19-7-7 7-7", key: "1l729n" }],
   ["path", { d: "M19 12H5", key: "x3x0zl" }]
@@ -7242,6 +7252,16 @@ const Camera = createLucideIcon("Camera", [
     }
   ],
   ["circle", { cx: "12", cy: "13", r: "3", key: "1vg3eu" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const CheckCheck = createLucideIcon("CheckCheck", [
+  ["path", { d: "M18 6 7 17l-5-5", key: "116fxf" }],
+  ["path", { d: "m22 10-7.5 7.5L13 16", key: "ke71qq" }]
 ]);
 /**
  * @license lucide-react v0.469.0 - ISC
@@ -7777,6 +7797,18 @@ const SlidersVertical = createLucideIcon("SlidersVertical", [
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
+const Smile = createLucideIcon("Smile", [
+  ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
+  ["path", { d: "M8 14s1.5 2 4 2 4-2 4-2", key: "1y1vjs" }],
+  ["line", { x1: "9", x2: "9.01", y1: "9", y2: "9", key: "yxxnd0" }],
+  ["line", { x1: "15", x2: "15.01", y1: "9", y2: "9", key: "1p4y9e" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
 const Sparkles = createLucideIcon("Sparkles", [
   [
     "path",
@@ -7913,159 +7945,6 @@ const X$1 = createLucideIcon("X", [
   ["path", { d: "M18 6 6 18", key: "1bl5f8" }],
   ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
 ]);
-function mapItunesTrack(item) {
-  if (!item.trackId || !item.trackName) return null;
-  const thumb = item.artworkUrl100 ? item.artworkUrl100.replace("100x100bb", "600x600bb") : void 0;
-  return {
-    id: `itunes_${item.trackId}`,
-    title: item.trackName,
-    artist: item.artistName || "Unknown Artist",
-    album: item.collectionName,
-    durationSeconds: item.trackTimeMillis ? Math.round(item.trackTimeMillis / 1e3) : void 0,
-    thumbnailUrl: thumb,
-    previewUrl: item.previewUrl,
-    explicit: item.trackExplicitness === "explicit"
-  };
-}
-async function searchMusicSongs(query2, limit2 = 18) {
-  const q = query2.trim();
-  if (!q) return [];
-  const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=${limit2}`;
-  try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error("Search request failed");
-    const data = await res.json();
-    const songs = (data.results ?? []).map(mapItunesTrack).filter((s) => s !== null && Boolean(s.previewUrl));
-    return songs;
-  } catch {
-    return FALLBACK_SONGS.filter(
-      (s) => s.title.toLowerCase().includes(q.toLowerCase()) || s.artist.toLowerCase().includes(q.toLowerCase())
-    );
-  }
-}
-async function fetchMusicSuggestions(query2) {
-  const q = query2.trim();
-  if (!q) return [];
-  try {
-    const songs = await searchMusicSongs(q, 8);
-    const seen = /* @__PURE__ */ new Set();
-    const suggestions = [];
-    for (const s of songs) {
-      const label = `${s.title} - ${s.artist}`;
-      if (!seen.has(label.toLowerCase())) {
-        seen.add(label.toLowerCase());
-        suggestions.push(label);
-      }
-      if (suggestions.length >= 6) break;
-    }
-    return suggestions;
-  } catch {
-    return [];
-  }
-}
-async function fetchHomeMusicSections() {
-  const shelves = [
-    { title: "Trending Now", query: "Arijit Singh" },
-    { title: "Late Night Vibes", query: "The Weeknd" },
-    { title: "Global Hits", query: "Dua Lipa" },
-    { title: "Chill & Lo-Fi", query: "lofi beats" }
-  ];
-  const results = await Promise.allSettled(
-    shelves.map(async (shelf) => {
-      const songs = await searchMusicSongs(shelf.query, 10);
-      return { title: shelf.title, songs };
-    })
-  );
-  const populated = [];
-  for (const r of results) {
-    if (r.status === "fulfilled" && r.value.songs.length > 0) {
-      populated.push(r.value);
-    }
-  }
-  if (populated.length > 0) return populated;
-  return [
-    { title: "Quick Picks", songs: FALLBACK_SONGS.slice(0, 4) },
-    { title: "Featured Tracks", songs: FALLBACK_SONGS.slice(2) }
-  ];
-}
-async function fetchLyrics(song) {
-  var _a2, _b2;
-  try {
-    const params = new URLSearchParams({
-      track_name: song.title,
-      artist_name: song.artist
-    });
-    if (song.durationSeconds) {
-      params.set("duration", String(song.durationSeconds));
-    }
-    const res = await fetch(`https://lrclib.net/api/get?${params.toString()}`);
-    if (!res.ok) return null;
-    const data = await res.json();
-    const synced = ((_a2 = data.syncedLyrics) == null ? void 0 : _a2.trim()) ?? "";
-    const plain = ((_b2 = data.plainLyrics) == null ? void 0 : _b2.trim()) ?? "";
-    return synced || plain || null;
-  } catch {
-    return null;
-  }
-}
-function parseLyrics(raw) {
-  const pattern = /^\[(\d+):(\d{1,2})(?:[.:](\d{1,3}))?\]\s*(.*)$/;
-  const lines = [];
-  for (const rawLine of raw.split("\n")) {
-    const trimmed = rawLine.trim();
-    const match = trimmed.match(pattern);
-    if (match) {
-      const min = parseInt(match[1], 10) || 0;
-      const sec = parseInt(match[2], 10) || 0;
-      const frac = (match[3] ?? "0").padEnd(3, "0").slice(0, 3);
-      const ms = parseInt(frac, 10) || 0;
-      lines.push({
-        timeMs: min * 6e4 + sec * 1e3 + ms,
-        text: (match[4] ?? "").trim()
-      });
-    } else if (trimmed.length > 0) {
-      lines.push({ timeMs: null, text: trimmed });
-    }
-  }
-  return lines;
-}
-const FALLBACK_SONGS = [
-  {
-    id: "local_1",
-    title: "Midnight Echoes",
-    artist: "OXMI Collective",
-    album: "Neon Horizons",
-    durationSeconds: 198
-  },
-  {
-    id: "local_2",
-    title: "Starlight Drive",
-    artist: "Aarav Sen",
-    album: "City Lights",
-    durationSeconds: 214
-  },
-  {
-    id: "local_3",
-    title: "Electric Blue",
-    artist: "Maya Verma",
-    album: "After Hours",
-    durationSeconds: 185
-  },
-  {
-    id: "local_4",
-    title: "Velvet Rain",
-    artist: "Rohan Nair",
-    album: "Monsoon Tapes",
-    durationSeconds: 232
-  },
-  {
-    id: "local_5",
-    title: "Static Dreams",
-    artist: "Nadia Khan",
-    album: "Parallel Waves",
-    durationSeconds: 204
-  }
-];
 /*! Capacitor: https://capacitorjs.com/ - MIT License */
 var ExceptionCode;
 (function(ExceptionCode2) {
@@ -8574,6 +8453,230 @@ class SystemBarsPluginWeb extends WebPlugin {
 registerPlugin("SystemBars", {
   web: () => new SystemBarsPluginWeb()
 });
+const OxmiMusicNative$1 = registerPlugin("OxmiMusic");
+function getApiBase() {
+  return "".replace(/\/$/, "");
+}
+function isCapacitorLocal() {
+  const base = getApiBase();
+  return !base && (Capacitor.isNativePlatform() || window.location.protocol === "capacitor:" || window.location.protocol === "file:" || window.location.hostname === "localhost" && window.location.port === "");
+}
+function mapItunesTrack(item) {
+  if (!item.trackId || !item.trackName) return null;
+  const thumb = item.artworkUrl100 ? item.artworkUrl100.replace("100x100bb", "600x600bb") : void 0;
+  return {
+    id: `itunes_${item.trackId}`,
+    title: item.trackName,
+    artist: item.artistName || "Unknown Artist",
+    album: item.collectionName,
+    durationSeconds: item.trackTimeMillis ? Math.round(item.trackTimeMillis / 1e3) : void 0,
+    thumbnailUrl: thumb,
+    previewUrl: item.previewUrl,
+    explicit: item.trackExplicitness === "explicit"
+  };
+}
+async function searchItunesFallback(q, limit2) {
+  try {
+    const res = await fetch(
+      `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=${limit2}`
+    );
+    if (!res.ok) throw new Error("iTunes failed");
+    const data = await res.json();
+    return (data.results ?? []).map(mapItunesTrack).filter((s) => s !== null && Boolean(s.previewUrl));
+  } catch {
+    return FALLBACK_SONGS.filter(
+      (s) => s.title.toLowerCase().includes(q.toLowerCase()) || s.artist.toLowerCase().includes(q.toLowerCase())
+    );
+  }
+}
+async function searchMusicSongs(query2, limit2 = 18) {
+  const q = query2.trim();
+  if (!q) return [];
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const data = await OxmiMusicNative$1.searchSongs({ query: q, limit: limit2 });
+      if (Array.isArray(data == null ? void 0 : data.songs) && data.songs.length > 0) {
+        return data.songs;
+      }
+    } catch {
+    }
+  }
+  if (!isCapacitorLocal()) {
+    try {
+      const base = getApiBase();
+      const res = await fetch(
+        `${base}/api/music/search?q=${encodeURIComponent(q)}&limit=${limit2}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.songs) && data.songs.length > 0) {
+          return data.songs;
+        }
+      }
+    } catch {
+    }
+  }
+  return searchItunesFallback(q, limit2);
+}
+async function fetchMusicSuggestions(query2) {
+  const q = query2.trim();
+  if (!q) return [];
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const data = await OxmiMusicNative$1.getSuggestions({ query: q });
+      if (Array.isArray(data == null ? void 0 : data.suggestions) && data.suggestions.length > 0) {
+        return data.suggestions;
+      }
+    } catch {
+    }
+  }
+  if (!isCapacitorLocal()) {
+    try {
+      const base = getApiBase();
+      const res = await fetch(`${base}/api/music/suggest?q=${encodeURIComponent(q)}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.suggestions) && data.suggestions.length > 0) {
+          return data.suggestions;
+        }
+      }
+    } catch {
+    }
+  }
+  try {
+    const songs = await searchItunesFallback(q, 8);
+    const seen = /* @__PURE__ */ new Set();
+    const suggestions = [];
+    for (const s of songs) {
+      const label = `${s.title} - ${s.artist}`;
+      if (!seen.has(label.toLowerCase())) {
+        seen.add(label.toLowerCase());
+        suggestions.push(label);
+      }
+      if (suggestions.length >= 6) break;
+    }
+    return suggestions;
+  } catch {
+    return [];
+  }
+}
+async function fetchHomeMusicSections() {
+  if (!isCapacitorLocal()) {
+    try {
+      const base = getApiBase();
+      const res = await fetch(`${base}/api/music/home`);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.sections) && data.sections.length > 0) {
+          return data.sections;
+        }
+      }
+    } catch {
+    }
+  }
+  const shelves = [
+    { title: "Trending on YouTube", query: "trending hindi songs official music video" },
+    { title: "Arijit Singh Hits", query: "Arijit Singh latest songs official" },
+    { title: "Late Night Vibes", query: "The Weeknd official music video" },
+    { title: "Global Hits", query: "Dua Lipa official music video" },
+    { title: "Chill & Lo-Fi", query: "hindi lofi songs chill" }
+  ];
+  const results = await Promise.allSettled(
+    shelves.map(async (shelf) => {
+      const songs = await searchMusicSongs(shelf.query, 10);
+      return { title: shelf.title, songs };
+    })
+  );
+  const populated = [];
+  for (const r of results) {
+    if (r.status === "fulfilled" && r.value.songs.length > 0) {
+      populated.push(r.value);
+    }
+  }
+  if (populated.length > 0) return populated;
+  return [
+    { title: "Quick Picks", songs: FALLBACK_SONGS.slice(0, 4) },
+    { title: "Featured Tracks", songs: FALLBACK_SONGS.slice(2) }
+  ];
+}
+async function fetchLyrics(song) {
+  var _a2, _b2;
+  try {
+    const params = new URLSearchParams({
+      track_name: song.title,
+      artist_name: song.artist
+    });
+    if (song.durationSeconds) {
+      params.set("duration", String(song.durationSeconds));
+    }
+    const res = await fetch(`https://lrclib.net/api/get?${params.toString()}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const synced = ((_a2 = data.syncedLyrics) == null ? void 0 : _a2.trim()) ?? "";
+    const plain = ((_b2 = data.plainLyrics) == null ? void 0 : _b2.trim()) ?? "";
+    return synced || plain || null;
+  } catch {
+    return null;
+  }
+}
+function parseLyrics(raw) {
+  const pattern = /^\[(\d+):(\d{1,2})(?:[.:](\d{1,3}))?\]\s*(.*)$/;
+  const lines = [];
+  for (const rawLine of raw.split("\n")) {
+    const trimmed = rawLine.trim();
+    const match = trimmed.match(pattern);
+    if (match) {
+      const min = parseInt(match[1], 10) || 0;
+      const sec = parseInt(match[2], 10) || 0;
+      const frac = (match[3] ?? "0").padEnd(3, "0").slice(0, 3);
+      const ms = parseInt(frac, 10) || 0;
+      lines.push({
+        timeMs: min * 6e4 + sec * 1e3 + ms,
+        text: (match[4] ?? "").trim()
+      });
+    } else if (trimmed.length > 0) {
+      lines.push({ timeMs: null, text: trimmed });
+    }
+  }
+  return lines;
+}
+const FALLBACK_SONGS = [
+  {
+    id: "local_1",
+    title: "Midnight Echoes",
+    artist: "OXMI Collective",
+    album: "Neon Horizons",
+    durationSeconds: 198
+  },
+  {
+    id: "local_2",
+    title: "Starlight Drive",
+    artist: "Aarav Sen",
+    album: "City Lights",
+    durationSeconds: 214
+  },
+  {
+    id: "local_3",
+    title: "Electric Blue",
+    artist: "Maya Verma",
+    album: "After Hours",
+    durationSeconds: 185
+  },
+  {
+    id: "local_4",
+    title: "Velvet Rain",
+    artist: "Rohan Nair",
+    album: "Monsoon Tapes",
+    durationSeconds: 232
+  },
+  {
+    id: "local_5",
+    title: "Static Dreams",
+    artist: "Nadia Khan",
+    album: "Parallel Waves",
+    durationSeconds: 204
+  }
+];
 const OxmiMusicNative = registerPlugin("OxmiMusic");
 const CACHE_KEY = "oxmi_full_track_cache_v3";
 const LEGACY_CACHE_KEYS = ["oxmi_full_track_cache_v1", "oxmi_full_track_cache_v2"];
@@ -8658,8 +8761,8 @@ async function resolveViaNativeCapacitor(song) {
 }
 async function resolveViaServer(song) {
   const base = "".replace(/\/$/, "");
-  const isCapacitorLocal = !base && (Capacitor.isNativePlatform() || window.location.protocol === "capacitor:" || window.location.protocol === "file:" || window.location.hostname === "localhost" && window.location.port === "");
-  if (isCapacitorLocal) return null;
+  const isCapacitorLocal2 = !base && (Capacitor.isNativePlatform() || window.location.protocol === "capacitor:" || window.location.protocol === "file:" || window.location.hostname === "localhost" && window.location.port === "");
+  if (isCapacitorLocal2) return null;
   try {
     const params = new URLSearchParams({
       title: song.title,
@@ -8729,6 +8832,20 @@ async function resolveViaAudius(song) {
   }
 }
 async function resolveFullTrack(song) {
+  if (song.youtubeVideoId) {
+    return {
+      source: "youtube",
+      videoId: song.youtubeVideoId,
+      candidates: [
+        {
+          videoId: song.youtubeVideoId,
+          title: song.title,
+          durationSeconds: song.durationSeconds
+        }
+      ],
+      durationSeconds: song.durationSeconds
+    };
+  }
   loadCache();
   const key = song.id;
   const cached = memoryCache.get(key);
@@ -58175,6 +58292,21 @@ const EMPTY_DB = {
   notifications: {},
   privacySettings: {}
 };
+function friendlyWriteError(err, fallback) {
+  const code = typeof err === "object" && err !== null && "code" in err ? String(err.code ?? "") : "";
+  const msg = err instanceof Error ? err.message : "";
+  if (code === "permission-denied" || msg.toLowerCase().includes("permission")) {
+    return "Permission denied by Firestore rules. Please check database rules.";
+  }
+  if (code === "unavailable" || msg.toLowerCase().includes("offline")) {
+    return "You appear to be offline. Check your internet connection.";
+  }
+  if (code === "not-found") {
+    return "Document not found. Please refresh and try again.";
+  }
+  if (msg && !msg.startsWith("{")) return msg;
+  return fallback;
+}
 function toMillis(val) {
   if (!val) return 0;
   if (typeof val === "number" && Number.isFinite(val)) return val;
@@ -58832,21 +58964,28 @@ function OxmiProvider({ children }) {
           }
         });
         if (!currentlyFollowing) {
-          const notifRef = Ye(db, "users", targetUid, "notifications", `follow_${currentUid}`);
-          await setDoc(notifRef, {
-            type: "follow",
-            senderId: currentUid,
-            senderName: currentUser.fullName,
-            senderUsername: currentUser.username,
-            senderPhotoUrl: currentUser.photoUrl,
-            preview: "",
-            messageCount: 1,
-            isRead: false,
-            createdAt: serverTimestamp$1()
-          });
+          try {
+            const notifRef = Ye(db, "users", targetUid, "notifications", `follow_${currentUid}`);
+            await setDoc(notifRef, {
+              type: "follow",
+              senderId: currentUid,
+              senderName: currentUser.fullName,
+              senderUsername: currentUser.username,
+              senderPhotoUrl: currentUser.photoUrl,
+              preview: "",
+              messageCount: 1,
+              isRead: false,
+              createdAt: serverTimestamp$1()
+            });
+          } catch {
+          }
         }
       } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, `users/${currentUid}/following/${targetUid}`);
+        try {
+          handleFirestoreError(err, OperationType.WRITE, `users/${currentUid}/following/${targetUid}`);
+        } catch {
+        }
+        throw new Error(friendlyWriteError(err, "Unable to update follow status."));
       }
     },
     [currentUid, currentUser, db$1.following]
@@ -59034,7 +59173,14 @@ function OxmiProvider({ children }) {
           });
         }
       } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, `chats/${chatId}`);
+        try {
+          handleFirestoreError(err, OperationType.WRITE, `chats/${chatId}`);
+        } catch {
+        }
+        const code = typeof err === "object" && err !== null && "code" in err ? String(err.code ?? "") : "";
+        if (code === "permission-denied") {
+          throw new Error(friendlyWriteError(err, "Unable to start conversation."));
+        }
       }
       return chatId;
     },
@@ -59076,6 +59222,7 @@ function OxmiProvider({ children }) {
   );
   const sendMessage = reactExports.useCallback(
     async (chatId, peerUid, text, replyTo) => {
+      var _a2, _b2, _c2;
       if (!currentUid || !text.trim()) return;
       const trimmed = text.trim();
       const now = Date.now();
@@ -59104,12 +59251,24 @@ function OxmiProvider({ children }) {
         msgPayload.replyToSenderId = replyTo.senderId;
         msgPayload.replyToSenderName = replySenderName ?? "User";
       }
+      const chatRef = Ye(db, "chats", chatId);
+      const baseMeta = {
+        [currentUid]: {
+          uid: currentUid,
+          fullName: (me2 == null ? void 0 : me2.fullName) ?? ((_a2 = auth.currentUser) == null ? void 0 : _a2.displayName) ?? "OXMI User",
+          username: (me2 == null ? void 0 : me2.username) ?? "user",
+          photoUrl: (me2 == null ? void 0 : me2.photoUrl) ?? ""
+        },
+        [peerUid]: {
+          uid: peerUid,
+          fullName: (peer == null ? void 0 : peer.fullName) ?? "OXMI User",
+          username: (peer == null ? void 0 : peer.username) ?? "user",
+          photoUrl: (peer == null ? void 0 : peer.photoUrl) ?? ""
+        }
+      };
       try {
-        const batch = writeBatch(db);
-        batch.set(msgRef, msgPayload);
-        const chatRef = Ye(db, "chats", chatId);
         if (chat) {
-          batch.update(chatRef, {
+          await updateDoc(chatRef, {
             lastMessage: trimmed,
             lastMessageId: msgRef.id,
             lastMessageSenderId: currentUid,
@@ -59118,38 +59277,64 @@ function OxmiProvider({ children }) {
             [`unreadCounts.${peerUid}`]: increment(1)
           });
         } else {
-          batch.set(chatRef, {
-            chatId,
-            participants: [currentUid, peerUid],
-            participantMeta: {
-              [currentUid]: {
-                uid: currentUid,
-                fullName: (me2 == null ? void 0 : me2.fullName) ?? "OXMI User",
-                username: (me2 == null ? void 0 : me2.username) ?? "user",
-                photoUrl: (me2 == null ? void 0 : me2.photoUrl) ?? ""
-              },
-              [peerUid]: {
-                uid: peerUid,
-                fullName: (peer == null ? void 0 : peer.fullName) ?? "OXMI User",
-                username: (peer == null ? void 0 : peer.username) ?? "user",
-                photoUrl: (peer == null ? void 0 : peer.photoUrl) ?? ""
-              }
+          await setDoc(
+            chatRef,
+            {
+              chatId,
+              participants: [currentUid, peerUid],
+              participantMeta: baseMeta,
+              lastMessage: trimmed,
+              lastMessageId: msgRef.id,
+              lastMessageSenderId: currentUid,
+              lastMessageAt: serverTimestamp$1(),
+              unreadCounts: { [currentUid]: 0, [peerUid]: 1 },
+              disappearingMode: mode
             },
-            lastMessage: trimmed,
-            lastMessageId: msgRef.id,
-            lastMessageSenderId: currentUid,
-            lastMessageAt: serverTimestamp$1(),
-            unreadCounts: { [currentUid]: 0, [peerUid]: 1 },
-            disappearingMode: mode
-          });
+            { merge: true }
+          );
         }
+      } catch {
+        try {
+          await setDoc(
+            chatRef,
+            {
+              chatId,
+              participants: [currentUid, peerUid],
+              participantMeta: baseMeta,
+              lastMessage: trimmed,
+              lastMessageId: msgRef.id,
+              lastMessageSenderId: currentUid,
+              lastMessageAt: serverTimestamp$1(),
+              unreadCounts: { [currentUid]: 0, [peerUid]: 1 },
+              disappearingMode: mode
+            },
+            { merge: true }
+          );
+        } catch (chatErr) {
+          try {
+            handleFirestoreError(chatErr, OperationType.WRITE, `chats/${chatId}`);
+          } catch {
+          }
+        }
+      }
+      try {
+        await setDoc(msgRef, msgPayload);
+      } catch (err) {
+        try {
+          handleFirestoreError(err, OperationType.WRITE, `chats/${chatId}/messages/${msgRef.id}`);
+        } catch {
+        }
+        throw new Error(friendlyWriteError(err, "Unable to send message."));
+      }
+      setLocalTyping(chatId, false);
+      try {
         const notifRef = Ye(db, "users", peerUid, "notifications", `msg_active_${chatId}`);
-        batch.set(
+        await setDoc(
           notifRef,
           {
             type: "message",
             senderId: currentUid,
-            senderName: (me2 == null ? void 0 : me2.fullName) ?? "OXMI User",
+            senderName: (me2 == null ? void 0 : me2.fullName) ?? ((_b2 = auth.currentUser) == null ? void 0 : _b2.displayName) ?? "OXMI User",
             senderUsername: (me2 == null ? void 0 : me2.username) ?? "user",
             senderPhotoUrl: (me2 == null ? void 0 : me2.photoUrl) ?? "",
             chatId,
@@ -59160,10 +59345,23 @@ function OxmiProvider({ children }) {
           },
           { merge: true }
         );
-        await batch.commit();
-        setLocalTyping(chatId, false);
-      } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, `chats/${chatId}/messages`);
+      } catch {
+        try {
+          const fallbackNotifRef = Ye(collection(db, "users", peerUid, "notifications"));
+          await setDoc(fallbackNotifRef, {
+            type: "message",
+            senderId: currentUid,
+            senderName: (me2 == null ? void 0 : me2.fullName) ?? ((_c2 = auth.currentUser) == null ? void 0 : _c2.displayName) ?? "OXMI User",
+            senderUsername: (me2 == null ? void 0 : me2.username) ?? "user",
+            senderPhotoUrl: (me2 == null ? void 0 : me2.photoUrl) ?? "",
+            chatId,
+            preview: trimmed.slice(0, 120),
+            messageCount: 1,
+            isRead: false,
+            createdAt: serverTimestamp$1()
+          });
+        } catch {
+        }
       }
     },
     [currentUid, db$1.chats, db$1.users, setLocalTyping]
@@ -59290,31 +59488,99 @@ function OxmiProvider({ children }) {
     async (chatId) => {
       if (!currentUid) return;
       const chat = db$1.chats[chatId];
-      const needsUnreadReset = Boolean(chat && (chat.unreadCounts[currentUid] ?? 0) > 0);
+      const currentUnread = (chat == null ? void 0 : chat.unreadCounts[currentUid]) ?? 0;
       const unreadMsgs = (db$1.messages[chatId] ?? []).filter(
         (m) => m.senderId !== currentUid && !m.readBy.includes(currentUid)
       );
-      if (!needsUnreadReset && unreadMsgs.length === 0) return;
-      try {
-        const batch = writeBatch(db);
-        if (needsUnreadReset) {
-          batch.update(Ye(db, "chats", chatId), {
+      const unreadNotifs = (db$1.notifications[currentUid] ?? []).filter(
+        (n) => !n.isRead && n.chatId === chatId
+      );
+      if (currentUnread <= 0 && unreadMsgs.length === 0 && unreadNotifs.length === 0) return;
+      setDb((prev) => {
+        const nextChats = { ...prev.chats };
+        if (nextChats[chatId]) {
+          nextChats[chatId] = {
+            ...nextChats[chatId],
+            unreadCounts: { ...nextChats[chatId].unreadCounts, [currentUid]: 0 }
+          };
+        }
+        const nextNotifs = { ...prev.notifications };
+        if (nextNotifs[currentUid]) {
+          nextNotifs[currentUid] = nextNotifs[currentUid].map(
+            (n) => n.chatId === chatId ? { ...n, isRead: true, messageCount: 0 } : n
+          );
+        }
+        return { ...prev, chats: nextChats, notifications: nextNotifs };
+      });
+      if (currentUnread > 0 || chat) {
+        try {
+          await updateDoc(Ye(db, "chats", chatId), {
             [`unreadCounts.${currentUid}`]: 0
           });
+        } catch {
+          try {
+            await setDoc(
+              Ye(db, "chats", chatId),
+              { unreadCounts: { [currentUid]: 0 } },
+              { merge: true }
+            );
+          } catch {
+          }
         }
-        unreadMsgs.slice(-40).forEach((m) => {
-          batch.update(Ye(db, "chats", chatId, "messages", m.id), {
-            readBy: arrayUnion(currentUid),
-            seenAt: serverTimestamp$1()
-          });
-        });
-        const notifRef = Ye(db, "users", currentUid, "notifications", `msg_active_${chatId}`);
-        batch.set(notifRef, { isRead: true, messageCount: 0 }, { merge: true });
-        await batch.commit();
-      } catch {
+      }
+      const notifIds = /* @__PURE__ */ new Set([`msg_active_${chatId}`]);
+      unreadNotifs.forEach((n) => notifIds.add(n.id));
+      await Promise.allSettled(
+        Array.from(notifIds).map(
+          (nid) => updateDoc(Ye(db, "users", currentUid, "notifications", nid), {
+            isRead: true,
+            messageCount: 0
+          }).catch(
+            () => nid === `msg_active_${chatId}` ? setDoc(
+              Ye(db, "users", currentUid, "notifications", nid),
+              { isRead: true, messageCount: 0 },
+              { merge: true }
+            ) : Promise.resolve()
+          )
+        )
+      );
+      if (unreadMsgs.length > 0) {
+        await Promise.allSettled(
+          unreadMsgs.slice(-40).map(
+            (m) => updateDoc(Ye(db, "chats", chatId, "messages", m.id), {
+              readBy: arrayUnion(currentUid),
+              seenAt: serverTimestamp$1()
+            }).catch(
+              () => updateDoc(Ye(db, "chats", chatId, "messages", m.id), {
+                readBy: arrayUnion(currentUid)
+              })
+            )
+          )
+        );
       }
     },
-    [currentUid, db$1.chats, db$1.messages]
+    [currentUid, db$1.chats, db$1.messages, db$1.notifications]
+  );
+  const clearChatForMe = reactExports.useCallback(
+    async (chatId) => {
+      if (!currentUid) return;
+      const msgs = db$1.messages[chatId] ?? [];
+      if (msgs.length === 0) return;
+      try {
+        const batch = writeBatch(db);
+        msgs.forEach((m) => {
+          if (!m.deletedFor.includes(currentUid)) {
+            batch.update(Ye(db, "chats", chatId, "messages", m.id), {
+              deletedFor: arrayUnion(currentUid)
+            });
+          }
+        });
+        await batch.commit();
+      } catch (err) {
+        throw new Error(friendlyWriteError(err, "Unable to clear chat."));
+      }
+    },
+    [currentUid, db$1.messages]
   );
   const flushAfterViewMessages = reactExports.useCallback(async (chatId, viewedIds) => {
     if (viewedIds.length === 0) return;
@@ -59352,31 +59618,58 @@ function OxmiProvider({ children }) {
   const markChatNotificationRead = reactExports.useCallback(
     async (chatId) => {
       if (!currentUid) return;
-      try {
-        await setDoc(
-          Ye(db, "users", currentUid, "notifications", `msg_active_${chatId}`),
-          { isRead: true, messageCount: 0 },
-          { merge: true }
-        );
-      } catch {
-      }
+      const matching = (db$1.notifications[currentUid] ?? []).filter(
+        (n) => !n.isRead && n.chatId === chatId
+      );
+      setDb((prev) => {
+        const list = prev.notifications[currentUid];
+        if (!list) return prev;
+        return {
+          ...prev,
+          notifications: {
+            ...prev.notifications,
+            [currentUid]: list.map(
+              (n) => n.chatId === chatId ? { ...n, isRead: true, messageCount: 0 } : n
+            )
+          }
+        };
+      });
+      const ids = /* @__PURE__ */ new Set([`msg_active_${chatId}`]);
+      matching.forEach((n) => ids.add(n.id));
+      await Promise.allSettled(
+        Array.from(ids).map(
+          (nid) => updateDoc(Ye(db, "users", currentUid, "notifications", nid), {
+            isRead: true,
+            messageCount: 0
+          })
+        )
+      );
     },
-    [currentUid]
+    [currentUid, db$1.notifications]
   );
   const markAllNotificationsRead = reactExports.useCallback(async () => {
     if (!currentUid) return;
     const unread = (db$1.notifications[currentUid] ?? []).filter((n) => !n.isRead);
     if (unread.length === 0) return;
-    try {
-      const batch = writeBatch(db);
-      unread.forEach((n) => {
-        batch.update(Ye(db, "users", currentUid, "notifications", n.id), {
-          isRead: true
-        });
-      });
-      await batch.commit();
-    } catch {
-    }
+    setDb((prev) => ({
+      ...prev,
+      notifications: {
+        ...prev.notifications,
+        [currentUid]: (prev.notifications[currentUid] ?? []).map((n) => ({
+          ...n,
+          isRead: true,
+          messageCount: 0
+        }))
+      }
+    }));
+    await Promise.allSettled(
+      unread.map(
+        (n) => updateDoc(Ye(db, "users", currentUid, "notifications", n.id), {
+          isRead: true,
+          messageCount: 0
+        })
+      )
+    );
   }, [currentUid, db$1.notifications]);
   const value = {
     db: db$1,
@@ -59428,6 +59721,7 @@ function OxmiProvider({ children }) {
     unpinMessage,
     setDisappearingMode,
     markChatRead,
+    clearChatForMe,
     flushAfterViewMessages,
     visibleNotifications,
     markNotificationRead,
@@ -60395,6 +60689,23 @@ function HomeScreen({
     )
   ] });
 }
+const COMPOSER_EMOJIS = ["😀", "😂", "😍", "🥰", "😎", "🔥", "❤️", "🙏", "👍", "🎉", "😮", "😢", "💯", "✨"];
+function renderTextWithMentions(text, isMine) {
+  const parts = text.split(/(@[a-zA-Z0-9._]+)/g);
+  return parts.map((part, i2) => {
+    if (part.startsWith("@") && part.length > 1) {
+      return /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "span",
+        {
+          className: `font-semibold ${isMine ? "text-white underline decoration-white/60" : "text-[#2563EB] dark:text-[#60A5FA]"}`,
+          children: part
+        },
+        i2
+      );
+    }
+    return /* @__PURE__ */ jsxRuntimeExports.jsx(React.Fragment, { children: part }, i2);
+  });
+}
 function ChatsScreen({
   activeChat,
   onSelectChat,
@@ -60416,6 +60727,7 @@ function ChatsScreen({
     hideProfile,
     blockUser,
     unblockUser,
+    clearChatForMe,
     typingPeers,
     showToast
   } = useOxmi();
@@ -60664,6 +60976,24 @@ function ChatsScreen({
                   {
                     type: "button",
                     onClick: () => {
+                      const targetId = menuChat.chatId;
+                      setMenuChat(null);
+                      void clearChatForMe(targetId).then(() => showToast("Chat cleared for you", "success")).catch(
+                        (err) => showToast(err instanceof Error ? err.message : "Unable to clear chat", "error")
+                      );
+                    },
+                    className: "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100 dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]",
+                    children: [
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(Trash2, { className: "h-4 w-4 text-[#F59E0B]" }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "Clear Chat for Me" })
+                    ]
+                  }
+                ),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => {
                       setMenuChat(null);
                       if (blocked) {
                         void unblockUser(peerUid).then(() => showToast(`${peerName} has been unblocked`, "success")).catch(
@@ -60776,6 +61106,163 @@ function ChatsScreen({
     )
   ] });
 }
+function SwipeableMessageRow({
+  msg,
+  isMine,
+  peerUid,
+  highlighted,
+  onReply,
+  onOpenMenu,
+  onJumpTo,
+  onToggleReaction,
+  currentUid
+}) {
+  const [dragX, setDragX] = reactExports.useState(0);
+  const startRef = reactExports.useRef(null);
+  const triggeredRef = reactExports.useRef(false);
+  const handleTouchStart = (e2) => {
+    if (msg.isUnsent) return;
+    const t = e2.touches[0];
+    startRef.current = { x: t.clientX, y: t.clientY };
+    triggeredRef.current = false;
+  };
+  const handleTouchMove = (e2) => {
+    if (!startRef.current || msg.isUnsent) return;
+    const t = e2.touches[0];
+    const dx = t.clientX - startRef.current.x;
+    const dy = Math.abs(t.clientY - startRef.current.y);
+    if (dy > 24 && Math.abs(dx) < 20) {
+      startRef.current = null;
+      setDragX(0);
+      return;
+    }
+    if (dx > 8) {
+      const clamped = Math.min(72, dx);
+      setDragX(clamped);
+      if (clamped >= 56 && !triggeredRef.current) {
+        triggeredRef.current = true;
+        if (navigator.vibrate) navigator.vibrate(12);
+      }
+    }
+  };
+  const handleTouchEnd = () => {
+    if (triggeredRef.current && !msg.isUnsent) {
+      onReply(msg);
+    }
+    startRef.current = null;
+    triggeredRef.current = false;
+    setDragX(0);
+  };
+  const grouped = Object.entries(msg.reactions).reduce(
+    (acc, [uid, emoji]) => {
+      if (!emoji) return acc;
+      acc[emoji] = acc[emoji] ? [...acc[emoji], uid] : [uid];
+      return acc;
+    },
+    {}
+  );
+  const isSeen = isMine && msg.readBy.includes(peerUid);
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+    "div",
+    {
+      id: `msg-${msg.id}`,
+      className: `group/msg relative flex flex-col ${isMine ? "items-end" : "items-start"}`,
+      onTouchStart: handleTouchStart,
+      onTouchMove: handleTouchMove,
+      onTouchEnd: handleTouchEnd,
+      onTouchCancel: handleTouchEnd,
+      children: [
+        dragX > 6 && /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "div",
+          {
+            className: "pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-[#60A5FA] transition-opacity",
+            style: {
+              opacity: Math.min(1, dragX / 52),
+              transform: `translateY(-50%) scale(${0.7 + Math.min(0.4, dragX / 150)})`
+            },
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(Reply, { className: "h-5 w-5" })
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "div",
+          {
+            className: `flex max-w-full items-center gap-1.5 ${isMine ? "flex-row-reverse" : "flex-row"}`,
+            style: {
+              transform: dragX > 0 ? `translateX(${dragX}px)` : void 0,
+              transition: dragX === 0 ? "transform 180ms ease-out" : void 0
+            },
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                "div",
+                {
+                  onClick: () => !msg.isUnsent && onOpenMenu(msg),
+                  className: `max-w-[82vw] cursor-pointer rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed transition sm:max-w-md ${highlighted ? "ring-2 ring-[#60A5FA]" : ""} ${msg.isUnsent ? "border border-dashed border-slate-300 bg-transparent italic text-slate-400 dark:border-[#24304A] dark:text-[#64748B]" : isMine ? "oxmi-sent-bubble rounded-br-md text-white shadow-sm" : "rounded-bl-md border border-slate-200 bg-white text-slate-900 dark:border-[#24304A] dark:bg-[#1B2438] dark:text-[#F8FAFC]"}`,
+                  children: [
+                    msg.replyToMessageId && !msg.isUnsent && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                      "button",
+                      {
+                        type: "button",
+                        onClick: (e2) => {
+                          e2.stopPropagation();
+                          onJumpTo(msg.replyToMessageId);
+                        },
+                        className: `mb-2 block w-full rounded-lg border-l-2 px-2.5 py-1.5 text-left text-xs ${isMine ? "border-white/70 bg-white/15 text-white/95" : "border-[#7C3AED] bg-slate-100 text-slate-700 dark:border-[#60A5FA] dark:bg-[#111827] dark:text-[#CBD5E1]"}`,
+                        children: [
+                          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: msg.replyToSenderName ?? "Reply" }),
+                          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate opacity-85", children: msg.replyToText })
+                        ]
+                      }
+                    ),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "whitespace-pre-wrap break-words", children: msg.isUnsent ? msg.text : renderTextWithMentions(msg.text, isMine) }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                      "div",
+                      {
+                        className: `mt-1 flex items-center justify-end gap-1.5 text-[10px] ${isMine && !msg.isUnsent ? "text-white/75" : "text-slate-400 dark:text-[#64748B]"}`,
+                        children: [
+                          msg.isEdited && !msg.isUnsent && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "Edited" }),
+                          msg.disappearingMode === "after_view" && !msg.isUnsent && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "After viewing" }),
+                          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "tabular-nums", children: DateFormatter.formatMessageTime(msg.createdAt) }),
+                          isMine && !msg.isUnsent && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { title: isSeen ? "Seen" : "Sent", className: "inline-flex items-center", children: isSeen ? /* @__PURE__ */ jsxRuntimeExports.jsx(CheckCheck, { className: "h-3.5 w-3.5 text-[#BAE6FD]" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Check, { className: "h-3 w-3 opacity-80" }) })
+                        ]
+                      }
+                    )
+                  ]
+                }
+              ),
+              !msg.isUnsent && /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "button",
+                {
+                  type: "button",
+                  onClick: (e2) => {
+                    e2.stopPropagation();
+                    onReply(msg);
+                  },
+                  title: "Reply / Tag message",
+                  "aria-label": "Reply to message",
+                  className: "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-75 transition hover:bg-slate-200/80 hover:text-[#7C3AED] hover:opacity-100 md:opacity-0 md:group-hover/msg:opacity-100 dark:hover:bg-[#1B253D] dark:hover:text-[#60A5FA]",
+                  children: /* @__PURE__ */ jsxRuntimeExports.jsx(Reply, { className: "h-3.5 w-3.5" })
+                }
+              )
+            ]
+          }
+        ),
+        Object.keys(grouped).length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "mt-1 flex flex-wrap gap-1 px-1", children: Object.entries(grouped).map(([emoji, uids]) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "button",
+          {
+            type: "button",
+            onClick: () => onToggleReaction(msg.id, emoji),
+            className: `inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${currentUid && uids.includes(currentUid) ? "border-[#7C3AED]/60 bg-[#7C3AED]/15 text-slate-900 dark:text-white" : "border-slate-200 bg-white text-slate-700 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1]"}`,
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: emoji }),
+              uids.length > 1 && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "tabular-nums", children: uids.length })
+            ]
+          },
+          emoji
+        )) })
+      ]
+    }
+  );
+}
 function ChatRoom({
   chatId,
   peerUid,
@@ -60798,6 +61285,7 @@ function ChatRoom({
     unpinMessage,
     setDisappearingMode,
     markChatRead,
+    clearChatForMe,
     flushAfterViewMessages,
     isChatLocked,
     isBlockedByMe,
@@ -60814,15 +61302,23 @@ function ChatRoom({
   const blocked = isBlockedByMe(peerUid);
   const online = !blocked && (((_a2 = db2.presence[peerUid]) == null ? void 0 : _a2.isOnline) ?? false);
   const peerTyping = !blocked && Boolean(typingPeers[`${chatId}:${peerUid}`]);
+  const unreadForMe = (chat == null ? void 0 : chat.unreadCounts[currentUid ?? ""]) ?? 0;
   const [unlocked, setUnlocked] = reactExports.useState(initiallyUnlocked || !locked);
   const [text, setText] = reactExports.useState("");
   const [replyTo, setReplyTo] = reactExports.useState(null);
   const [editingMsg, setEditingMsg] = reactExports.useState(null);
   const [activeMsgMenu, setActiveMsgMenu] = reactExports.useState(null);
   const [timerMenuOpen, setTimerMenuOpen] = reactExports.useState(false);
+  const [searchOpen, setSearchOpen] = reactExports.useState(false);
+  const [searchQuery, setSearchQuery] = reactExports.useState("");
+  const [emojiOpen, setEmojiOpen] = reactExports.useState(false);
+  const [showScrollBottom, setShowScrollBottom] = reactExports.useState(false);
   const [highlightedId, setHighlightedId] = reactExports.useState(null);
+  const [sending, setSending] = reactExports.useState(false);
   const viewedAfterViewRef = reactExports.useRef(/* @__PURE__ */ new Set());
+  const scrollAreaRef = reactExports.useRef(null);
   const bottomRef = reactExports.useRef(null);
+  const inputRef = reactExports.useRef(null);
   reactExports.useEffect(() => {
     if (!unlocked) return;
     watchChat(chatId);
@@ -60841,7 +61337,7 @@ function ChatRoom({
         }
       });
     }
-  }, [chatId, unlocked, messages.length, currentUid, markChatRead]);
+  }, [chatId, unlocked, messages.length, unreadForMe, currentUid, markChatRead]);
   reactExports.useEffect(() => {
     const ids = viewedAfterViewRef.current;
     return () => {
@@ -60853,8 +61349,30 @@ function ChatRoom({
   }, [chatId, flushAfterViewMessages]);
   reactExports.useEffect(() => {
     var _a3;
-    (_a3 = bottomRef.current) == null ? void 0 : _a3.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length, peerTyping]);
+    if (!showScrollBottom) {
+      (_a3 = bottomRef.current) == null ? void 0 : _a3.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages.length, peerTyping, showScrollBottom]);
+  const handleScroll = () => {
+    const el = scrollAreaRef.current;
+    if (!el) return;
+    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollBottom(distFromBottom > 180);
+  };
+  const startReply = (msg) => {
+    setEditingMsg(null);
+    setReplyTo(msg);
+    setEmojiOpen(false);
+    window.setTimeout(() => {
+      var _a3;
+      return (_a3 = inputRef.current) == null ? void 0 : _a3.focus();
+    }, 40);
+  };
+  const displayedMessages = reactExports.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return messages;
+    return messages.filter((m) => !m.isUnsent && m.text.toLowerCase().includes(q));
+  }, [messages, searchQuery]);
   if (!unlocked) {
     return /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center bg-[#F8FAFC] p-6 dark:bg-[#070A14]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(
       PasswordModal,
@@ -60871,10 +61389,13 @@ function ChatRoom({
     ) });
   }
   const handleSubmit = async (e2) => {
+    var _a3;
     e2.preventDefault();
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || sending) return;
     setLocalTyping(chatId, false);
+    setEmojiOpen(false);
+    setSending(true);
     if (editingMsg) {
       const target = editingMsg;
       setEditingMsg(null);
@@ -60882,7 +61403,11 @@ function ChatRoom({
       try {
         await editMessage(chatId, target.id, trimmed);
       } catch (err) {
+        setEditingMsg(target);
+        setText(trimmed);
         showToast(err instanceof Error ? err.message : "Unable to edit message", "error");
+      } finally {
+        setSending(false);
       }
     } else {
       const targetReply = replyTo;
@@ -60890,23 +61415,31 @@ function ChatRoom({
       setText("");
       try {
         await sendMessage(chatId, peerUid, trimmed, targetReply);
+        setShowScrollBottom(false);
+        (_a3 = bottomRef.current) == null ? void 0 : _a3.scrollIntoView({ behavior: "smooth" });
       } catch (err) {
         setText(trimmed);
         setReplyTo(targetReply);
         showToast(err instanceof Error ? err.message : "Unable to send message", "error");
+      } finally {
+        setSending(false);
       }
     }
   };
   const jumpToMessage = (id) => {
-    const el = document.getElementById(`msg-${id}`);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-      setHighlightedId(id);
-      window.setTimeout(() => setHighlightedId(null), 1600);
-    }
+    setSearchOpen(false);
+    setSearchQuery("");
+    window.setTimeout(() => {
+      const el = document.getElementById(`msg-${id}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        setHighlightedId(id);
+        window.setTimeout(() => setHighlightedId(null), 1600);
+      }
+    }, 60);
   };
   const currentMode = (chat == null ? void 0 : chat.disappearingMode) ?? "28d";
-  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex h-full w-full flex-col bg-[#F8FAFC] dark:bg-[#070A14]", children: [
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "relative flex h-full w-full flex-col bg-[#F8FAFC] dark:bg-[#070A14]", children: [
     /* @__PURE__ */ jsxRuntimeExports.jsxs("header", { className: "flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2.5 dark:border-[#24304A] dark:bg-[#0B0F1B]", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex min-w-0 items-center gap-2.5", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx(
@@ -60944,19 +61477,76 @@ function ChatRoom({
           }
         )
       ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex items-center gap-1", children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => {
+              setSearchOpen((v2) => !v2);
+              setSearchQuery("");
+            },
+            title: "Search in chat",
+            "aria-label": "Search in chat",
+            className: `flex h-8 w-8 items-center justify-center rounded-xl transition ${searchOpen ? "bg-[#7C3AED]/15 text-[#7C3AED] dark:text-[#60A5FA]" : "text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]"}`,
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(Search, { className: "h-4 w-4" })
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "button",
+          {
+            type: "button",
+            onClick: () => setTimerMenuOpen(true),
+            title: "Disappearing messages timer",
+            className: "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#24304A] dark:text-[#CBD5E1] dark:hover:bg-[#151D30]",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(Clock, { className: "h-3.5 w-3.5 text-[#60A5FA]" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: DISAPPEARING_MODES[currentMode].shortLabel })
+            ]
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => {
+              void clearChatForMe(chatId).then(() => showToast("Chat cleared for you", "success")).catch(
+                (err) => showToast(err instanceof Error ? err.message : "Unable to clear chat", "error")
+              );
+            },
+            title: "Clear chat for me",
+            "aria-label": "Clear chat for me",
+            className: "flex h-8 w-8 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-[#EF4444] dark:text-[#94A3B8] dark:hover:bg-[#151D30]",
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(Trash2, { className: "h-4 w-4" })
+          }
+        )
+      ] })
+    ] }),
+    searchOpen && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-[#24304A] dark:bg-[#111827]", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx(Search, { className: "h-4 w-4 shrink-0 text-slate-400" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "input",
+        {
+          autoFocus: true,
+          type: "text",
+          value: searchQuery,
+          onChange: (e2) => setSearchQuery(e2.target.value),
+          placeholder: "Search messages in this chat...",
+          className: "flex-1 bg-transparent text-sm text-slate-900 outline-none dark:text-[#F8FAFC]"
+        }
+      ),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
         "button",
         {
           type: "button",
-          onClick: () => setTimerMenuOpen(true),
-          title: "Disappearing messages timer",
-          className: "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#24304A] dark:text-[#CBD5E1] dark:hover:bg-[#151D30]",
-          children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(Clock, { className: "h-3.5 w-3.5 text-[#60A5FA]" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: DISAPPEARING_MODES[currentMode].shortLabel })
-          ]
+          onClick: () => {
+            setSearchOpen(false);
+            setSearchQuery("");
+          },
+          className: "rounded-lg p-1 text-slate-400 hover:bg-slate-200 dark:hover:bg-[#1B253D]",
+          children: /* @__PURE__ */ jsxRuntimeExports.jsx(X$1, { className: "h-4 w-4" })
         }
-      ) })
+      )
     ] }),
     (chat == null ? void 0 : chat.pinnedMessage) && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-100/90 px-4 py-2 dark:border-[#24304A] dark:bg-[#111827]", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs(
@@ -60992,97 +61582,67 @@ function ChatRoom({
         }
       )
     ] }),
-    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex-1 overflow-y-auto px-4 py-4", children: messages.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx(
-      EmptyState,
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      "div",
       {
-        icon: /* @__PURE__ */ jsxRuntimeExports.jsx(MessageSquare, { className: "h-6 w-6" }),
-        title: `Say hello to ${(peer == null ? void 0 : peer.fullName) ?? "your friend"}`,
-        subtitle: `Messages auto-delete after ${DISAPPEARING_MODES[currentMode].label.toLowerCase()}.`
-      }
-    ) : /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mx-auto flex max-w-2xl flex-col gap-2", children: [
-      messages.map((msg, idx) => {
-        const isMine = msg.senderId === currentUid;
-        const prev = idx > 0 ? messages[idx - 1] : null;
-        const showDay = !prev || !DateFormatter.isSameDay(prev.createdAt, msg.createdAt);
-        const grouped = Object.entries(msg.reactions).reduce(
-          (acc, [uid, emoji]) => {
-            if (!emoji) return acc;
-            acc[emoji] = acc[emoji] ? [...acc[emoji], uid] : [uid];
-            return acc;
-          },
-          {}
-        );
-        return /* @__PURE__ */ jsxRuntimeExports.jsxs(React.Fragment, { children: [
-          showDay && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "my-3 flex justify-center", children: /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-medium text-slate-400 dark:text-[#64748B]", children: DateFormatter.formatDayHeader(msg.createdAt) }) }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs(
-            "div",
-            {
-              id: `msg-${msg.id}`,
-              className: `flex flex-col ${isMine ? "items-end" : "items-start"}`,
-              children: [
-                /* @__PURE__ */ jsxRuntimeExports.jsxs(
-                  "div",
-                  {
-                    onClick: () => !msg.isUnsent && setActiveMsgMenu(msg),
-                    className: `max-w-[82%] cursor-pointer rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed transition ${highlightedId === msg.id ? "ring-2 ring-[#60A5FA]" : ""} ${msg.isUnsent ? "border border-dashed border-slate-300 bg-transparent italic text-slate-400 dark:border-[#24304A] dark:text-[#64748B]" : isMine ? "oxmi-sent-bubble text-white rounded-br-md shadow-sm" : "bg-white text-slate-900 border border-slate-200 rounded-bl-md dark:border-[#24304A] dark:bg-[#1B2438] dark:text-[#F8FAFC]"}`,
-                    children: [
-                      msg.replyToMessageId && !msg.isUnsent && /* @__PURE__ */ jsxRuntimeExports.jsxs(
-                        "button",
-                        {
-                          type: "button",
-                          onClick: (e2) => {
-                            e2.stopPropagation();
-                            jumpToMessage(msg.replyToMessageId);
-                          },
-                          className: `mb-2 block w-full rounded-lg px-2.5 py-1.5 text-left text-xs ${isMine ? "bg-white/15 text-white/90" : "bg-slate-100 text-slate-600 dark:bg-[#111827] dark:text-[#94A3B8]"}`,
-                          children: [
-                            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: msg.replyToSenderName ?? "Reply" }),
-                            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate opacity-85", children: msg.replyToText })
-                          ]
-                        }
-                      ),
-                      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "whitespace-pre-wrap break-words", children: msg.text }),
-                      /* @__PURE__ */ jsxRuntimeExports.jsxs(
-                        "div",
-                        {
-                          className: `mt-1 flex items-center justify-end gap-1.5 text-[10px] ${isMine && !msg.isUnsent ? "text-white/75" : "text-slate-400 dark:text-[#64748B]"}`,
-                          children: [
-                            msg.isEdited && !msg.isUnsent && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "Edited" }),
-                            msg.disappearingMode === "after_view" && !msg.isUnsent && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "After viewing" }),
-                            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "tabular-nums", children: DateFormatter.formatMessageTime(msg.createdAt) })
-                          ]
-                        }
-                      )
-                    ]
+        ref: scrollAreaRef,
+        onScroll: handleScroll,
+        className: "flex-1 overflow-y-auto px-4 py-4",
+        children: displayedMessages.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+          EmptyState,
+          {
+            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(MessageSquare, { className: "h-6 w-6" }),
+            title: searchQuery ? "No matching messages" : `Say hello to ${(peer == null ? void 0 : peer.fullName) ?? "your friend"}`,
+            subtitle: searchQuery ? "Try a different keyword." : `Swipe right or tap reply on any message to tag it. Auto-deletes after ${DISAPPEARING_MODES[currentMode].label.toLowerCase()}.`
+          }
+        ) : /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mx-auto flex max-w-2xl flex-col gap-2", children: [
+          displayedMessages.map((msg, idx) => {
+            const isMine = msg.senderId === currentUid;
+            const prev = idx > 0 ? displayedMessages[idx - 1] : null;
+            const showDay = !prev || !DateFormatter.isSameDay(prev.createdAt, msg.createdAt);
+            return /* @__PURE__ */ jsxRuntimeExports.jsxs(React.Fragment, { children: [
+              showDay && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "my-3 flex justify-center", children: /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-medium text-slate-400 dark:text-[#64748B]", children: DateFormatter.formatDayHeader(msg.createdAt) }) }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                SwipeableMessageRow,
+                {
+                  msg,
+                  isMine,
+                  peerUid,
+                  highlighted: highlightedId === msg.id,
+                  currentUid,
+                  onReply: startReply,
+                  onOpenMenu: setActiveMsgMenu,
+                  onJumpTo: jumpToMessage,
+                  onToggleReaction: (id, emoji) => {
+                    void toggleReaction(chatId, id, emoji).catch(
+                      (err) => showToast(err instanceof Error ? err.message : "Unable to react", "error")
+                    );
                   }
-                ),
-                Object.keys(grouped).length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "mt-1 flex flex-wrap gap-1 px-1", children: Object.entries(grouped).map(([emoji, uids]) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
-                  "button",
-                  {
-                    type: "button",
-                    onClick: () => {
-                      void toggleReaction(chatId, msg.id, emoji).catch(
-                        (err) => showToast(err instanceof Error ? err.message : "Unable to react", "error")
-                      );
-                    },
-                    className: `inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${currentUid && uids.includes(currentUid) ? "border-[#7C3AED]/60 bg-[#7C3AED]/15 text-slate-900 dark:text-white" : "border-slate-200 bg-white text-slate-700 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1]"}`,
-                    children: [
-                      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: emoji }),
-                      uids.length > 1 && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "tabular-nums", children: uids.length })
-                    ]
-                  },
-                  emoji
-                )) })
-              ]
-            }
-          )
-        ] }, msg.id);
-      }),
-      peerTyping && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "mt-1 flex justify-start", children: /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 dark:border-[#24304A] dark:bg-[#1B2438]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(TypingIndicator, { compact: true }) }) }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { ref: bottomRef })
-    ] }) }),
+                }
+              )
+            ] }, msg.id);
+          }),
+          peerTyping && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "mt-1 flex justify-start", children: /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 dark:border-[#24304A] dark:bg-[#1B2438]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(TypingIndicator, { compact: true }) }) }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { ref: bottomRef })
+        ] })
+      }
+    ),
+    showScrollBottom && /* @__PURE__ */ jsxRuntimeExports.jsx(
+      "button",
+      {
+        type: "button",
+        onClick: () => {
+          var _a3;
+          setShowScrollBottom(false);
+          (_a3 = bottomRef.current) == null ? void 0 : _a3.scrollIntoView({ behavior: "smooth" });
+        },
+        "aria-label": "Scroll to latest message",
+        className: "absolute bottom-20 right-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-lg hover:bg-slate-50 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]",
+        children: /* @__PURE__ */ jsxRuntimeExports.jsx(ArrowDown, { className: "h-4.5 w-4.5" })
+      }
+    ),
     (replyTo || editingMsg) && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between border-t border-slate-200 bg-slate-100 px-4 py-2 dark:border-[#24304A] dark:bg-[#111827]", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 border-l-2 border-[#7C3AED] pl-2.5 dark:border-[#60A5FA]", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs font-semibold text-[#2563EB] dark:text-[#60A5FA]", children: editingMsg ? "Editing message" : `Replying to ${(replyTo == null ? void 0 : replyTo.senderId) === currentUid ? "yourself" : (peer == null ? void 0 : peer.fullName) ?? "user"}` }),
         /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-xs text-slate-600 dark:text-[#94A3B8]", children: editingMsg ? editingMsg.text : replyTo == null ? void 0 : replyTo.text })
       ] }),
@@ -61100,6 +61660,39 @@ function ChatRoom({
         }
       )
     ] }),
+    emojiOpen && !blocked && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1 overflow-x-auto border-t border-slate-200 bg-white px-3 py-2 dark:border-[#24304A] dark:bg-[#111827]", children: [
+      COMPOSER_EMOJIS.map((em) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "button",
+        {
+          type: "button",
+          onClick: () => {
+            var _a3;
+            setText((prev) => `${prev}${em}`);
+            (_a3 = inputRef.current) == null ? void 0 : _a3.focus();
+          },
+          className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xl hover:bg-slate-100 dark:hover:bg-[#1B253D]",
+          children: em
+        },
+        em
+      )),
+      (peer == null ? void 0 : peer.username) && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "button",
+        {
+          type: "button",
+          onClick: () => {
+            var _a3;
+            setText((prev) => `${prev}${prev && !prev.endsWith(" ") ? " " : ""}@${peer.username} `);
+            setEmojiOpen(false);
+            (_a3 = inputRef.current) == null ? void 0 : _a3.focus();
+          },
+          className: "ml-1 shrink-0 rounded-xl border border-[#7C3AED]/40 bg-[#7C3AED]/10 px-2.5 py-1.5 text-xs font-semibold text-[#7C3AED] dark:text-[#60A5FA]",
+          children: [
+            "@",
+            peer.username
+          ]
+        }
+      )
+    ] }),
     blocked ? /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "border-t border-slate-200 bg-white px-4 py-4 text-center text-sm text-slate-500 dark:border-[#24304A] dark:bg-[#0B0F1B] dark:text-[#94A3B8]", children: "You blocked this user. Unblock them from their profile to send messages." }) : /* @__PURE__ */ jsxRuntimeExports.jsxs(
       "form",
       {
@@ -61107,8 +61700,19 @@ function ChatRoom({
         className: "flex items-center gap-2 border-t border-slate-200 bg-white px-3 py-2.5 pb-safe dark:border-[#24304A] dark:bg-[#0B0F1B]",
         children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              type: "button",
+              onClick: () => setEmojiOpen((v2) => !v2),
+              "aria-label": "Emoji and mention",
+              className: `flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition ${emojiOpen ? "bg-[#7C3AED]/15 text-[#7C3AED] dark:text-[#60A5FA]" : "text-slate-500 hover:bg-slate-100 dark:text-[#94A3B8] dark:hover:bg-[#151D30]"}`,
+              children: /* @__PURE__ */ jsxRuntimeExports.jsx(Smile, { className: "h-5 w-5" })
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
             "input",
             {
+              ref: inputRef,
               type: "text",
               value: text,
               onChange: (e2) => {
@@ -61125,7 +61729,7 @@ function ChatRoom({
             "button",
             {
               type: "submit",
-              disabled: !text.trim(),
+              disabled: !text.trim() || sending,
               "aria-label": "Send message",
               className: "flex h-10 w-10 shrink-0 items-center justify-center rounded-full oxmi-brand-gradient text-white shadow-md shadow-[#7C3AED]/25 transition hover:opacity-95 disabled:opacity-40",
               children: /* @__PURE__ */ jsxRuntimeExports.jsx(Send, { className: "h-4 w-4" })
@@ -61167,14 +61771,14 @@ function ChatRoom({
                   {
                     type: "button",
                     onClick: () => {
-                      setReplyTo(activeMsgMenu);
-                      setEditingMsg(null);
+                      const target = activeMsgMenu;
                       setActiveMsgMenu(null);
+                      startReply(target);
                     },
                     className: "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100 dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]",
                     children: [
                       /* @__PURE__ */ jsxRuntimeExports.jsx(Reply, { className: "h-4 w-4 text-[#60A5FA]" }),
-                      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "Reply" })
+                      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "Reply / Tag" })
                     ]
                   }
                 ),
@@ -61223,6 +61827,10 @@ function ChatRoom({
                         setReplyTo(null);
                         setText(activeMsgMenu.text);
                         setActiveMsgMenu(null);
+                        window.setTimeout(() => {
+                          var _a3;
+                          return (_a3 = inputRef.current) == null ? void 0 : _a3.focus();
+                        }, 40);
                       },
                       className: "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100 dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]",
                       children: [
@@ -63097,7 +63705,7 @@ function MusicSettingsView({ onBack }) {
           }
         )
       ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "px-1 text-xs leading-relaxed text-slate-500 dark:text-[#64748B]", children: "Saved tracks remain inside OXMI CHAT. Suggestions use the iTunes Search API, full tracks play via YouTube / Audius with preview fallback, and lyrics load from LRCLIB." })
+      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "px-1 text-xs leading-relaxed text-slate-500 dark:text-[#64748B]", children: "Saved tracks remain inside OXMI CHAT. Search, suggestions, and full playback are powered directly by YouTube / YouTube Music with Audius fallback, and lyrics load from LRCLIB." })
     ] })
   ] });
 }

@@ -98,6 +98,25 @@ const EMPTY_DB: OxmiDatabase = {
   privacySettings: {},
 };
 
+function friendlyWriteError(err: unknown, fallback: string): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code ?? '')
+      : '';
+  const msg = err instanceof Error ? err.message : '';
+  if (code === 'permission-denied' || msg.toLowerCase().includes('permission')) {
+    return 'Permission denied by Firestore rules. Please check database rules.';
+  }
+  if (code === 'unavailable' || msg.toLowerCase().includes('offline')) {
+    return 'You appear to be offline. Check your internet connection.';
+  }
+  if (code === 'not-found') {
+    return 'Document not found. Please refresh and try again.';
+  }
+  if (msg && !msg.startsWith('{')) return msg;
+  return fallback;
+}
+
 function toMillis(val: unknown): number {
   if (!val) return 0;
   if (typeof val === 'number' && Number.isFinite(val)) return val;
@@ -311,6 +330,7 @@ export interface OxmiContextValue {
   unpinMessage: (chatId: string) => Promise<void>;
   setDisappearingMode: (chatId: string, mode: DisappearingMode) => Promise<void>;
   markChatRead: (chatId: string) => Promise<void>;
+  clearChatForMe: (chatId: string) => Promise<void>;
   flushAfterViewMessages: (chatId: string, viewedIds: string[]) => Promise<void>;
 
   // Notifications
@@ -940,21 +960,30 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
         });
 
         if (!currentlyFollowing) {
-          const notifRef = doc(firestore, 'users', targetUid, 'notifications', `follow_${currentUid}`);
-          await setDoc(notifRef, {
-            type: 'follow',
-            senderId: currentUid,
-            senderName: currentUser.fullName,
-            senderUsername: currentUser.username,
-            senderPhotoUrl: currentUser.photoUrl,
-            preview: '',
-            messageCount: 1,
-            isRead: false,
-            createdAt: serverTimestamp(),
-          });
+          try {
+            const notifRef = doc(firestore, 'users', targetUid, 'notifications', `follow_${currentUid}`);
+            await setDoc(notifRef, {
+              type: 'follow',
+              senderId: currentUid,
+              senderName: currentUser.fullName,
+              senderUsername: currentUser.username,
+              senderPhotoUrl: currentUser.photoUrl,
+              preview: '',
+              messageCount: 1,
+              isRead: false,
+              createdAt: serverTimestamp(),
+            });
+          } catch {
+            // Best-effort notification — follow already succeeded
+          }
         }
       } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, `users/${currentUid}/following/${targetUid}`);
+        try {
+          handleFirestoreError(err, OperationType.WRITE, `users/${currentUid}/following/${targetUid}`);
+        } catch {
+          // logged
+        }
+        throw new Error(friendlyWriteError(err, 'Unable to update follow status.'));
       }
     },
     [currentUid, currentUser, db.following]
@@ -1165,7 +1194,19 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
           });
         }
       } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, `chats/${chatId}`);
+        // Still allow opening the chat room — sendMessage will retry creating the doc if needed
+        try {
+          handleFirestoreError(err, OperationType.WRITE, `chats/${chatId}`);
+        } catch {
+          // logged
+        }
+        const code =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code ?? '')
+            : '';
+        if (code === 'permission-denied') {
+          throw new Error(friendlyWriteError(err, 'Unable to start conversation.'));
+        }
       }
       return chatId;
     },
@@ -1246,13 +1287,26 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
         msgPayload.replyToSenderName = replySenderName ?? 'User';
       }
 
-      try {
-        const batch = writeBatch(firestore);
-        batch.set(msgRef, msgPayload);
+      const chatRef = doc(firestore, 'chats', chatId);
+      const baseMeta = {
+        [currentUid]: {
+          uid: currentUid,
+          fullName: me?.fullName ?? auth.currentUser?.displayName ?? 'OXMI User',
+          username: me?.username ?? 'user',
+          photoUrl: me?.photoUrl ?? '',
+        },
+        [peerUid]: {
+          uid: peerUid,
+          fullName: peer?.fullName ?? 'OXMI User',
+          username: peer?.username ?? 'user',
+          photoUrl: peer?.photoUrl ?? '',
+        },
+      };
 
-        const chatRef = doc(firestore, 'chats', chatId);
+      // Step 1: Ensure conversation doc exists & update metadata
+      try {
         if (chat) {
-          batch.update(chatRef, {
+          await updateDoc(chatRef, {
             lastMessage: trimmed,
             lastMessageId: msgRef.id,
             lastMessageSenderId: currentUid,
@@ -1261,40 +1315,73 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
             [`unreadCounts.${peerUid}`]: increment(1),
           });
         } else {
-          batch.set(chatRef, {
-            chatId,
-            participants: [currentUid, peerUid],
-            participantMeta: {
-              [currentUid]: {
-                uid: currentUid,
-                fullName: me?.fullName ?? 'OXMI User',
-                username: me?.username ?? 'user',
-                photoUrl: me?.photoUrl ?? '',
-              },
-              [peerUid]: {
-                uid: peerUid,
-                fullName: peer?.fullName ?? 'OXMI User',
-                username: peer?.username ?? 'user',
-                photoUrl: peer?.photoUrl ?? '',
-              },
+          await setDoc(
+            chatRef,
+            {
+              chatId,
+              participants: [currentUid, peerUid],
+              participantMeta: baseMeta,
+              lastMessage: trimmed,
+              lastMessageId: msgRef.id,
+              lastMessageSenderId: currentUid,
+              lastMessageAt: serverTimestamp(),
+              unreadCounts: { [currentUid]: 0, [peerUid]: 1 },
+              disappearingMode: mode,
             },
-            lastMessage: trimmed,
-            lastMessageId: msgRef.id,
-            lastMessageSenderId: currentUid,
-            lastMessageAt: serverTimestamp(),
-            unreadCounts: { [currentUid]: 0, [peerUid]: 1 },
-            disappearingMode: mode,
-          });
+            { merge: true }
+          );
         }
+      } catch {
+        // Fallback: try creating/merging the chat doc if updateDoc failed (e.g., doc missing remotely)
+        try {
+          await setDoc(
+            chatRef,
+            {
+              chatId,
+              participants: [currentUid, peerUid],
+              participantMeta: baseMeta,
+              lastMessage: trimmed,
+              lastMessageId: msgRef.id,
+              lastMessageSenderId: currentUid,
+              lastMessageAt: serverTimestamp(),
+              unreadCounts: { [currentUid]: 0, [peerUid]: 1 },
+              disappearingMode: mode,
+            },
+            { merge: true }
+          );
+        } catch (chatErr) {
+          try {
+            handleFirestoreError(chatErr, OperationType.WRITE, `chats/${chatId}`);
+          } catch {
+            // logged
+          }
+          // Do not abort yet — attempt writing the message doc directly below in case chat doc rules differ
+        }
+      }
 
-        // Group unread notification for recipient
+      // Step 2: Write the message document itself (critical write)
+      try {
+        await setDoc(msgRef, msgPayload);
+      } catch (err) {
+        try {
+          handleFirestoreError(err, OperationType.WRITE, `chats/${chatId}/messages/${msgRef.id}`);
+        } catch {
+          // logged
+        }
+        throw new Error(friendlyWriteError(err, 'Unable to send message.'));
+      }
+
+      setLocalTyping(chatId, false);
+
+      // Step 3: Best-effort recipient notification (NEVER blocks or rolls back the sent message!)
+      try {
         const notifRef = doc(firestore, 'users', peerUid, 'notifications', `msg_active_${chatId}`);
-        batch.set(
+        await setDoc(
           notifRef,
           {
             type: 'message',
             senderId: currentUid,
-            senderName: me?.fullName ?? 'OXMI User',
+            senderName: me?.fullName ?? auth.currentUser?.displayName ?? 'OXMI User',
             senderUsername: me?.username ?? 'user',
             senderPhotoUrl: me?.photoUrl ?? '',
             chatId,
@@ -1305,11 +1392,25 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
           },
           { merge: true }
         );
-
-        await batch.commit();
-        setLocalTyping(chatId, false);
-      } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, `chats/${chatId}/messages`);
+      } catch {
+        // Fallback: try creating a fresh notification doc without increment() in case rules reject merge/increment
+        try {
+          const fallbackNotifRef = doc(collection(firestore, 'users', peerUid, 'notifications'));
+          await setDoc(fallbackNotifRef, {
+            type: 'message',
+            senderId: currentUid,
+            senderName: me?.fullName ?? auth.currentUser?.displayName ?? 'OXMI User',
+            senderUsername: me?.username ?? 'user',
+            senderPhotoUrl: me?.photoUrl ?? '',
+            chatId,
+            preview: trimmed.slice(0, 120),
+            messageCount: 1,
+            isRead: false,
+            createdAt: serverTimestamp(),
+          });
+        } catch {
+          // Non-fatal — message was already delivered to Firestore
+        }
       }
     },
     [currentUid, db.chats, db.users, setLocalTyping]
@@ -1442,33 +1543,112 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
     async (chatId: string) => {
       if (!currentUid) return;
       const chat = db.chats[chatId];
-      const needsUnreadReset = Boolean(chat && (chat.unreadCounts[currentUid] ?? 0) > 0);
+      const currentUnread = chat?.unreadCounts[currentUid] ?? 0;
       const unreadMsgs = (db.messages[chatId] ?? []).filter(
         (m) => m.senderId !== currentUid && !m.readBy.includes(currentUid)
       );
-      if (!needsUnreadReset && unreadMsgs.length === 0) return;
+      const unreadNotifs = (db.notifications[currentUid] ?? []).filter(
+        (n) => !n.isRead && n.chatId === chatId
+      );
 
-      try {
-        const batch = writeBatch(firestore);
-        if (needsUnreadReset) {
-          batch.update(doc(firestore, 'chats', chatId), {
+      if (currentUnread <= 0 && unreadMsgs.length === 0 && unreadNotifs.length === 0) return;
+
+      // 1) Optimistically clear unread badge & matching notifications immediately in UI
+      setDb((prev) => {
+        const nextChats = { ...prev.chats };
+        if (nextChats[chatId]) {
+          nextChats[chatId] = {
+            ...nextChats[chatId],
+            unreadCounts: { ...nextChats[chatId].unreadCounts, [currentUid]: 0 },
+          };
+        }
+        const nextNotifs = { ...prev.notifications };
+        if (nextNotifs[currentUid]) {
+          nextNotifs[currentUid] = nextNotifs[currentUid].map((n) =>
+            n.chatId === chatId ? { ...n, isRead: true, messageCount: 0 } : n
+          );
+        }
+        return { ...prev, chats: nextChats, notifications: nextNotifs };
+      });
+
+      // 2) Independently reset chat unreadCounts.{currentUid} -> 0
+      if (currentUnread > 0 || chat) {
+        try {
+          await updateDoc(doc(firestore, 'chats', chatId), {
             [`unreadCounts.${currentUid}`]: 0,
           });
+        } catch {
+          try {
+            await setDoc(
+              doc(firestore, 'chats', chatId),
+              { unreadCounts: { [currentUid]: 0 } },
+              { merge: true }
+            );
+          } catch {
+            // Non-fatal
+          }
         }
-        unreadMsgs.slice(-40).forEach((m) => {
-          batch.update(doc(firestore, 'chats', chatId, 'messages', m.id), {
-            readBy: arrayUnion(currentUid),
-            seenAt: serverTimestamp(),
-          });
-        });
-        const notifRef = doc(firestore, 'users', currentUid, 'notifications', `msg_active_${chatId}`);
-        batch.set(notifRef, { isRead: true, messageCount: 0 }, { merge: true });
-        await batch.commit();
-      } catch {
-        // Non-fatal
+      }
+
+      // 3) Independently mark ALL unread message notifications for this chat as read
+      const notifIds = new Set<string>([`msg_active_${chatId}`]);
+      unreadNotifs.forEach((n) => notifIds.add(n.id));
+      await Promise.allSettled(
+        Array.from(notifIds).map((nid) =>
+          updateDoc(doc(firestore, 'users', currentUid, 'notifications', nid), {
+            isRead: true,
+            messageCount: 0,
+          }).catch(() =>
+            nid === `msg_active_${chatId}`
+              ? setDoc(
+                  doc(firestore, 'users', currentUid, 'notifications', nid),
+                  { isRead: true, messageCount: 0 },
+                  { merge: true }
+                )
+              : Promise.resolve()
+          )
+        )
+      );
+
+      // 4) Independently mark individual messages as read (read receipts)
+      if (unreadMsgs.length > 0) {
+        await Promise.allSettled(
+          unreadMsgs.slice(-40).map((m) =>
+            updateDoc(doc(firestore, 'chats', chatId, 'messages', m.id), {
+              readBy: arrayUnion(currentUid),
+              seenAt: serverTimestamp(),
+            }).catch(() =>
+              updateDoc(doc(firestore, 'chats', chatId, 'messages', m.id), {
+                readBy: arrayUnion(currentUid),
+              })
+            )
+          )
+        );
       }
     },
-    [currentUid, db.chats, db.messages]
+    [currentUid, db.chats, db.messages, db.notifications]
+  );
+
+  const clearChatForMe = useCallback(
+    async (chatId: string) => {
+      if (!currentUid) return;
+      const msgs = db.messages[chatId] ?? [];
+      if (msgs.length === 0) return;
+      try {
+        const batch = writeBatch(firestore);
+        msgs.forEach((m) => {
+          if (!m.deletedFor.includes(currentUid)) {
+            batch.update(doc(firestore, 'chats', chatId, 'messages', m.id), {
+              deletedFor: arrayUnion(currentUid),
+            });
+          }
+        });
+        await batch.commit();
+      } catch (err) {
+        throw new Error(friendlyWriteError(err, 'Unable to clear chat.'));
+      }
+    },
+    [currentUid, db.messages]
   );
 
   const flushAfterViewMessages = useCallback(async (chatId: string, viewedIds: string[]) => {
@@ -1514,34 +1694,59 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   const markChatNotificationRead = useCallback(
     async (chatId: string) => {
       if (!currentUid) return;
-      try {
-        await setDoc(
-          doc(firestore, 'users', currentUid, 'notifications', `msg_active_${chatId}`),
-          { isRead: true, messageCount: 0 },
-          { merge: true }
-        );
-      } catch {
-        // Non-fatal
-      }
+      const matching = (db.notifications[currentUid] ?? []).filter(
+        (n) => !n.isRead && n.chatId === chatId
+      );
+      setDb((prev) => {
+        const list = prev.notifications[currentUid];
+        if (!list) return prev;
+        return {
+          ...prev,
+          notifications: {
+            ...prev.notifications,
+            [currentUid]: list.map((n) =>
+              n.chatId === chatId ? { ...n, isRead: true, messageCount: 0 } : n
+            ),
+          },
+        };
+      });
+      const ids = new Set<string>([`msg_active_${chatId}`]);
+      matching.forEach((n) => ids.add(n.id));
+      await Promise.allSettled(
+        Array.from(ids).map((nid) =>
+          updateDoc(doc(firestore, 'users', currentUid, 'notifications', nid), {
+            isRead: true,
+            messageCount: 0,
+          })
+        )
+      );
     },
-    [currentUid]
+    [currentUid, db.notifications]
   );
 
   const markAllNotificationsRead = useCallback(async () => {
     if (!currentUid) return;
     const unread = (db.notifications[currentUid] ?? []).filter((n) => !n.isRead);
     if (unread.length === 0) return;
-    try {
-      const batch = writeBatch(firestore);
-      unread.forEach((n) => {
-        batch.update(doc(firestore, 'users', currentUid, 'notifications', n.id), {
+    setDb((prev) => ({
+      ...prev,
+      notifications: {
+        ...prev.notifications,
+        [currentUid]: (prev.notifications[currentUid] ?? []).map((n) => ({
+          ...n,
           isRead: true,
-        });
-      });
-      await batch.commit();
-    } catch {
-      // Non-fatal
-    }
+          messageCount: 0,
+        })),
+      },
+    }));
+    await Promise.allSettled(
+      unread.map((n) =>
+        updateDoc(doc(firestore, 'users', currentUid, 'notifications', n.id), {
+          isRead: true,
+          messageCount: 0,
+        })
+      )
+    );
   }, [currentUid, db.notifications]);
 
   const value: OxmiContextValue = {
@@ -1594,6 +1799,7 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
     unpinMessage,
     setDisappearingMode,
     markChatRead,
+    clearChatForMe,
     flushAfterViewMessages,
     visibleNotifications,
     markNotificationRead,

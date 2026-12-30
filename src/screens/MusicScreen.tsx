@@ -1063,7 +1063,7 @@ function MusicSettingsView({ onBack }: { onBack: () => void }) {
         </div>
 
         <p className="px-1 text-xs leading-relaxed text-slate-500 dark:text-[#64748B]">
-          Saved tracks remain inside OXMI CHAT. Suggestions use the iTunes Search API, full tracks play via YouTube / Audius with preview fallback, and lyrics load from LRCLIB.
+          Saved tracks remain inside OXMI CHAT. Search, suggestions, and full playback are powered directly by YouTube / YouTube Music with Audius fallback, and lyrics load from LRCLIB.
         </p>
       </div>
     </div>

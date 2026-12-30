@@ -334,6 +334,22 @@ export async function resolveViaAudius(song: MusicSong): Promise<ResolvedTrack |
 }
 
 export async function resolveFullTrack(song: MusicSong): Promise<ResolvedTrack> {
+  // 0) Direct exact match when track came from YouTube search / YouTube home shelf
+  if (song.youtubeVideoId) {
+    return {
+      source: 'youtube',
+      videoId: song.youtubeVideoId,
+      candidates: [
+        {
+          videoId: song.youtubeVideoId,
+          title: song.title,
+          durationSeconds: song.durationSeconds,
+        },
+      ],
+      durationSeconds: song.durationSeconds,
+    };
+  }
+
   loadCache();
   const key = song.id;
   const cached = memoryCache.get(key);

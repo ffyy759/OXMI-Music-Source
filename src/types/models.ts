@@ -158,6 +158,7 @@ export interface MusicSong {
   thumbnailUrl?: string;
   previewUrl?: string;
   explicit?: boolean;
+  youtubeVideoId?: string;
 }
 
 export interface SavedSong {
