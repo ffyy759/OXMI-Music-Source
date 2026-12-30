@@ -160,7 +160,7 @@ jobs:
           retention-days: 30
 
       - name: Publish APK to Public Releases Repository (Optional)
-        if: ${{ vars.RELEASES_REPO != '' && secrets.RELEASES_TOKEN != '' && github.event_name != 'pull_request' }}
+        if: ${{ vars.RELEASES_REPO != '' && github.event_name != 'pull_request' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
@@ -169,6 +169,11 @@ jobs:
           INPUT_FORCE: ${{ github.event.inputs.force_update }}
           INPUT_NOTES: ${{ github.event.inputs.release_notes }}
         run: |
+          if [ -z "$RELEASES_REPO" ] || [ -z "$GH_TOKEN" ]; then
+            echo "RELEASES_REPO or RELEASES_TOKEN not configured — skipping public release publish."
+            exit 0
+          fi
+
           VERSION_NAME="$(grep -E 'versionName\s+"' android/app/build.gradle | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')"
           VERSION_CODE="$(grep -E 'versionCode\s+[0-9]+' android/app/build.gradle | head -n 1 | sed -E 's/.*versionCode\s+([0-9]+).*/\1/')"
           TAG="${INPUT_TAG:-v${VERSION_NAME}}"
