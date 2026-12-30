@@ -1,20 +1,19 @@
 {
-  "latestVersion": "2.0.0",
-  "latestVersionCode": 2,
-  "minSupportedVersion": "2.0.0",
-  "minSupportedVersionCode": 2,
+  "latestVersion": "2.1.0",
+  "latestVersionCode": 3,
+  "minSupportedVersion": "2.1.0",
+  "minSupportedVersionCode": 3,
   "forceUpdate": true,
-  "title": "OXMI CHAT v2.0.0 Available",
+  "title": "OXMI CHAT v2.1.0 Available",
   "releaseDate": "2026-12-30",
   "apkSize": "12 MB",
   "downloadUrl": "https://github.com/ffyy759/OXMI-CHAT-Releases/releases/latest/download/OXMI-CHAT-release.apk",
   "releasePageUrl": "https://github.com/ffyy759/OXMI-CHAT-Releases/releases/latest",
   "changelog": [
-    "Personalized YouTube/Instagram-style For You music recommendations saved locally in one JSON file",
-    "Auto Radio now plays taste-matched songs automatically when your queue ends",
-    "Create playlists with multi-select song picker & bulk '+ Add Songs' inside any playlist",
-    "Expanded Audius fallback search for higher song download success rate",
-    "Custom Sleep Timer (duration + exact clock time with live countdown)"
+    "Fixed update checker with reliable multi-source detection (GitHub Raw, Releases API & Firebase Firestore fallback)",
+    "Full 360-degree spin animation when sliding/tagging a message to reply",
+    "Auto re-checks for updates whenever you reopen or resume the app",
+    "YouTube/Instagram-style For You music recommendations & multi-select playlist creation"
   ],
-  "forceMessage": "Purane versions ab band ho gaye hain. OXMI CHAT use karne ke liye please v2.0.0 download aur install karein."
+  "forceMessage": "Purane versions ab band ho gaye hain. OXMI CHAT use karne ke liye please v2.1.0 download aur install karein."
 }

@@ -59,12 +59,32 @@ function AppShell() {
   );
 
   useEffect(() => {
+    let lastCheckedAt = Date.now();
     void runUpdateCheck(false);
-    const onOnline = () => {
+
+    const checkIfStale = () => {
+      if (Date.now() - lastCheckedAt < 30_000) return;
+      lastCheckedAt = Date.now();
       void runUpdateCheck(false);
     };
+
+    const onOnline = () => {
+      lastCheckedAt = Date.now();
+      void runUpdateCheck(false);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') checkIfStale();
+    };
+    const onFocus = () => checkIfStale();
+
     window.addEventListener('online', onOnline);
-    return () => window.removeEventListener('online', onOnline);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [runUpdateCheck]);
 
   const forceUpdateActive = updateInfo?.mode === 'force';

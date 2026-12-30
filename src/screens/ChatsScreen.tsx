@@ -514,6 +514,7 @@ function SwipeableMessageRow({
   isMine,
   peerUid,
   highlighted,
+  spinning,
   onReply,
   onOpenMenu,
   onJumpTo,
@@ -524,6 +525,7 @@ function SwipeableMessageRow({
   isMine: boolean;
   peerUid: string;
   highlighted: boolean;
+  spinning: boolean;
   onReply: (m: ChatMessage) => void;
   onOpenMenu: (m: ChatMessage) => void;
   onJumpTo: (id: string) => void;
@@ -593,10 +595,12 @@ function SwipeableMessageRow({
       {/* Swipe reply arrow indicator */}
       {dragX > 6 && (
         <div
-          className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-[#60A5FA] transition-opacity"
+          className={`pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 transition-opacity ${
+            dragX >= 56 ? 'text-[#7C3AED] dark:text-[#A78BFA]' : 'text-[#60A5FA]'
+          }`}
           style={{
-            opacity: Math.min(1, dragX / 52),
-            transform: `translateY(-50%) scale(${0.7 + Math.min(0.4, dragX / 150)})`,
+            opacity: Math.min(1, dragX / 48),
+            transform: `translateY(-50%) scale(${0.75 + Math.min(0.35, dragX / 150)}) rotate(${Math.min(360, (dragX / 56) * 360)}deg)`,
           }}
         >
           <Reply className="h-5 w-5" />
@@ -607,12 +611,22 @@ function SwipeableMessageRow({
         className={`flex max-w-full items-center gap-1.5 ${isMine ? 'flex-row-reverse' : 'flex-row'}`}
         style={{
           transform: dragX > 0 ? `translateX(${dragX}px)` : undefined,
-          transition: dragX === 0 ? 'transform 180ms ease-out' : undefined,
+          transition: dragX === 0 ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' : undefined,
         }}
       >
         <div
           onClick={() => !msg.isUnsent && onOpenMenu(msg)}
-          className={`max-w-[82vw] cursor-pointer rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed transition sm:max-w-md ${
+          style={{
+            transform:
+              dragX > 0
+                ? `rotate(${Math.min(360, (dragX / 56) * 360).toFixed(1)}deg) scale(${(1 + Math.min(0.06, dragX / 950)).toFixed(3)})`
+                : undefined,
+            transformOrigin: 'center center',
+            transition: dragX === 0 ? 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)' : undefined,
+          }}
+          className={`max-w-[82vw] cursor-pointer rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed transition-shadow sm:max-w-md ${
+            spinning ? 'oxmi-reply-spin ring-2 ring-[#7C3AED]/70 shadow-lg shadow-[#7C3AED]/25' : ''
+          } ${
             highlighted ? 'ring-2 ring-[#60A5FA]' : ''
           } ${
             msg.isUnsent
@@ -773,6 +787,8 @@ function ChatRoom({
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const [spinningMsgId, setSpinningMsgId] = useState<string | null>(null);
+  const spinTimerRef = useRef<number | null>(null);
   const [sending, setSending] = useState(false);
   const viewedAfterViewRef = useRef<Set<string>>(new Set());
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
@@ -861,6 +877,13 @@ function ChatRoom({
     setEditingMsg(null);
     setReplyTo(msg);
     setEmojiOpen(false);
+    // Retrigger full 360° spin animation cleanly even when replying to the same message again
+    if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
+    setSpinningMsgId(null);
+    window.requestAnimationFrame(() => {
+      setSpinningMsgId(msg.id);
+      spinTimerRef.current = window.setTimeout(() => setSpinningMsgId(null), 650);
+    });
     window.setTimeout(() => inputRef.current?.focus(), 40);
   };
 
@@ -1147,6 +1170,7 @@ function ChatRoom({
                     isMine={isMine}
                     peerUid={peerUid}
                     highlighted={highlightedId === msg.id}
+                    spinning={spinningMsgId === msg.id}
                     currentUid={currentUid}
                     onReply={startReply}
                     onOpenMenu={setActiveMsgMenu}

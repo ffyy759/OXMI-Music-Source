@@ -160,7 +160,7 @@ jobs:
           retention-days: 30
 
       - name: Publish APK to Public Releases Repository (Optional)
-        if: ${{ vars.RELEASES_REPO != '' && github.event_name != 'pull_request' }}
+        if: ${{ github.event_name != 'pull_request' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
@@ -170,7 +170,7 @@ jobs:
           INPUT_NOTES: ${{ github.event.inputs.release_notes }}
         run: |
           if [ -z "$RELEASES_REPO" ] || [ -z "$GH_TOKEN" ]; then
-            echo "RELEASES_REPO or RELEASES_TOKEN not configured — skipping public release publish."
+            echo "::warning::RELEASES_REPO variable or RELEASES_TOKEN secret is not set — skipping public release publish. Old versions will NOT see update warnings until version.json is updated in your public releases repo."
             exit 0
           fi
 
@@ -179,51 +179,73 @@ jobs:
           TAG="${INPUT_TAG:-v${VERSION_NAME}}"
           APK_BYTES="$(wc -c < OXMI-CHAT-release.apk)"
           APK_MB="$(node -e "console.log((Number(process.argv[1]) / (1024*1024)).toFixed(1) + ' MB')" "$APK_BYTES")"
-          FORCE_BOOL="false"
-          if [ "$INPUT_FORCE" = "true" ]; then
-            FORCE_BOOL="true"
-          fi
           DATE_STR="$(date -u +%Y-%m-%d)"
+
+          # Read public/version.json from this repo as the source of truth for forceUpdate/minSupportedVersion/changelog
+          REPO_ROOT="$PWD"
+          META_JSON="$(REPO_ROOT="$REPO_ROOT" INPUT_FORCE="$INPUT_FORCE" INPUT_NOTES="$INPUT_NOTES" V_NAME="$VERSION_NAME" V_CODE="$VERSION_CODE" node -e "
+            const fs = require('fs');
+            const path = require('path');
+            const srcPath = path.join(process.env.REPO_ROOT, 'public', 'version.json');
+            const src = fs.existsSync(srcPath) ? JSON.parse(fs.readFileSync(srcPath, 'utf8')) : {};
+            const inputForce = (process.env.INPUT_FORCE || '').trim();
+            const force = inputForce === 'true' ? true : (inputForce === 'false' ? Boolean(src.forceUpdate) : Boolean(src.forceUpdate));
+            const vCode = Number(process.env.V_CODE || src.latestVersionCode || 1);
+            const vName = process.env.V_NAME || src.latestVersion || '1.0.0';
+            const minCode = force ? vCode : Math.max(1, Number(src.minSupportedVersionCode || 1));
+            const minVer = force ? vName : (src.minSupportedVersion || '1.0.0');
+            const rawNotes = (process.env.INPUT_NOTES || '').trim();
+            const changelog = rawNotes ? rawNotes.split(/\r?\n/).map(s => s.replace(/^[-*•]\s*/, '').trim()).filter(Boolean) : (Array.isArray(src.changelog) ? src.changelog : []);
+            console.log(JSON.stringify({ force, minCode, minVer, changelog, forceMessage: src.forceMessage || 'Purane versions ab band ho gaye hain. OXMI CHAT use karne ke liye please naya version update karein.' }));
+          ")"
+          FORCE_BOOL="$(echo "$META_JSON" | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).force)")"
+          RELEASE_BODY="$(META_JSON="$META_JSON" V_CODE="$VERSION_CODE" TAG="$TAG" node -e "
+            const m = JSON.parse(process.env.META_JSON);
+            const lines = m.changelog.map(c => '- ' + c);
+            if (m.force) lines.unshift('[FORCE_UPDATE]');
+            lines.push('');
+            lines.push('versionCode=' + process.env.V_CODE);
+            lines.push('forceUpdate=' + m.force);
+            console.log(lines.join('\n'));
+          ")"
 
           echo "Publishing $TAG ($VERSION_NAME / build $VERSION_CODE, force=$FORCE_BOOL, $APK_MB) to $RELEASES_REPO"
 
           # Create or update GitHub Release in the public releases repo
           if gh release view "$TAG" --repo "$RELEASES_REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" OXMI-CHAT-release.apk --repo "$RELEASES_REPO" --clobber
+            gh release edit "$TAG" --repo "$RELEASES_REPO" --notes "$RELEASE_BODY" --latest
           else
             gh release create "$TAG" OXMI-CHAT-release.apk \
               --repo "$RELEASES_REPO" \
               --title "OXMI CHAT ${TAG}" \
-              --notes "${INPUT_NOTES:-OXMI CHAT ${TAG} release}" \
+              --notes "$RELEASE_BODY" \
               --latest
           fi
 
           # Update version.json in the public releases repo
           git clone "https://x-access-token:${GH_TOKEN}@github.com/${RELEASES_REPO}.git" "$RUNNER_TEMP/releases-repo"
           cd "$RUNNER_TEMP/releases-repo"
-          V_NAME="$VERSION_NAME" V_CODE="$VERSION_CODE" FORCE_BOOL="$FORCE_BOOL" TAG="$TAG" DATE_STR="$DATE_STR" APK_MB="$APK_MB" node <<'NODE_EOF'
+          META_JSON="$META_JSON" V_NAME="$VERSION_NAME" V_CODE="$VERSION_CODE" TAG="$TAG" DATE_STR="$DATE_STR" APK_MB="$APK_MB" node <<'NODE_EOF'
           const fs = require('fs');
           const path = 'version.json';
           const prev = fs.existsSync(path) ? JSON.parse(fs.readFileSync(path, 'utf8')) : {};
+          const meta = JSON.parse(process.env.META_JSON);
           const vCode = Number(process.env.V_CODE || 1);
-          const force = process.env.FORCE_BOOL === 'true';
-          const rawNotes = (process.env.INPUT_NOTES || '').trim();
-          const changelog = rawNotes
-            ? rawNotes.split(/\r?\n/).map((s) => s.replace(/^[-*•]\s*/, '').trim()).filter(Boolean)
-            : (Array.isArray(prev.changelog) ? prev.changelog : []);
           const next = {
             ...prev,
             latestVersion: process.env.V_NAME,
             latestVersionCode: vCode,
-            minSupportedVersion: force ? process.env.V_NAME : (prev.minSupportedVersion || '1.0.0'),
-            minSupportedVersionCode: force ? vCode : Math.max(1, Number(prev.minSupportedVersionCode || 1)),
-            forceUpdate: force,
+            minSupportedVersion: meta.minVer,
+            minSupportedVersionCode: meta.minCode,
+            forceUpdate: meta.force,
             title: 'OXMI CHAT ' + process.env.TAG + ' Available',
             releaseDate: process.env.DATE_STR,
             apkSize: process.env.APK_MB,
             downloadUrl: 'https://github.com/' + process.env.RELEASES_REPO + '/releases/latest/download/OXMI-CHAT-release.apk',
             releasePageUrl: 'https://github.com/' + process.env.RELEASES_REPO + '/releases/latest',
-            changelog,
+            changelog: meta.changelog,
+            forceMessage: meta.forceMessage,
           };
           fs.writeFileSync(path, JSON.stringify(next, null, 2) + '\n');
           NODE_EOF
@@ -231,6 +253,6 @@ jobs:
           git config user.email "release-bot@users.noreply.github.com"
           git add version.json
           if ! git diff --cached --quiet; then
-            git commit -m "chore: update version.json for ${TAG}"
+            git commit -m "chore: update version.json for ${TAG} (force=${FORCE_BOOL})"
             git push origin HEAD
           fi

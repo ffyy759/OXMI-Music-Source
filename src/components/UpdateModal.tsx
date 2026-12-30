@@ -100,7 +100,7 @@ export function UpdateModal({
           {/* Version pill comparison */}
           <div className="mt-3 inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-bold dark:border-[#24304A] dark:bg-[#151D30]">
             <span className="tabular-nums text-slate-500 dark:text-[#94A3B8]">
-              v{current.versionName}
+              v{current.versionName} (#{current.versionCode})
             </span>
             <ArrowRight className="h-3.5 w-3.5 text-[#60A5FA]" />
             <span
@@ -108,7 +108,7 @@ export function UpdateModal({
                 isForce ? 'text-red-500 dark:text-red-400' : 'text-[#7C3AED] dark:text-[#60A5FA]'
               }`}
             >
-              v{manifest.latestVersion}
+              v{manifest.latestVersion} (#{manifest.latestVersionCode})
             </span>
           </div>
 

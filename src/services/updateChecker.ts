@@ -1,10 +1,13 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { doc, getDocFromServer } from 'firebase/firestore';
 import {
   APP_VERSION,
   APP_VERSION_CODE,
   DEFAULT_RELEASES_PAGE_URL,
+  DEFAULT_RELEASES_REPO,
   DEFAULT_UPDATE_MANIFEST_URL,
 } from '../config/appVersion';
+import { db } from './firebase';
 
 export interface InstalledAppVersion {
   versionName: string;
@@ -35,6 +38,7 @@ export interface UpdateCheckResult {
   manifest: UpdateManifest;
   checkedAt: number;
   fromCache: boolean;
+  source?: 'github_raw' | 'firestore' | 'github_release' | 'server' | 'cache';
 }
 
 const UPDATE_CACHE_KEY = 'oxmi_update_cache_v1';
@@ -44,15 +48,14 @@ interface OxmiUpdateNativePlugin {
   openExternalUrl: (opts: { url: string }) => Promise<{ opened?: boolean }>;
 }
 
-function getNativePlugin(): OxmiUpdateNativePlugin | null {
+// Properly register the native plugin via Capacitor 8 API (reliable across all Android WebViews)
+const OxmiMusicNative = registerPlugin<OxmiUpdateNativePlugin>('OxmiMusic');
+
+function hasNativePlugin(): boolean {
   try {
-    if (!Capacitor.isNativePlatform()) return null;
-    const cap = (window as unknown as {
-      Capacitor?: { Plugins?: { OxmiMusic?: OxmiUpdateNativePlugin } };
-    }).Capacitor;
-    return cap?.Plugins?.OxmiMusic ?? null;
+    return Capacitor.isNativePlatform();
   } catch {
-    return null;
+    return false;
   }
 }
 
@@ -100,16 +103,17 @@ export function compareSemver(a: string, b: string): number {
 }
 
 export async function getInstalledAppVersion(): Promise<InstalledAppVersion> {
-  const plugin = getNativePlugin();
-  if (plugin) {
+  if (hasNativePlugin()) {
     try {
-      const info = await plugin.getAppVersion();
-      const name = typeof info.versionName === 'string' && info.versionName.trim()
-        ? info.versionName.trim()
-        : APP_VERSION;
-      const code = Number.isFinite(Number(info.versionCode)) && Number(info.versionCode) > 0
-        ? Math.floor(Number(info.versionCode))
-        : APP_VERSION_CODE;
+      const info = await OxmiMusicNative.getAppVersion();
+      const name =
+        typeof info?.versionName === 'string' && info.versionName.trim()
+          ? info.versionName.trim()
+          : APP_VERSION;
+      const code =
+        Number.isFinite(Number(info?.versionCode)) && Number(info?.versionCode) > 0
+          ? Math.floor(Number(info.versionCode))
+          : APP_VERSION_CODE;
       return { versionName: name, versionCode: code, isNativeAndroid: true };
     } catch {
       // fall through to JS constants
@@ -118,42 +122,56 @@ export async function getInstalledAppVersion(): Promise<InstalledAppVersion> {
   return {
     versionName: APP_VERSION,
     versionCode: APP_VERSION_CODE,
-    isNativeAndroid: Capacitor.isNativePlatform(),
+    isNativeAndroid: hasNativePlugin(),
   };
 }
 
-function normalizeManifest(raw: unknown): UpdateManifest | null {
+export function normalizeManifest(raw: unknown): UpdateManifest | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
 
   const latestVersion =
     typeof obj.latestVersion === 'string' && obj.latestVersion.trim()
-      ? obj.latestVersion.trim()
+      ? obj.latestVersion.trim().replace(/^v/i, '')
       : '';
-  const latestVersionCode = Number(obj.latestVersionCode ?? 0);
+  const latestVersionCode = Number(obj.latestVersionCode ?? obj.versionCode ?? 0);
   if (!latestVersion && (!Number.isFinite(latestVersionCode) || latestVersionCode <= 0)) {
     return null;
   }
 
   const minSupportedVersion =
     typeof obj.minSupportedVersion === 'string' && obj.minSupportedVersion.trim()
-      ? obj.minSupportedVersion.trim()
-      : '1.0.0';
-  const minSupportedVersionCodeRaw = Number(obj.minSupportedVersionCode ?? 0);
+      ? obj.minSupportedVersion.trim().replace(/^v/i, '')
+      : typeof obj.minimumSupportedVersion === 'string' && obj.minimumSupportedVersion.trim()
+        ? obj.minimumSupportedVersion.trim().replace(/^v/i, '')
+        : '1.0.0';
+
+  const minSupportedVersionCodeRaw = Number(
+    obj.minSupportedVersionCode ?? obj.minimumSupportedVersionCode ?? 0
+  );
   const minSupportedVersionCode =
     Number.isFinite(minSupportedVersionCodeRaw) && minSupportedVersionCodeRaw > 0
       ? Math.floor(minSupportedVersionCodeRaw)
       : 1;
 
+  const forceUpdate = Boolean(obj.forceUpdate ?? obj.force_update ?? false);
+
   const safeReleasePage = sanitizeExternalUrl(obj.releasePageUrl, DEFAULT_RELEASES_PAGE_URL);
   const safeDownloadUrl = sanitizeExternalUrl(obj.downloadUrl, safeReleasePage);
 
-  const changelog = Array.isArray(obj.changelog)
-    ? obj.changelog
-        .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-        .map((s) => s.trim())
-        .slice(0, 12)
-    : [];
+  let changelog: string[] = [];
+  if (Array.isArray(obj.changelog)) {
+    changelog = obj.changelog
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .map((s) => s.trim())
+      .slice(0, 12);
+  } else if (typeof obj.releaseNotes === 'string' && obj.releaseNotes.trim()) {
+    changelog = obj.releaseNotes
+      .split(/\r?\n/)
+      .map((s) => s.replace(/^[-*•]\s*/, '').trim())
+      .filter(Boolean)
+      .slice(0, 12);
+  }
 
   return {
     latestVersion: latestVersion || APP_VERSION,
@@ -163,7 +181,7 @@ function normalizeManifest(raw: unknown): UpdateManifest | null {
         : APP_VERSION_CODE,
     minSupportedVersion,
     minSupportedVersionCode,
-    forceUpdate: Boolean(obj.forceUpdate),
+    forceUpdate,
     title:
       typeof obj.title === 'string' && obj.title.trim()
         ? obj.title.trim()
@@ -176,8 +194,71 @@ function normalizeManifest(raw: unknown): UpdateManifest | null {
     forceMessage:
       typeof obj.forceMessage === 'string' && obj.forceMessage.trim()
         ? obj.forceMessage.trim()
-        : 'This version is no longer supported. Please update to the latest version to continue using OXMI CHAT.',
+        : 'Purane versions ab band ho gaye hain. OXMI CHAT use karne ke liye please naya version update karein.',
   };
+}
+
+export function normalizeGithubRelease(raw: unknown): UpdateManifest | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const tagName = typeof obj.tag_name === 'string' ? obj.tag_name.trim() : '';
+  if (!tagName) return null;
+
+  const latestVersion = tagName.replace(/^v/i, '').trim();
+  if (!/^\d+(\.\d+){0,2}/.test(latestVersion)) return null;
+
+  const body = typeof obj.body === 'string' ? obj.body : '';
+  const isForce =
+    /\[FORCE_UPDATE\]/i.test(body) ||
+    /forceUpdate\s*[:=]\s*true/i.test(body) ||
+    /\bREQUIRED\s+UPDATE\b/i.test(body) ||
+    /\bUPDATE\s+REQUIRED\b/i.test(body);
+
+  const codeMatch = body.match(/versionCode\s*[:=]\s*(\d+)/i);
+  const parsedCode = codeMatch ? Number.parseInt(codeMatch[1], 10) : 0;
+
+  let downloadUrl = DEFAULT_RELEASES_PAGE_URL;
+  let apkSize: string | undefined;
+  if (Array.isArray(obj.assets)) {
+    const apk = obj.assets.find(
+      (a): a is Record<string, unknown> =>
+        Boolean(a) &&
+        typeof a === 'object' &&
+        typeof (a as Record<string, unknown>).name === 'string' &&
+        String((a as Record<string, unknown>).name).toLowerCase().endsWith('.apk')
+    );
+    if (apk && typeof apk.browser_download_url === 'string') {
+      downloadUrl = apk.browser_download_url;
+    }
+    if (apk && typeof apk.size === 'number' && apk.size > 0) {
+      apkSize = `${(apk.size / (1024 * 1024)).toFixed(1)} MB`;
+    }
+  }
+
+  const releasePageUrl = sanitizeExternalUrl(obj.html_url, DEFAULT_RELEASES_PAGE_URL);
+  const changelog = body
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^[-*•#>\s]+/, '').trim())
+    .filter((line) => line.length > 0 && !/^\[FORCE_UPDATE\]$/i.test(line) && !/^versionCode\s*[:=]/i.test(line) && !/^forceUpdate\s*[:=]/i.test(line))
+    .slice(0, 10);
+
+  return normalizeManifest({
+    latestVersion,
+    latestVersionCode: parsedCode > 0 ? parsedCode : undefined,
+    minSupportedVersion: isForce ? latestVersion : '1.0.0',
+    minSupportedVersionCode: isForce && parsedCode > 0 ? parsedCode : 1,
+    forceUpdate: isForce,
+    title:
+      typeof obj.name === 'string' && obj.name.trim()
+        ? obj.name.trim()
+        : `OXMI CHAT v${latestVersion} Available`,
+    releaseDate:
+      typeof obj.published_at === 'string' ? obj.published_at.slice(0, 10) : undefined,
+    apkSize,
+    downloadUrl,
+    releasePageUrl,
+    changelog,
+  });
 }
 
 export function evaluateUpdate(
@@ -225,7 +306,7 @@ function writeCachedManifest(manifest: UpdateManifest, checkedAt: number): void 
   }
 }
 
-async function fetchJsonWithTimeout(url: string, timeoutMs = 5500): Promise<unknown | null> {
+async function fetchJsonWithTimeout(url: string, timeoutMs = 6000): Promise<unknown | null> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -243,10 +324,41 @@ async function fetchJsonWithTimeout(url: string, timeoutMs = 5500): Promise<unkn
   }
 }
 
+async function fetchFirestoreManifest(timeoutMs = 5000): Promise<UpdateManifest | null> {
+  try {
+    const result = await Promise.race([
+      getDocFromServer(doc(db, 'app_config', 'version')),
+      new Promise<null>((resolve) => window.setTimeout(() => resolve(null), timeoutMs)),
+    ]);
+    if (!result || !result.exists()) return null;
+    return normalizeManifest(result.data());
+  } catch {
+    return null;
+  }
+}
+
 function isStandaloneLocalCapacitor(): boolean {
-  if (!Capacitor.isNativePlatform()) return false;
+  if (!hasNativePlugin()) return false;
   const host = window.location.hostname;
   return host === 'localhost' || host === '127.0.0.1';
+}
+
+function pickBestManifest(
+  entries: Array<{ manifest: UpdateManifest; source: UpdateCheckResult['source'] }>
+): { manifest: UpdateManifest; source: UpdateCheckResult['source'] } | null {
+  if (entries.length === 0) return null;
+  entries.sort((a, b) => {
+    const codeDiff = b.manifest.latestVersionCode - a.manifest.latestVersionCode;
+    if (codeDiff !== 0) return codeDiff;
+    const semverDiff = compareSemver(b.manifest.latestVersion, a.manifest.latestVersion);
+    if (semverDiff !== 0) return semverDiff;
+    // On identical version, prefer the stricter forceUpdate / higher minSupportedVersionCode
+    if (a.manifest.forceUpdate !== b.manifest.forceUpdate) {
+      return b.manifest.forceUpdate ? 1 : -1;
+    }
+    return b.manifest.minSupportedVersionCode - a.manifest.minSupportedVersionCode;
+  });
+  return entries[0];
 }
 
 export async function checkForAppUpdate(): Promise<UpdateCheckResult | null> {
@@ -265,6 +377,7 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult | null> {
         manifest: cached.manifest,
         checkedAt: cached.checkedAt,
         fromCache: true,
+        source: 'cache',
       };
     }
     return null;
@@ -272,31 +385,61 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult | null> {
 
   const cacheBust = `t=${Date.now()}`;
   const sep = DEFAULT_UPDATE_MANIFEST_URL.includes('?') ? '&' : '?';
-  const candidates: string[] = [`${DEFAULT_UPDATE_MANIFEST_URL}${sep}${cacheBust}`];
+  const rawMainUrl = `${DEFAULT_UPDATE_MANIFEST_URL}${sep}${cacheBust}`;
+  const rawMasterUrl = `https://raw.githubusercontent.com/${DEFAULT_RELEASES_REPO}/master/version.json?${cacheBust}`;
+  const ghLatestReleaseUrl = `https://api.github.com/repos/${DEFAULT_RELEASES_REPO}/releases/latest?${cacheBust}`;
 
-  // Fallback to backend route on web preview (useful before the public releases repo exists)
+  const collected: Array<{ manifest: UpdateManifest; source: UpdateCheckResult['source'] }> = [];
+
+  // Query live sources in parallel so a single 404/cache miss never blocks update warnings
+  const checks: Array<Promise<void>> = [
+    fetchJsonWithTimeout(rawMainUrl).then((raw) => {
+      const m = normalizeManifest(raw);
+      if (m) collected.push({ manifest: m, source: 'github_raw' });
+    }),
+    fetchFirestoreManifest().then((m) => {
+      if (m) collected.push({ manifest: m, source: 'firestore' });
+    }),
+    fetchJsonWithTimeout(ghLatestReleaseUrl).then((raw) => {
+      const m = normalizeGithubRelease(raw);
+      if (m) collected.push({ manifest: m, source: 'github_release' });
+    }),
+  ];
+
   if (!isStandaloneLocalCapacitor()) {
-    candidates.push(`/api/app/version?${cacheBust}`);
+    checks.push(
+      fetchJsonWithTimeout(`/api/app/version?${cacheBust}`).then((raw) => {
+        const m = normalizeManifest(raw);
+        if (m) collected.push({ manifest: m, source: 'server' });
+      })
+    );
   }
 
-  for (const url of candidates) {
-    const raw = await fetchJsonWithTimeout(url);
-    const manifest = normalizeManifest(raw);
-    if (!manifest) continue;
+  await Promise.allSettled(checks);
 
+  // If primary main branch failed and no GitHub raw found yet, also try master branch
+  if (!collected.some((c) => c.source === 'github_raw')) {
+    const masterRaw = await fetchJsonWithTimeout(rawMasterUrl);
+    const masterManifest = normalizeManifest(masterRaw);
+    if (masterManifest) collected.push({ manifest: masterManifest, source: 'github_raw' });
+  }
+
+  const best = pickBestManifest(collected);
+  if (best) {
     const checkedAt = Date.now();
-    writeCachedManifest(manifest, checkedAt);
-    const mode = evaluateUpdate(current, manifest);
+    writeCachedManifest(best.manifest, checkedAt);
+    const mode = evaluateUpdate(current, best.manifest);
     return {
       mode,
       current,
-      manifest,
+      manifest: best.manifest,
       checkedAt,
       fromCache: false,
+      source: best.source,
     };
   }
 
-  // Network failed to reach remote manifest — preserve cached force block if active
+  // Network failed to reach any remote manifest — preserve cached force block if active
   const cached = readCachedManifest();
   if (cached) {
     const mode = evaluateUpdate(current, cached.manifest);
@@ -307,6 +450,7 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult | null> {
         manifest: cached.manifest,
         checkedAt: cached.checkedAt,
         fromCache: true,
+        source: 'cache',
       };
     }
   }
@@ -316,10 +460,9 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult | null> {
 
 export async function openUpdateDownload(url: string): Promise<boolean> {
   const safeUrl = sanitizeExternalUrl(url, DEFAULT_RELEASES_PAGE_URL);
-  const plugin = getNativePlugin();
-  if (plugin) {
+  if (hasNativePlugin()) {
     try {
-      await plugin.openExternalUrl({ url: safeUrl });
+      await OxmiMusicNative.openExternalUrl({ url: safeUrl });
       return true;
     } catch {
       return false;

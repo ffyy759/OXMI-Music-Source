@@ -278,12 +278,34 @@ button, a {
   animation-duration: 0.78s;
 }
 
+@keyframes oxmiReplyFullSpin {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  45% {
+    transform: rotate(195deg) scale(1.06);
+  }
+  80% {
+    transform: rotate(372deg) scale(1.02);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+.oxmi-reply-spin {
+  animation: oxmiReplyFullSpin 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center center;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .oxmi-lyrics-aurora-a,
   .oxmi-lyrics-aurora-b,
   .oxmi-lyrics-active-shimmer,
   .oxmi-lyrics-line-pop,
-  .oxmi-eq-bar {
+  .oxmi-eq-bar,
+  .oxmi-reply-spin {
     animation: none;
   }
   .oxmi-lyrics-active-shimmer {
@@ -291,4 +313,5 @@ button, a {
     background: none;
   }
 }
+
 

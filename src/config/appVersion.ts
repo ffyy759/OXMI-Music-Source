@@ -6,8 +6,8 @@
  * On Android APK builds, OxmiMusicPlugin.getAppVersion() overrides these with
  * the real installed PackageInfo values automatically.
  */
-export const APP_VERSION = '2.0.0';
-export const APP_VERSION_CODE = 2;
+export const APP_VERSION = '2.1.0';
+export const APP_VERSION_CODE = 3;
 
 /**
  * Separate PUBLIC repository used ONLY for APK releases and version.json,
