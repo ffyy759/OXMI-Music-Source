@@ -2026,7 +2026,7 @@ function requireReactDom_production_min() {
     return "object" === typeof a && "data" in a ? a.data : null;
   }
   var ie2 = false;
-  function je2(a, b2) {
+  function je(a, b2) {
     switch (a) {
       case "compositionend":
         return he(b2);
@@ -2211,12 +2211,12 @@ function requireReactDom_production_min() {
     c["Moz" + a] = "moz" + b2;
     return c;
   }
-  var We2 = { animationend: Ve("Animation", "AnimationEnd"), animationiteration: Ve("Animation", "AnimationIteration"), animationstart: Ve("Animation", "AnimationStart"), transitionend: Ve("Transition", "TransitionEnd") }, Xe2 = {}, Ye2 = {};
-  ia && (Ye2 = document.createElement("div").style, "AnimationEvent" in window || (delete We2.animationend.animation, delete We2.animationiteration.animation, delete We2.animationstart.animation), "TransitionEvent" in window || delete We2.transitionend.transition);
+  var We = { animationend: Ve("Animation", "AnimationEnd"), animationiteration: Ve("Animation", "AnimationIteration"), animationstart: Ve("Animation", "AnimationStart"), transitionend: Ve("Transition", "TransitionEnd") }, Xe2 = {}, Ye2 = {};
+  ia && (Ye2 = document.createElement("div").style, "AnimationEvent" in window || (delete We.animationend.animation, delete We.animationiteration.animation, delete We.animationstart.animation), "TransitionEvent" in window || delete We.transitionend.transition);
   function Ze(a) {
     if (Xe2[a]) return Xe2[a];
-    if (!We2[a]) return a;
-    var b2 = We2[a], c;
+    if (!We[a]) return a;
+    var b2 = We[a], c;
     for (c in b2) if (b2.hasOwnProperty(c) && c in Ye2) return Xe2[a] = b2[c];
     return a;
   }
@@ -2543,7 +2543,7 @@ function requireReactDom_production_min() {
         }
         else ie2 ? ge2(a, c) && (ba = "onCompositionEnd") : "keydown" === a && 229 === c.keyCode && (ba = "onCompositionStart");
         ba && (de2 && "ko" !== c.locale && (ie2 || "onCompositionStart" !== ba ? "onCompositionEnd" === ba && ie2 && ($a = nd()) : (kd = e3, ld = "value" in kd ? kd.value : kd.textContent, ie2 = true)), xa = oe2(d2, ba), 0 < xa.length && (ba = new Ld(ba, a, null, c, e3), g3.push({ event: ba, listeners: xa }), $a ? ba.data = $a : ($a = he(c), null !== $a && (ba.data = $a))));
-        if ($a = ce2 ? je2(a, c) : ke2(a, c)) d2 = oe2(d2, "onBeforeInput"), 0 < d2.length && (e3 = new Ld("onBeforeInput", "beforeinput", null, c, e3), g3.push({ event: e3, listeners: d2 }), e3.data = $a);
+        if ($a = ce2 ? je(a, c) : ke2(a, c)) d2 = oe2(d2, "onBeforeInput"), 0 < d2.length && (e3 = new Ld("onBeforeInput", "beforeinput", null, c, e3), g3.push({ event: e3, listeners: d2 }), e3.data = $a);
       }
       se(g3, b2);
     });
@@ -7522,6 +7522,18 @@ const MapPin = createLucideIcon("MapPin", [
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
+const Maximize2 = createLucideIcon("Maximize2", [
+  ["polyline", { points: "15 3 21 3 21 9", key: "mznyad" }],
+  ["polyline", { points: "9 21 3 21 3 15", key: "1avn1i" }],
+  ["line", { x1: "21", x2: "14", y1: "3", y2: "10", key: "ota7mn" }],
+  ["line", { x1: "3", x2: "10", y1: "21", y2: "14", key: "1atl0r" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
 const MessageSquare = createLucideIcon("MessageSquare", [
   ["path", { d: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", key: "1lielz" }]
 ]);
@@ -7547,6 +7559,18 @@ const MicVocal = createLucideIcon("MicVocal", [
     }
   ],
   ["circle", { cx: "16", cy: "7", r: "5", key: "d08jfb" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const Minimize2 = createLucideIcon("Minimize2", [
+  ["polyline", { points: "4 14 10 14 10 20", key: "11kfnr" }],
+  ["polyline", { points: "20 10 14 10 14 4", key: "rlmsce" }],
+  ["line", { x1: "14", x2: "21", y1: "10", y2: "3", key: "o5lafz" }],
+  ["line", { x1: "3", x2: "10", y1: "21", y2: "14", key: "1atl0r" }]
 ]);
 /**
  * @license lucide-react v0.469.0 - ISC
@@ -8599,25 +8623,115 @@ async function fetchHomeMusicSections() {
     { title: "Featured Tracks", songs: FALLBACK_SONGS.slice(2) }
   ];
 }
-async function fetchLyrics(song) {
-  var _a2, _b2;
-  try {
-    const params = new URLSearchParams({
-      track_name: song.title,
-      artist_name: song.artist
-    });
-    if (song.durationSeconds) {
-      params.set("duration", String(song.durationSeconds));
+function cleanTitleForLyrics(rawTitle) {
+  const withoutBrackets = rawTitle.replace(/\([^)]*(official|video|audio|lyric|lyrical|full|song|4k|hd|mv|remaster|visualizer|music|version|ost|from|ft\.?|feat\.?|prod\.?)[^)]*\)/gi, " ").replace(/\[[^\]]*(official|video|audio|lyric|lyrical|full|song|4k|hd|mv|remaster|visualizer|music|version|ost|from|ft\.?|feat\.?|prod\.?)[^\]]*\]/gi, " ");
+  const pipeParts = withoutBrackets.split("|").map((p2) => p2.trim()).filter(Boolean);
+  let main = pipeParts[0] ?? withoutBrackets;
+  let altArtist = "";
+  if (pipeParts.length > 1) {
+    for (const part of pipeParts.slice(1)) {
+      if (/\b(t-series|sony|zee|yrf|saregama|tips|vevo|records|4k|hd|full|official|video|audio|lyrics|lyrical|song|movie|film|music)\b/i.test(part)) {
+        continue;
+      }
+      if (part.length >= 3 && part.length <= 42) {
+        altArtist = part.replace(/\b(ft\.?|feat\.?)\b.*/i, "").trim();
+        break;
+      }
     }
-    const res = await fetch(`https://lrclib.net/api/get?${params.toString()}`);
-    if (!res.ok) return null;
-    const data = await res.json();
-    const synced = ((_a2 = data.syncedLyrics) == null ? void 0 : _a2.trim()) ?? "";
-    const plain = ((_b2 = data.plainLyrics) == null ? void 0 : _b2.trim()) ?? "";
-    return synced || plain || null;
-  } catch {
-    return null;
   }
+  const dashParts = main.split(/\s+[-–—]\s+/).map((p2) => p2.trim()).filter(Boolean);
+  if (dashParts.length >= 2) {
+    const first = dashParts[0];
+    const second = dashParts[1];
+    main = first;
+    if (!altArtist && second.length <= 36) altArtist = second;
+  }
+  const cleaned = main.replace(/\b(official|music|video|audio|lyric|lyrical|full song|full video|4k|8k|hd|mv|remastered|visualizer|hd video|song|lyrics|new song)\b/gi, " ").replace(/["'“”`]+/g, "").replace(/\s+/g, " ").trim();
+  return {
+    title: cleaned || rawTitle.replace(/[|]/g, " ").trim(),
+    altArtist
+  };
+}
+function cleanArtistForLyrics(rawArtist) {
+  return rawArtist.replace(/\s*-\s*topic$/i, "").replace(/\b(official|vevo|music|india|records|entertainment|films|productions|studio|studios|channel|t-series|sony music|zee music|yrf|saregama|tips)\b/gi, "").replace(/\s+/g, " ").trim();
+}
+function pickBestLrcMatch(records, cleanTitle, expectedSec) {
+  var _a2;
+  if (!Array.isArray(records) || records.length === 0) return null;
+  const target = cleanTitle.toLowerCase();
+  const scored = records.map((rec) => {
+    var _a3, _b2;
+    const synced = ((_a3 = rec.syncedLyrics) == null ? void 0 : _a3.trim()) ?? "";
+    const plain = ((_b2 = rec.plainLyrics) == null ? void 0 : _b2.trim()) ?? "";
+    if (!synced && !plain) return null;
+    let score = synced ? 50 : 15;
+    const rn2 = (rec.trackName ?? "").toLowerCase();
+    if (rn2 === target) score += 40;
+    else if (rn2.includes(target) || target.includes(rn2)) score += 22;
+    if (expectedSec && rec.duration && expectedSec > 30) {
+      const diff = Math.abs(rec.duration - expectedSec);
+      if (diff <= 8) score += 20;
+      else if (diff <= 25) score += 10;
+      else if (diff > 90) score -= 18;
+    }
+    return { text: synced || plain, score };
+  }).filter((x2) => x2 !== null).sort((a, b2) => b2.score - a.score);
+  return ((_a2 = scored[0]) == null ? void 0 : _a2.text) ?? null;
+}
+async function fetchLyrics(song) {
+  var _a2, _b2, _c2;
+  const { title: cleanTitle, altArtist } = cleanTitleForLyrics(song.title);
+  const cleanArtist = cleanArtistForLyrics(song.artist) || altArtist;
+  if (cleanTitle && cleanArtist) {
+    try {
+      const params = new URLSearchParams({
+        track_name: cleanTitle,
+        artist_name: cleanArtist
+      });
+      if (song.durationSeconds) params.set("duration", String(song.durationSeconds));
+      const res = await fetch(`https://lrclib.net/api/get?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        const hit = ((_a2 = data.syncedLyrics) == null ? void 0 : _a2.trim()) || ((_b2 = data.plainLyrics) == null ? void 0 : _b2.trim());
+        if (hit) return hit;
+      }
+    } catch {
+    }
+  }
+  const queries = Array.from(
+    new Set(
+      [
+        `${cleanTitle} ${altArtist}`.trim(),
+        `${cleanTitle} ${cleanArtist}`.trim(),
+        cleanTitle
+      ].filter((q) => q.length >= 2)
+    )
+  );
+  for (const q of queries) {
+    try {
+      const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`);
+      if (!res.ok) continue;
+      const list = await res.json();
+      const best = pickBestLrcMatch(list, cleanTitle, song.durationSeconds);
+      if (best) return best;
+    } catch {
+    }
+  }
+  const ovhArtist = altArtist || cleanArtist;
+  if (cleanTitle && ovhArtist) {
+    try {
+      const res = await fetch(
+        `https://api.lyrics.ovh/v1/${encodeURIComponent(ovhArtist)}/${encodeURIComponent(cleanTitle)}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const txt = (_c2 = data.lyrics) == null ? void 0 : _c2.trim();
+        if (txt) return txt;
+      }
+    } catch {
+    }
+  }
+  return null;
 }
 function parseLyrics(raw) {
   const pattern = /^\[(\d+):(\d{1,2})(?:[.:](\d{1,3}))?\]\s*(.*)$/;
@@ -34409,23 +34523,6 @@ function __PRIVATE_toMutationDocument(e2, t, n) {
     fields: n.value.mapValue.fields
   };
 }
-function __PRIVATE_fromBatchGetDocumentsResponse(e2, t) {
-  return "found" in t ? (function __PRIVATE_fromFound(e3, t2) {
-    __PRIVATE_hardAssert(!!t2.found, 43571), t2.found.name, t2.found.updateTime;
-    const n = fromName(e3, t2.found.name), r = __PRIVATE_fromVersion(t2.found.updateTime), i2 = t2.found.createTime ? __PRIVATE_fromVersion(t2.found.createTime) : SnapshotVersion.min(), s = new ae({
-      mapValue: {
-        fields: t2.found.fields
-      }
-    });
-    return MutableDocument.newFoundDocument(n, r, i2, s);
-  })(e2, t) : "missing" in t ? (function __PRIVATE_fromMissing(e3, t2) {
-    __PRIVATE_hardAssert(!!t2.missing, 3894), __PRIVATE_hardAssert(!!t2.readTime, 22933);
-    const n = fromName(e3, t2.missing), r = __PRIVATE_fromVersion(t2.readTime);
-    return MutableDocument.newNoDocument(n, r);
-  })(e2, t) : ke(7234, {
-    result: t
-  });
-}
 function __PRIVATE_fromWatchChange(e2, t) {
   let n;
   if ("targetChange" in t) {
@@ -46111,190 +46208,6 @@ Se.provider = {
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-let Transaction$1 = class Transaction {
-  constructor(e2) {
-    this.datastore = e2, // The version of each document that was read during this transaction.
-    this.readVersions = /* @__PURE__ */ new Map(), this.mutations = [], this.committed = false, /**
-     * A deferred usage error that occurred previously in this transaction that
-     * will cause the transaction to fail once it actually commits.
-     */
-    this.lastTransactionError = null, /**
-     * Set of documents that have been written in the transaction.
-     *
-     * When there's more than one write to the same key in a transaction, any
-     * writes after the first are handled differently.
-     */
-    this.writtenDocs = /* @__PURE__ */ new Set();
-  }
-  async lookup(e2) {
-    if (this.ensureCommitNotCalled(), this.mutations.length > 0) throw this.lastTransactionError = new J(K.INVALID_ARGUMENT, "Firestore transactions require all reads to be executed before all writes."), this.lastTransactionError;
-    const t = await (async function __PRIVATE_invokeBatchGetDocumentsRpc(e3, t2) {
-      const n = __PRIVATE_debugCast(e3), r = {
-        documents: t2.map((e4) => __PRIVATE_toName(n.serializer, e4))
-      }, i2 = await n.fn("BatchGetDocuments", n.serializer.databaseId, be.emptyPath(), r, t2.length), s = /* @__PURE__ */ new Map();
-      i2.forEach((e4) => {
-        const t3 = __PRIVATE_fromBatchGetDocumentsResponse(n.serializer, e4);
-        s.set(t3.key.toString(), t3);
-      });
-      const _2 = [];
-      return t2.forEach((e4) => {
-        const t3 = s.get(e4.toString());
-        __PRIVATE_hardAssert(!!t3, 55234, {
-          key: e4
-        }), _2.push(t3);
-      }), _2;
-    })(this.datastore, e2);
-    return t.forEach((e3) => this.recordVersion(e3)), t;
-  }
-  set(e2, t) {
-    this.write(t.toMutation(e2, this.precondition(e2))), this.writtenDocs.add(e2.toString());
-  }
-  update(e2, t) {
-    try {
-      this.write(t.toMutation(e2, this.preconditionForUpdate(e2)));
-    } catch (e3) {
-      this.lastTransactionError = e3;
-    }
-    this.writtenDocs.add(e2.toString());
-  }
-  delete(e2) {
-    this.write(new $e(e2, this.precondition(e2))), this.writtenDocs.add(e2.toString());
-  }
-  async commit() {
-    if (this.ensureCommitNotCalled(), this.lastTransactionError) throw this.lastTransactionError;
-    const e2 = this.readVersions;
-    this.mutations.forEach((t) => {
-      e2.delete(t.key.toString());
-    }), // For each document that was read but not written to, we want to perform
-    // a `verify` operation.
-    e2.forEach((e3, t) => {
-      const n = Ee.fromPath(t);
-      this.mutations.push(new __PRIVATE_VerifyMutation(n, this.precondition(n)));
-    }), await (async function __PRIVATE_invokeCommitRpc(e3, t) {
-      const n = __PRIVATE_debugCast(e3), r = {
-        writes: t.map((e4) => toMutation(n.serializer, e4))
-      };
-      await n.Rn("Commit", n.serializer.databaseId, be.emptyPath(), r);
-    })(this.datastore, this.mutations), this.committed = true;
-  }
-  recordVersion(e2) {
-    let t;
-    if (e2.isFoundDocument()) t = e2.version;
-    else {
-      if (!e2.isNoDocument()) throw ke(50498, {
-        eE: e2.constructor.name
-      });
-      t = SnapshotVersion.min();
-    }
-    const n = this.readVersions.get(e2.key.toString());
-    if (n) {
-      if (!t.isEqual(n))
-        throw new J(K.ABORTED, "Document version changed between two reads.");
-    } else this.readVersions.set(e2.key.toString(), t);
-  }
-  /**
-   * Returns the version of this document when it was read in this transaction,
-   * as a precondition, or no precondition if it was not read.
-   */
-  precondition(e2) {
-    const t = this.readVersions.get(e2.toString());
-    return !this.writtenDocs.has(e2.toString()) && t ? t.isEqual(SnapshotVersion.min()) ? Me.exists(false) : Me.updateTime(t) : Me.none();
-  }
-  /**
-   * Returns the precondition for a document if the operation is an update.
-   */
-  preconditionForUpdate(e2) {
-    const t = this.readVersions.get(e2.toString());
-    if (!this.writtenDocs.has(e2.toString()) && t) {
-      if (t.isEqual(SnapshotVersion.min()))
-        throw new J(K.INVALID_ARGUMENT, "Can't update a document that doesn't exist.");
-      return Me.updateTime(t);
-    }
-    return Me.exists(true);
-  }
-  write(e2) {
-    this.ensureCommitNotCalled(), this.mutations.push(e2);
-  }
-  ensureCommitNotCalled() {
-  }
-};
-/**
- * @license
- * Copyright 2019 Google LLC
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *   http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-class __PRIVATE_TransactionRunner {
-  constructor(e2, t, n, r, i2) {
-    this.asyncQueue = e2, this.datastore = t, this.options = n, this.updateFunction = r, this.deferred = i2, this.tE = n.maxAttempts, this.ar = new __PRIVATE_ExponentialBackoff(
-      this.asyncQueue,
-      "transaction_retry"
-      /* TimerId.TransactionRetry */
-    );
-  }
-  /** Runs the transaction and sets the result on deferred. */
-  nE() {
-    this.tE -= 1, this.rE();
-  }
-  rE() {
-    this.ar.Zn(async () => {
-      const e2 = new Transaction$1(this.datastore), t = this.iE(e2);
-      t && t.then((t2) => {
-        this.asyncQueue.enqueueAndForget(() => e2.commit().then(() => {
-          this.deferred.resolve(t2);
-        }).catch((e3) => {
-          this.sE(e3);
-        }));
-      }).catch((e3) => {
-        this.sE(e3);
-      });
-    });
-  }
-  iE(e2) {
-    try {
-      const t = this.updateFunction(e2);
-      return !__PRIVATE_isNullOrUndefined(t) && t.catch && t.then ? t : (this.deferred.reject(Error("Transaction callback must return a Promise")), null);
-    } catch (e3) {
-      return this.deferred.reject(e3), null;
-    }
-  }
-  sE(e2) {
-    this.tE > 0 && this._E(e2) ? (this.tE -= 1, this.asyncQueue.enqueueAndForget(() => (this.rE(), Promise.resolve()))) : this.deferred.reject(e2);
-  }
-  _E(e2) {
-    if ("FirebaseError" === (e2 == null ? void 0 : e2.name)) {
-      const t = e2.code;
-      return "aborted" === t || "failed-precondition" === t || "already-exists" === t || !__PRIVATE_isPermanentError(t);
-    }
-    return false;
-  }
-}
-/**
- * @license
- * Copyright 2017 Google LLC
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *   http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
 const Vs = "FirestoreClient";
 class FirestoreClient {
   constructor(e2, t, n, r, i2) {
@@ -46379,9 +46292,6 @@ async function __PRIVATE_ensureOnlineComponents(e2) {
 function __PRIVATE_getSyncEngine(e2) {
   return __PRIVATE_ensureOnlineComponents(e2).then((e3) => e3.syncEngine);
 }
-function __PRIVATE_getDatastore(e2) {
-  return __PRIVATE_ensureOnlineComponents(e2).then((e3) => e3.datastore);
-}
 async function __PRIVATE_getEventManager(e2) {
   const t = await __PRIVATE_ensureOnlineComponents(e2), n = t.eventManager;
   return n.onListen = __PRIVATE_syncEngineListen.bind(null, t.syncEngine), n.onUnlisten = __PRIVATE_syncEngineUnlisten.bind(null, t.syncEngine), n.onFirstRemoteStoreListen = __PRIVATE_triggerRemoteStoreListen.bind(null, t.syncEngine), n.onLastRemoteStoreUnlisten = __PRIVATE_triggerRemoteStoreUnlisten.bind(null, t.syncEngine), n;
@@ -46436,13 +46346,6 @@ function Ke(e2, t, n = {}) {
 function He(e2, t) {
   const n = new __PRIVATE_Deferred();
   return e2.asyncQueue.enqueueAndForget(async () => __PRIVATE_syncEngineWrite(await __PRIVATE_getSyncEngine(e2), t, n)), n.promise;
-}
-function je(e2, t, n) {
-  const r = new __PRIVATE_Deferred();
-  return e2.asyncQueue.enqueueAndForget(async () => {
-    const i2 = await __PRIVATE_getDatastore(e2);
-    new __PRIVATE_TransactionRunner(e2.asyncQueue, i2, n, t, r).nE();
-  }), r.promise;
 }
 /**
  * @license
@@ -46719,23 +46622,6 @@ class AbstractUserDataWriter {
 function qe(e2, t, n) {
   let r;
   return r = e2 ? n && (n.merge || n.mergeFields) ? e2.toFirestore(t, n) : e2.toFirestore(t) : t, r;
-}
-class We extends AbstractUserDataWriter {
-  constructor(e2) {
-    super(), this.firestore = e2;
-  }
-  convertBytes(e2) {
-    return new Bytes(e2);
-  }
-  convertReference(e2) {
-    const t = this.convertDocumentKey(e2, this.firestore._databaseId);
-    return new ta(
-      this.firestore,
-      /* converter= */
-      null,
-      t
-    );
-  }
 }
 /**
  * @license
@@ -47460,25 +47346,6 @@ function __PRIVATE_isPartialObserver(e2) {
 }
 /**
  * @license
- * Copyright 2022 Google LLC
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *   http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-const Tt = {
-  maxAttempts: 5
-};
-/**
- * @license
  * Copyright 2020 Google LLC
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -47542,116 +47409,6 @@ class WriteBatch {
 function __PRIVATE_validateReference(e2, t) {
   if ((e2 = getModularInstance(e2)).firestore !== t) throw new J(K.INVALID_ARGUMENT, "Provided document reference is from a different Firestore instance.");
   return e2;
-}
-/**
- * @license
- * Copyright 2020 Google LLC
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *   http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-let bt = class Transaction2 {
-  /** @hideconstructor */
-  constructor(e2, t) {
-    this._firestore = e2, this._transaction = t, this._dataReader = da(e2);
-  }
-  /**
-   * Reads the document referenced by the provided {@link DocumentReference}.
-   *
-   * @param documentRef - A reference to the document to be read.
-   * @returns A `DocumentSnapshot` with the read data.
-   */
-  get(e2) {
-    const t = __PRIVATE_validateReference(e2, this._firestore), n = new We(this._firestore);
-    return this._transaction.lookup([t._key]).then((e3) => {
-      if (!e3 || 1 !== e3.length) return ke(24041);
-      const r = e3[0];
-      if (r.isFoundDocument()) return new fe(this._firestore, n, r.key, r, t.converter);
-      if (r.isNoDocument()) return new fe(this._firestore, n, t._key, null, t.converter);
-      throw ke(18433, {
-        doc: r
-      });
-    });
-  }
-  set(e2, t, n) {
-    const r = __PRIVATE_validateReference(e2, this._firestore), s = qe(r.converter, t, n), a = Be(this._dataReader, "Transaction.set", r._key, s, null !== r.converter, n);
-    return this._transaction.set(r._key, a), this;
-  }
-  update(e2, t, n, ...r) {
-    const s = __PRIVATE_validateReference(e2, this._firestore);
-    let a;
-    return a = "string" == typeof (t = getModularInstance(t)) || t instanceof Le ? Oe(this._dataReader, "Transaction.update", s._key, t, n, r) : Ne(this._dataReader, "Transaction.update", s._key, t), this._transaction.update(s._key, a), this;
-  }
-  /**
-   * Deletes the document referred to by the provided {@link DocumentReference}.
-   *
-   * @param documentRef - A reference to the document to be deleted.
-   * @returns This `Transaction` instance. Used for chaining method calls.
-   */
-  delete(e2) {
-    const t = __PRIVATE_validateReference(e2, this._firestore);
-    return this._transaction.delete(t._key), this;
-  }
-};
-/**
- * @license
- * Copyright 2020 Google LLC
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *   http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-class Transaction3 extends bt {
-  // This class implements the same logic as the Transaction API in the Lite SDK
-  // but is subclassed in order to return its own DocumentSnapshot types.
-  /** @hideconstructor */
-  constructor(e2, t) {
-    super(e2, t), this._firestore = e2;
-  }
-  /**
-   * Reads the document referenced by the provided {@link DocumentReference}.
-   *
-   * @param documentRef - A reference to the document to be read.
-   * @returns A `DocumentSnapshot` with the read data.
-   */
-  get(e2) {
-    const t = __PRIVATE_validateReference(e2, this._firestore), n = new pa(this._firestore);
-    return super.get(e2).then((e3) => new Ge(this._firestore, n, t._key, e3._document, new Je(
-      /* hasPendingWrites= */
-      false,
-      /* fromCache= */
-      false
-    ), t.converter));
-  }
-}
-function runTransaction(e2, t, n) {
-  e2 = ua(e2, fa);
-  const r = {
-    ...Tt,
-    ...n
-  };
-  !(function __PRIVATE_validateTransactionOptions(e3) {
-    if (e3.maxAttempts < 1) throw new J(K.INVALID_ARGUMENT, "Max attempts must be at least 1");
-  })(r);
-  const s = ha(e2);
-  return je(s, (n2) => t(new Transaction3(e2, n2)), r);
 }
 /**
  * @license
@@ -58439,6 +58196,7 @@ function OxmiProvider({ children }) {
   const [typingPeers, setTypingPeers] = reactExports.useState({});
   const [toast, setToast] = reactExports.useState(null);
   const typingTimerRef = reactExports.useRef(null);
+  const pendingMessagesRef = reactExports.useRef({});
   reactExports.useEffect(() => {
     try {
       localStorage.removeItem(LEGACY_MOCK_DB_KEY);
@@ -58682,18 +58440,22 @@ function OxmiProvider({ children }) {
     if (!authReady || !currentUid || !activeChatId) return;
     const msgQuery = query(
       collection(db, "chats", activeChatId, "messages"),
-      orderBy("createdAt", "asc"),
+      orderBy("createdAt", "desc"),
       limit(200)
     );
     const unsubMsgs = onSnapshot(
       msgQuery,
       (snap) => {
-        const list = snap.docs.map(
-          (d) => mapMessageDoc(activeChatId, d.id, d.data())
+        const remoteList = snap.docs.map((d) => mapMessageDoc(activeChatId, d.id, d.data())).reverse();
+        const remoteIds = new Set(remoteList.map((m) => m.id));
+        const remainingPending = (pendingMessagesRef.current[activeChatId] ?? []).filter(
+          (pm) => !remoteIds.has(pm.id)
         );
+        pendingMessagesRef.current[activeChatId] = remainingPending;
+        const merged = remainingPending.length > 0 ? [...remoteList, ...remainingPending].sort((a, b2) => a.createdAt - b2.createdAt) : remoteList;
         setDb((prev) => ({
           ...prev,
-          messages: { ...prev.messages, [activeChatId]: list }
+          messages: { ...prev.messages, [activeChatId]: merged }
         }));
       },
       (err) => {
@@ -58943,52 +58705,103 @@ function OxmiProvider({ children }) {
   }, []);
   const toggleFollow = reactExports.useCallback(
     async (targetUid) => {
-      if (!currentUid || currentUid === targetUid || !currentUser) return;
+      var _a2;
+      if (!currentUid || currentUid === targetUid) return;
       const myFollowRef = Ye(db, "users", currentUid, "following", targetUid);
       const targetFollowerRef = Ye(db, "users", targetUid, "followers", currentUid);
       const meRef = Ye(db, "users", currentUid);
       const targetRef = Ye(db, "users", targetUid);
       const currentlyFollowing = (db$1.following[currentUid] ?? []).includes(targetUid);
+      const me2 = db$1.users[currentUid];
+      const delta = currentlyFollowing ? -1 : 1;
+      setDb((prev) => {
+        const curFollowing = prev.following[currentUid] ?? [];
+        const nextFollowing = currentlyFollowing ? curFollowing.filter((id) => id !== targetUid) : Array.from(/* @__PURE__ */ new Set([...curFollowing, targetUid]));
+        const curFollowers = prev.followers[targetUid] ?? [];
+        const nextFollowers = currentlyFollowing ? curFollowers.filter((id) => id !== currentUid) : Array.from(/* @__PURE__ */ new Set([...curFollowers, currentUid]));
+        const nextUsers = { ...prev.users };
+        if (nextUsers[currentUid]) {
+          nextUsers[currentUid] = {
+            ...nextUsers[currentUid],
+            followingCount: Math.max(0, nextUsers[currentUid].followingCount + delta)
+          };
+        }
+        if (nextUsers[targetUid]) {
+          nextUsers[targetUid] = {
+            ...nextUsers[targetUid],
+            followersCount: Math.max(0, nextUsers[targetUid].followersCount + delta)
+          };
+        }
+        return {
+          ...prev,
+          users: nextUsers,
+          following: { ...prev.following, [currentUid]: nextFollowing },
+          followers: { ...prev.followers, [targetUid]: nextFollowers }
+        };
+      });
       try {
-        await runTransaction(db, async (tx) => {
-          if (currentlyFollowing) {
-            tx.delete(myFollowRef);
-            tx.delete(targetFollowerRef);
-            tx.update(meRef, { followingCount: increment(-1) });
-            tx.update(targetRef, { followersCount: increment(-1) });
-          } else {
-            tx.set(myFollowRef, { uid: targetUid, createdAt: serverTimestamp$1() });
-            tx.set(targetFollowerRef, { uid: currentUid, createdAt: serverTimestamp$1() });
-            tx.update(meRef, { followingCount: increment(1) });
-            tx.update(targetRef, { followersCount: increment(1) });
-          }
-        });
-        if (!currentlyFollowing) {
-          try {
-            const notifRef = Ye(db, "users", targetUid, "notifications", `follow_${currentUid}`);
-            await setDoc(notifRef, {
-              type: "follow",
-              senderId: currentUid,
-              senderName: currentUser.fullName,
-              senderUsername: currentUser.username,
-              senderPhotoUrl: currentUser.photoUrl,
-              preview: "",
-              messageCount: 1,
-              isRead: false,
-              createdAt: serverTimestamp$1()
-            });
-          } catch {
-          }
+        if (currentlyFollowing) {
+          await deleteDoc(myFollowRef);
+        } else {
+          await setDoc(myFollowRef, { uid: targetUid, createdAt: serverTimestamp$1() });
         }
       } catch (err) {
+        setDb((prev) => {
+          const curFollowing = prev.following[currentUid] ?? [];
+          const revertedFollowing = currentlyFollowing ? Array.from(/* @__PURE__ */ new Set([...curFollowing, targetUid])) : curFollowing.filter((id) => id !== targetUid);
+          const nextUsers = { ...prev.users };
+          if (nextUsers[currentUid]) {
+            nextUsers[currentUid] = {
+              ...nextUsers[currentUid],
+              followingCount: Math.max(0, nextUsers[currentUid].followingCount - delta)
+            };
+          }
+          if (nextUsers[targetUid]) {
+            nextUsers[targetUid] = {
+              ...nextUsers[targetUid],
+              followersCount: Math.max(0, nextUsers[targetUid].followersCount - delta)
+            };
+          }
+          return {
+            ...prev,
+            users: nextUsers,
+            following: { ...prev.following, [currentUid]: revertedFollowing }
+          };
+        });
         try {
           handleFirestoreError(err, OperationType.WRITE, `users/${currentUid}/following/${targetUid}`);
         } catch {
         }
         throw new Error(friendlyWriteError(err, "Unable to update follow status."));
       }
+      const secondary = [
+        currentlyFollowing ? deleteDoc(targetFollowerRef).catch(() => {
+        }) : setDoc(targetFollowerRef, { uid: currentUid, createdAt: serverTimestamp$1() }).catch(() => {
+        }),
+        updateDoc(meRef, { followingCount: increment(delta) }).catch(() => {
+        }),
+        updateDoc(targetRef, { followersCount: increment(delta) }).catch(() => {
+        })
+      ];
+      if (!currentlyFollowing) {
+        secondary.push(
+          setDoc(Ye(db, "users", targetUid, "notifications", `follow_${currentUid}`), {
+            type: "follow",
+            senderId: currentUid,
+            senderName: (me2 == null ? void 0 : me2.fullName) ?? ((_a2 = auth.currentUser) == null ? void 0 : _a2.displayName) ?? "OXMI User",
+            senderUsername: (me2 == null ? void 0 : me2.username) ?? "user",
+            senderPhotoUrl: (me2 == null ? void 0 : me2.photoUrl) ?? "",
+            preview: "",
+            messageCount: 1,
+            isRead: false,
+            createdAt: serverTimestamp$1()
+          }).catch(() => {
+          })
+        );
+      }
+      void Promise.allSettled(secondary);
     },
-    [currentUid, currentUser, db$1.following]
+    [currentUid, db$1.following, db$1.users]
   );
   const getFollowers = reactExports.useCallback(
     (uid) => (db$1.followers[uid] ?? []).map((id) => db$1.users[id]).filter(Boolean),
@@ -59251,7 +59064,6 @@ function OxmiProvider({ children }) {
         msgPayload.replyToSenderId = replyTo.senderId;
         msgPayload.replyToSenderName = replySenderName ?? "User";
       }
-      const chatRef = Ye(db, "chats", chatId);
       const baseMeta = {
         [currentUid]: {
           uid: currentUid,
@@ -59266,6 +59078,92 @@ function OxmiProvider({ children }) {
           photoUrl: (peer == null ? void 0 : peer.photoUrl) ?? ""
         }
       };
+      const optimisticMsg = {
+        id: msgRef.id,
+        chatId,
+        senderId: currentUid,
+        recipientId: peerUid,
+        text: trimmed,
+        createdAt: now,
+        expiresAt: expiresAtFromMode(mode, now),
+        disappearingMode: mode,
+        readBy: [currentUid],
+        replyToMessageId: replyTo == null ? void 0 : replyTo.id,
+        replyToText: replyTo == null ? void 0 : replyTo.text,
+        replyToSenderId: replyTo == null ? void 0 : replyTo.senderId,
+        replyToSenderName: replySenderName,
+        deletedFor: [],
+        reactions: {}
+      };
+      pendingMessagesRef.current[chatId] = [
+        ...pendingMessagesRef.current[chatId] ?? [],
+        optimisticMsg
+      ];
+      setDb((prev) => {
+        const existingMsgs = prev.messages[chatId] ?? [];
+        const existingChat = prev.chats[chatId];
+        return {
+          ...prev,
+          messages: {
+            ...prev.messages,
+            [chatId]: existingMsgs.some((m) => m.id === msgRef.id) ? existingMsgs : [...existingMsgs, optimisticMsg]
+          },
+          chats: {
+            ...prev.chats,
+            [chatId]: existingChat ? {
+              ...existingChat,
+              lastMessage: trimmed,
+              lastMessageId: msgRef.id,
+              lastMessageSenderId: currentUid,
+              lastMessageAt: now,
+              unreadCounts: { ...existingChat.unreadCounts, [currentUid]: 0 }
+            } : {
+              chatId,
+              participants: [currentUid, peerUid],
+              participantMeta: baseMeta,
+              lastMessage: trimmed,
+              lastMessageId: msgRef.id,
+              lastMessageSenderId: currentUid,
+              lastMessageAt: now,
+              unreadCounts: { [currentUid]: 0, [peerUid]: 1 },
+              disappearingMode: mode
+            }
+          }
+        };
+      });
+      const chatRef = Ye(db, "chats", chatId);
+      let delivered = false;
+      let lastErr = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          await setDoc(msgRef, msgPayload);
+          delivered = true;
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (attempt === 0) {
+            await new Promise((r) => window.setTimeout(r, 450));
+          }
+        }
+      }
+      if (!delivered) {
+        pendingMessagesRef.current[chatId] = (pendingMessagesRef.current[chatId] ?? []).filter(
+          (m) => m.id !== msgRef.id
+        );
+        setDb((prev) => ({
+          ...prev,
+          messages: {
+            ...prev.messages,
+            [chatId]: (prev.messages[chatId] ?? []).filter((m) => m.id !== msgRef.id)
+          }
+        }));
+        try {
+          handleFirestoreError(lastErr, OperationType.WRITE, `chats/${chatId}/messages/${msgRef.id}`);
+        } catch {
+        }
+        throw new Error(friendlyWriteError(lastErr, "Unable to send message."));
+      }
+      setLocalTyping(chatId, false);
       try {
         if (chat) {
           await updateDoc(chatRef, {
@@ -59310,23 +59208,9 @@ function OxmiProvider({ children }) {
             },
             { merge: true }
           );
-        } catch (chatErr) {
-          try {
-            handleFirestoreError(chatErr, OperationType.WRITE, `chats/${chatId}`);
-          } catch {
-          }
-        }
-      }
-      try {
-        await setDoc(msgRef, msgPayload);
-      } catch (err) {
-        try {
-          handleFirestoreError(err, OperationType.WRITE, `chats/${chatId}/messages/${msgRef.id}`);
         } catch {
         }
-        throw new Error(friendlyWriteError(err, "Unable to send message."));
       }
-      setLocalTyping(chatId, false);
       try {
         const notifRef = Ye(db, "users", peerUid, "notifications", `msg_active_${chatId}`);
         await setDoc(
@@ -61239,7 +61123,7 @@ function SwipeableMessageRow({
                   },
                   title: "Reply / Tag message",
                   "aria-label": "Reply to message",
-                  className: "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-75 transition hover:bg-slate-200/80 hover:text-[#7C3AED] hover:opacity-100 md:opacity-0 md:group-hover/msg:opacity-100 dark:hover:bg-[#1B253D] dark:hover:text-[#60A5FA]",
+                  className: "hidden h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-0 transition hover:bg-slate-200/80 hover:text-[#7C3AED] hover:opacity-100 md:flex md:group-hover/msg:opacity-100 dark:hover:bg-[#1B253D] dark:hover:text-[#60A5FA]",
                   children: /* @__PURE__ */ jsxRuntimeExports.jsx(Reply, { className: "h-3.5 w-3.5" })
                 }
               )
@@ -61389,7 +61273,6 @@ function ChatRoom({
     ) });
   }
   const handleSubmit = async (e2) => {
-    var _a3;
     e2.preventDefault();
     const trimmed = text.trim();
     if (!trimmed || sending) return;
@@ -61413,10 +61296,13 @@ function ChatRoom({
       const targetReply = replyTo;
       setReplyTo(null);
       setText("");
+      setShowScrollBottom(false);
+      window.requestAnimationFrame(() => {
+        var _a3;
+        (_a3 = bottomRef.current) == null ? void 0 : _a3.scrollIntoView({ behavior: "smooth" });
+      });
       try {
         await sendMessage(chatId, peerUid, trimmed, targetReply);
-        setShowScrollBottom(false);
-        (_a3 = bottomRef.current) == null ? void 0 : _a3.scrollIntoView({ behavior: "smooth" });
       } catch (err) {
         setText(trimmed);
         setReplyTo(targetReply);
@@ -62823,6 +62709,255 @@ function ConnectionsView({
     }) }) })
   ] });
 }
+function Lyrics3DStage({
+  song,
+  lines,
+  hasTiming,
+  activeLineIdx,
+  loading,
+  isPlaying,
+  positionSec,
+  durationSec,
+  fullscreen = false,
+  onToggleFullscreen,
+  onSeek,
+  onTogglePlay,
+  onPrev,
+  onNext,
+  onCloseFullscreen
+}) {
+  const effectiveIdx = reactExports.useMemo(() => {
+    if (lines.length === 0) return -1;
+    if (hasTiming) {
+      return activeLineIdx >= 0 ? activeLineIdx : 0;
+    }
+    const safeDur = Math.max(durationSec || song.durationSeconds || 180, 1);
+    const ratio = Math.max(0, Math.min(0.999, positionSec / safeDur));
+    return Math.min(lines.length - 1, Math.floor(ratio * lines.length));
+  }, [lines.length, hasTiming, activeLineIdx, positionSec, durationSec, song.durationSeconds]);
+  const progressRatio = reactExports.useMemo(() => {
+    const safeDur = Math.max(durationSec || 30, 1);
+    return Math.max(0, Math.min(100, positionSec / safeDur * 100));
+  }, [positionSec, durationSec]);
+  const windowRadius = fullscreen ? 5 : 4;
+  const visibleLines = reactExports.useMemo(() => {
+    if (lines.length === 0) return [];
+    const center = Math.max(0, effectiveIdx);
+    const out = [];
+    for (let i2 = center - windowRadius; i2 <= center + windowRadius; i2++) {
+      if (i2 >= 0 && i2 < lines.length) {
+        out.push({ line: lines[i2], idx: i2, offset: i2 - center });
+      }
+    }
+    return out;
+  }, [lines, effectiveIdx, windowRadius]);
+  const lineSpacing = fullscreen ? 68 : 54;
+  const containerClass = fullscreen ? "fixed inset-0 z-[60] flex flex-col overflow-hidden bg-[#050711] text-white" : "relative h-[23rem] w-full overflow-hidden rounded-3xl border border-white/10 bg-[#050711] text-white shadow-2xl shadow-[#7C3AED]/20";
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: containerClass, children: [
+    song.thumbnailUrl && /* @__PURE__ */ jsxRuntimeExports.jsx(
+      "div",
+      {
+        "aria-hidden": "true",
+        className: "pointer-events-none absolute -inset-12 scale-125 bg-cover bg-center opacity-40 blur-3xl transition-all duration-700",
+        style: { backgroundImage: `url(${song.thumbnailUrl})` }
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      "div",
+      {
+        "aria-hidden": "true",
+        className: `pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-[#7C3AED]/45 blur-[84px] oxmi-lyrics-aurora-a ${!isPlaying ? "oxmi-lyrics-paused" : ""}`
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      "div",
+      {
+        "aria-hidden": "true",
+        className: `pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-[#2563EB]/45 blur-[92px] oxmi-lyrics-aurora-b ${!isPlaying ? "oxmi-lyrics-paused" : ""}`
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      "div",
+      {
+        "aria-hidden": "true",
+        className: "pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.08)_0%,rgba(5,7,17,0.72)_62%,rgba(5,7,17,0.92)_100%)]"
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs(
+      "div",
+      {
+        className: `relative z-20 flex items-center justify-between px-4 ${fullscreen ? "pt-6 pb-3" : "pt-3.5 pb-2"}`,
+        children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex min-w-0 items-center gap-2.5", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-6 items-end gap-[2.5px] rounded-full border border-white/15 bg-white/10 px-2 py-1 backdrop-blur-md", children: [0.65, 1, 0.55, 0.85].map((_2, i2) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "span",
+              {
+                className: `block h-3 w-[2.5px] rounded-full bg-gradient-to-t from-[#7C3AED] to-[#38BDF8] oxmi-eq-bar ${!isPlaying ? "oxmi-lyrics-paused opacity-50" : ""}`
+              },
+              i2
+            )) }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1.5 text-[10px] font-bold tracking-[0.2em] text-[#BAE6FD]", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(Sparkles, { className: "h-3 w-3 text-[#C4B5FD]" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: hasTiming ? "3D SYNC" : "3D LYRICS" })
+              ] }),
+              fullscreen && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "truncate text-xs font-medium text-white/80", children: [
+                song.title,
+                " · ",
+                song.artist
+              ] })
+            ] })
+          ] }),
+          (onToggleFullscreen || onCloseFullscreen) && /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              type: "button",
+              onClick: fullscreen && onCloseFullscreen ? onCloseFullscreen : onToggleFullscreen,
+              "aria-label": fullscreen ? "Exit fullscreen lyrics" : "Fullscreen 3D lyrics",
+              className: "flex h-8 w-8 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white/90 backdrop-blur-md transition hover:bg-white/20 active:scale-95",
+              children: fullscreen ? /* @__PURE__ */ jsxRuntimeExports.jsx(Minimize2, { className: "h-4 w-4" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Maximize2, { className: "h-4 w-4" })
+            }
+          )
+        ]
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "oxmi-lyrics-stage relative z-10 flex flex-1 items-center justify-center overflow-hidden px-5", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "div",
+        {
+          "aria-hidden": "true",
+          className: "pointer-events-none absolute inset-x-0 top-0 z-20 h-16 bg-gradient-to-b from-[#050711] via-[#050711]/55 to-transparent"
+        }
+      ),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "div",
+        {
+          "aria-hidden": "true",
+          className: "pointer-events-none absolute inset-x-0 bottom-0 z-20 h-16 bg-gradient-to-t from-[#050711] via-[#050711]/55 to-transparent"
+        }
+      ),
+      loading ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-col items-center gap-3 text-center", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-12 w-12 items-center justify-center rounded-2xl border border-white/15 bg-white/10 backdrop-blur-md", children: /* @__PURE__ */ jsxRuntimeExports.jsx(LoaderCircle, { className: "h-6 w-6 animate-spin text-[#C4B5FD]" }) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs font-medium tracking-wide text-white/70", children: "Syncing 3D lyrics…" })
+      ] }) : lines.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-col items-center gap-2.5 px-4 text-center", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-[#93C5FD]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-6 w-6" }) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "font-display text-sm font-bold text-white/90", children: "No lyrics found for this track" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "max-w-xs text-xs text-white/55", children: "Instrumental or new release — enjoy the beat!" })
+      ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "oxmi-lyrics-plane relative flex h-full w-full items-center justify-center", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "div",
+          {
+            "aria-hidden": "true",
+            className: "pointer-events-none absolute h-16 w-[86%] rounded-full bg-gradient-to-r from-[#7C3AED]/20 via-[#38BDF8]/18 to-[#2563EB]/20 blur-2xl"
+          }
+        ),
+        visibleLines.map(({ line, idx, offset }) => {
+          const abs = Math.abs(offset);
+          const isActive = offset === 0;
+          const rotateX = -offset * (fullscreen ? 16 : 19);
+          const translateY = offset * lineSpacing;
+          const translateZ = isActive ? fullscreen ? 64 : 46 : -abs * 48;
+          const scale = isActive ? 1.04 : Math.max(0.76, 1 - abs * 0.08);
+          const opacity = isActive ? 1 : abs === 1 ? 0.58 : abs === 2 ? 0.32 : 0.14;
+          const blurPx = isActive ? 0 : Math.min(3.2, abs * 0.9);
+          const canSeek = line.timeMs !== null;
+          return /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              type: "button",
+              disabled: !canSeek,
+              onClick: () => {
+                if (line.timeMs !== null) {
+                  onSeek(line.timeMs / 1e3);
+                }
+              },
+              style: {
+                transform: `translate3d(0, ${translateY}px, ${translateZ}px) rotateX(${rotateX}deg) scale(${scale})`,
+                opacity,
+                filter: blurPx > 0 ? `blur(${blurPx}px)` : void 0,
+                transition: "transform 540ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease, filter 420ms ease",
+                zIndex: 20 - abs
+              },
+              className: `absolute w-full max-w-lg px-2 text-center font-display leading-tight tracking-tight focus:outline-none ${canSeek ? "cursor-pointer" : "cursor-default"}`,
+              children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "span",
+                {
+                  className: `inline-block ${isActive ? `${fullscreen ? "text-3xl sm:text-4xl" : "text-[1.4rem] sm:text-2xl"} font-extrabold oxmi-lyrics-active-shimmer oxmi-lyrics-line-pop` : `${fullscreen ? "text-xl sm:text-2xl" : "text-base sm:text-lg"} font-semibold text-white/85`}`,
+                  children: line.text || "♪"
+                }
+              )
+            },
+            `${idx}-${line.text.slice(0, 12)}`
+          );
+        })
+      ] })
+    ] }),
+    fullscreen ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "relative z-20 mx-auto w-full max-w-md px-6 pb-8 pt-3 pb-safe", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "input",
+        {
+          type: "range",
+          min: 0,
+          max: durationSec || 30,
+          step: 0.1,
+          value: Math.min(positionSec, durationSec || 30),
+          onChange: (e2) => onSeek(parseFloat(e2.target.value)),
+          className: "oxmi-slider w-full",
+          style: {
+            background: `linear-gradient(to right, #38BDF8 ${progressRatio}%, rgba(255,255,255,0.22) ${progressRatio}%)`,
+            height: "4px",
+            borderRadius: "9999px"
+          }
+        }
+      ),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-1.5 flex justify-between tabular-nums text-[11px] text-white/65", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: DateFormatter.formatSeconds(positionSec) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: DateFormatter.formatSeconds(durationSec) })
+      ] }),
+      onTogglePlay && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-4 flex items-center justify-center gap-8", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: onPrev,
+            "aria-label": "Previous",
+            className: "p-2 text-white/85 transition hover:text-white active:scale-95",
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(SkipBack, { className: "h-6 w-6" })
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: onTogglePlay,
+            "aria-label": isPlaying ? "Pause" : "Play",
+            className: "flex h-14 w-14 items-center justify-center rounded-full oxmi-brand-gradient text-white shadow-lg shadow-[#7C3AED]/45 transition active:scale-95",
+            children: isPlaying ? /* @__PURE__ */ jsxRuntimeExports.jsx(Pause, { className: "h-6 w-6" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Play, { className: "ml-0.5 h-6 w-6" })
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: onNext,
+            "aria-label": "Next",
+            className: "p-2 text-white/85 transition hover:text-white active:scale-95",
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(SkipForward, { className: "h-6 w-6" })
+          }
+        )
+      ] })
+    ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "relative z-20 flex items-center justify-between px-4 pb-2.5 pt-1", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[10px] font-medium text-white/45", children: hasTiming ? "Tap any line to jump" : lines.length > 0 ? "Auto-flow lyrics" : "" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "h-[2px] w-20 overflow-hidden rounded-full bg-white/15", children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "div",
+        {
+          className: "h-full rounded-full bg-gradient-to-r from-[#7C3AED] to-[#38BDF8] transition-all duration-300",
+          style: { width: `${progressRatio}%` }
+        }
+      ) })
+    ] })
+  ] });
+}
 function MusicScreen() {
   const {
     currentSong,
@@ -63249,6 +63384,7 @@ function FullPlayerModal() {
   } = useMusic();
   const { showToast } = useOxmi();
   const [showLyrics, setShowLyrics] = reactExports.useState(false);
+  const [lyricsFullscreen, setLyricsFullscreen] = reactExports.useState(false);
   const [showQueue, setShowQueue] = reactExports.useState(false);
   const [showSleep, setShowSleep] = reactExports.useState(false);
   const [lyricsRaw, setLyricsRaw] = reactExports.useState(null);
@@ -63258,7 +63394,7 @@ function FullPlayerModal() {
   const modalScrollRef = React.useRef(null);
   const modalHeaderRef = React.useRef(null);
   reactExports.useEffect(() => {
-    if (playerOpen && !showLyrics && !showSleep && playbackSource === "youtube" && ytContainerRef.current) {
+    if (playerOpen && !showLyrics && !lyricsFullscreen && !showSleep && playbackSource === "youtube" && ytContainerRef.current) {
       registerYtSlot({
         slot: ytContainerRef.current,
         scrollContainer: modalScrollRef.current,
@@ -63268,18 +63404,27 @@ function FullPlayerModal() {
       registerYtSlot(null);
     }
     return () => registerYtSlot(null);
-  }, [playerOpen, showLyrics, showSleep, playbackSource, registerYtSlot]);
+  }, [playerOpen, showLyrics, lyricsFullscreen, showSleep, playbackSource, registerYtSlot]);
   reactExports.useEffect(() => {
-    if (!playerOpen || !showLyrics || !currentSong) return;
+    if (!playerOpen || !currentSong) return;
+    if (!showLyrics && !lyricsFullscreen) return;
     if (lyricsForId === currentSong.id) return;
+    let active = true;
     setLyricsForId(currentSong.id);
     setLyricsRaw(null);
     setLyricsLoading(true);
     getLyricsFor(currentSong).then((res) => {
+      if (!active) return;
       setLyricsRaw(res);
       setLyricsLoading(false);
-    }).catch(() => setLyricsLoading(false));
-  }, [playerOpen, showLyrics, currentSong, lyricsForId, getLyricsFor]);
+    }).catch(() => {
+      if (!active) return;
+      setLyricsLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [playerOpen, showLyrics, lyricsFullscreen, currentSong, lyricsForId, getLyricsFor]);
   if (!playerOpen || !currentSong) return null;
   const liked = isLiked(currentSong.id);
   const saved = isSaved(currentSong.id);
@@ -63317,23 +63462,32 @@ function FullPlayerModal() {
                 }
               ),
               /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-display text-sm font-bold text-slate-900 dark:text-[#F8FAFC]", children: "Now Playing" }),
-              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1", children: [
-                /* @__PURE__ */ jsxRuntimeExports.jsx(
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1.5", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsxs(
                   "button",
                   {
                     type: "button",
-                    onClick: () => setShowLyrics((v2) => !v2),
-                    title: "Lyrics",
-                    "aria-label": "Toggle lyrics",
-                    className: `flex h-9 w-9 items-center justify-center rounded-xl transition ${showLyrics ? "bg-[#7C3AED]/15 text-[#7C3AED] dark:text-[#60A5FA]" : "text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]"}`,
-                    children: /* @__PURE__ */ jsxRuntimeExports.jsx(MicVocal, { className: "h-4.5 w-4.5" })
+                    onClick: () => {
+                      setShowLyrics((v2) => !v2);
+                      setLyricsFullscreen(false);
+                    },
+                    title: "3D Lyrics",
+                    "aria-label": "Toggle 3D lyrics",
+                    className: `inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition ${showLyrics ? "oxmi-brand-gradient text-white shadow-md shadow-[#7C3AED]/30" : "border border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-slate-200/70 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1] dark:hover:bg-[#1B253D]"}`,
+                    children: [
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(MicVocal, { className: "h-3.5 w-3.5" }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "Lyrics" })
+                    ]
                   }
                 ),
                 /* @__PURE__ */ jsxRuntimeExports.jsx(
                   "button",
                   {
                     type: "button",
-                    onClick: stopAndClear,
+                    onClick: () => {
+                      setLyricsFullscreen(false);
+                      stopAndClear();
+                    },
                     title: "Stop music",
                     "aria-label": "Stop music",
                     className: "flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]",
@@ -63371,14 +63525,21 @@ function FullPlayerModal() {
               className: "h-full w-full object-cover",
               referrerPolicy: "no-referrer"
             }
-          ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center bg-gradient-to-br from-[#7C3AED]/30 to-[#2563EB]/30 text-[#60A5FA]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-20 w-20" }) }) }) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "h-80 w-full overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 dark:border-[#24304A] dark:bg-[#151D30]", children: lyricsLoading ? /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full items-center justify-center", children: /* @__PURE__ */ jsxRuntimeExports.jsx(LoaderCircle, { className: "h-6 w-6 animate-spin text-[#7C3AED]" }) }) : lines.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full items-center justify-center text-center text-sm text-slate-500 dark:text-[#94A3B8]", children: "No lyrics found for this track." }) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "space-y-3", children: lines.map((line, i2) => /* @__PURE__ */ jsxRuntimeExports.jsx(
-            "p",
+          ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center bg-gradient-to-br from-[#7C3AED]/30 to-[#2563EB]/30 text-[#60A5FA]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-20 w-20" }) }) }) : /* @__PURE__ */ jsxRuntimeExports.jsx(
+            Lyrics3DStage,
             {
-              className: `leading-snug transition ${i2 === activeLineIdx ? "text-lg font-extrabold text-[#2563EB] dark:text-[#60A5FA]" : "text-sm font-medium text-slate-500 dark:text-[#94A3B8]"}`,
-              children: line.text || "♪"
-            },
-            i2
-          )) }) }),
+              song: currentSong,
+              lines,
+              hasTiming,
+              activeLineIdx,
+              loading: lyricsLoading,
+              isPlaying,
+              positionSec,
+              durationSec,
+              onSeek: seek,
+              onToggleFullscreen: () => setLyricsFullscreen(true)
+            }
+          ),
           /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-6 w-full text-center", children: [
             /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "font-display text-2xl font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: currentSong.title }),
             /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "mt-1 text-sm text-slate-500 dark:text-[#94A3B8]", children: [
@@ -63507,6 +63668,21 @@ function FullPlayerModal() {
                 ]
               }
             ),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "button",
+              {
+                type: "button",
+                onClick: () => {
+                  setShowLyrics(true);
+                  setLyricsFullscreen(true);
+                },
+                className: `inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-[#151D30] ${showLyrics || lyricsFullscreen ? "text-[#7C3AED] dark:text-[#60A5FA]" : "text-slate-600 dark:text-[#CBD5E1]"}`,
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(MicVocal, { className: "h-4 w-4" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "3D Lyrics" })
+                ]
+              }
+            ),
             /* @__PURE__ */ jsxRuntimeExports.jsx(
               "button",
               {
@@ -63575,6 +63751,25 @@ function FullPlayerModal() {
                 ]
               }
             )
+          }
+        ),
+        lyricsFullscreen && /* @__PURE__ */ jsxRuntimeExports.jsx(
+          Lyrics3DStage,
+          {
+            song: currentSong,
+            lines,
+            hasTiming,
+            activeLineIdx,
+            loading: lyricsLoading,
+            isPlaying,
+            positionSec,
+            durationSec,
+            fullscreen: true,
+            onSeek: seek,
+            onTogglePlay: togglePlay,
+            onPrev: previous,
+            onNext: next,
+            onCloseFullscreen: () => setLyricsFullscreen(false)
           }
         )
       ]

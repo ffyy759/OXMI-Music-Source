@@ -19,7 +19,6 @@ import {
   onSnapshot,
   orderBy,
   query,
-  runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -358,6 +357,7 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   const [typingPeers, setTypingPeers] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<OxmiContextValue['toast']>(null);
   const typingTimerRef = useRef<number | null>(null);
+  const pendingMessagesRef = useRef<Record<string, ChatMessage[]>>({});
 
   // Purge any leftover mock localStorage database from previous versions
   useEffect(() => {
@@ -637,20 +637,30 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!authReady || !currentUid || !activeChatId) return;
 
+    // Fetch the 200 MOST RECENT messages (desc) then reverse to ascending display order
     const msgQuery = query(
       collection(firestore, 'chats', activeChatId, 'messages'),
-      orderBy('createdAt', 'asc'),
+      orderBy('createdAt', 'desc'),
       limit(200)
     );
     const unsubMsgs = onSnapshot(
       msgQuery,
       (snap) => {
-        const list = snap.docs.map((d) =>
-          mapMessageDoc(activeChatId, d.id, d.data() as Record<string, unknown>)
+        const remoteList = snap.docs
+          .map((d) => mapMessageDoc(activeChatId, d.id, d.data() as Record<string, unknown>))
+          .reverse();
+        const remoteIds = new Set(remoteList.map((m) => m.id));
+        const remainingPending = (pendingMessagesRef.current[activeChatId] ?? []).filter(
+          (pm) => !remoteIds.has(pm.id)
         );
+        pendingMessagesRef.current[activeChatId] = remainingPending;
+        const merged =
+          remainingPending.length > 0
+            ? [...remoteList, ...remainingPending].sort((a, b) => a.createdAt - b.createdAt)
+            : remoteList;
         setDb((prev) => ({
           ...prev,
-          messages: { ...prev.messages, [activeChatId]: list },
+          messages: { ...prev.messages, [activeChatId]: merged },
         }));
       },
       (err) => {
@@ -937,47 +947,79 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
 
   const toggleFollow = useCallback(
     async (targetUid: string) => {
-      if (!currentUid || currentUid === targetUid || !currentUser) return;
+      if (!currentUid || currentUid === targetUid) return;
       const myFollowRef = doc(firestore, 'users', currentUid, 'following', targetUid);
       const targetFollowerRef = doc(firestore, 'users', targetUid, 'followers', currentUid);
       const meRef = doc(firestore, 'users', currentUid);
       const targetRef = doc(firestore, 'users', targetUid);
       const currentlyFollowing = (db.following[currentUid] ?? []).includes(targetUid);
+      const me = db.users[currentUid];
 
+      // 1) Optimistic UI update immediately so Follow/Unfollow feels instantaneous
+      const delta = currentlyFollowing ? -1 : 1;
+      setDb((prev) => {
+        const curFollowing = prev.following[currentUid] ?? [];
+        const nextFollowing = currentlyFollowing
+          ? curFollowing.filter((id) => id !== targetUid)
+          : Array.from(new Set([...curFollowing, targetUid]));
+        const curFollowers = prev.followers[targetUid] ?? [];
+        const nextFollowers = currentlyFollowing
+          ? curFollowers.filter((id) => id !== currentUid)
+          : Array.from(new Set([...curFollowers, currentUid]));
+        const nextUsers = { ...prev.users };
+        if (nextUsers[currentUid]) {
+          nextUsers[currentUid] = {
+            ...nextUsers[currentUid],
+            followingCount: Math.max(0, nextUsers[currentUid].followingCount + delta),
+          };
+        }
+        if (nextUsers[targetUid]) {
+          nextUsers[targetUid] = {
+            ...nextUsers[targetUid],
+            followersCount: Math.max(0, nextUsers[targetUid].followersCount + delta),
+          };
+        }
+        return {
+          ...prev,
+          users: nextUsers,
+          following: { ...prev.following, [currentUid]: nextFollowing },
+          followers: { ...prev.followers, [targetUid]: nextFollowers },
+        };
+      });
+
+      // 2) Primary write: current user's own following subcollection (never blocked by cross-user rules!)
       try {
-        await runTransaction(firestore, async (tx) => {
-          if (currentlyFollowing) {
-            tx.delete(myFollowRef);
-            tx.delete(targetFollowerRef);
-            tx.update(meRef, { followingCount: increment(-1) });
-            tx.update(targetRef, { followersCount: increment(-1) });
-          } else {
-            tx.set(myFollowRef, { uid: targetUid, createdAt: serverTimestamp() });
-            tx.set(targetFollowerRef, { uid: currentUid, createdAt: serverTimestamp() });
-            tx.update(meRef, { followingCount: increment(1) });
-            tx.update(targetRef, { followersCount: increment(1) });
-          }
-        });
-
-        if (!currentlyFollowing) {
-          try {
-            const notifRef = doc(firestore, 'users', targetUid, 'notifications', `follow_${currentUid}`);
-            await setDoc(notifRef, {
-              type: 'follow',
-              senderId: currentUid,
-              senderName: currentUser.fullName,
-              senderUsername: currentUser.username,
-              senderPhotoUrl: currentUser.photoUrl,
-              preview: '',
-              messageCount: 1,
-              isRead: false,
-              createdAt: serverTimestamp(),
-            });
-          } catch {
-            // Best-effort notification — follow already succeeded
-          }
+        if (currentlyFollowing) {
+          await deleteDoc(myFollowRef);
+        } else {
+          await setDoc(myFollowRef, { uid: targetUid, createdAt: serverTimestamp() });
         }
       } catch (err) {
+        // Revert optimistic update if primary write actually failed
+        setDb((prev) => {
+          const curFollowing = prev.following[currentUid] ?? [];
+          const revertedFollowing = currentlyFollowing
+            ? Array.from(new Set([...curFollowing, targetUid]))
+            : curFollowing.filter((id) => id !== targetUid);
+          const nextUsers = { ...prev.users };
+          if (nextUsers[currentUid]) {
+            nextUsers[currentUid] = {
+              ...nextUsers[currentUid],
+              followingCount: Math.max(0, nextUsers[currentUid].followingCount - delta),
+            };
+          }
+          if (nextUsers[targetUid]) {
+            nextUsers[targetUid] = {
+              ...nextUsers[targetUid],
+              followersCount: Math.max(0, nextUsers[targetUid].followersCount - delta),
+            };
+          }
+          return {
+            ...prev,
+            users: nextUsers,
+            following: { ...prev.following, [currentUid]: revertedFollowing },
+          };
+        });
         try {
           handleFirestoreError(err, OperationType.WRITE, `users/${currentUid}/following/${targetUid}`);
         } catch {
@@ -985,8 +1027,33 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
         }
         throw new Error(friendlyWriteError(err, 'Unable to update follow status.'));
       }
+
+      // 3) Secondary independent best-effort writes (never roll back primary follow!)
+      const secondary: Array<Promise<unknown>> = [
+        currentlyFollowing
+          ? deleteDoc(targetFollowerRef).catch(() => {})
+          : setDoc(targetFollowerRef, { uid: currentUid, createdAt: serverTimestamp() }).catch(() => {}),
+        updateDoc(meRef, { followingCount: increment(delta) }).catch(() => {}),
+        updateDoc(targetRef, { followersCount: increment(delta) }).catch(() => {}),
+      ];
+      if (!currentlyFollowing) {
+        secondary.push(
+          setDoc(doc(firestore, 'users', targetUid, 'notifications', `follow_${currentUid}`), {
+            type: 'follow',
+            senderId: currentUid,
+            senderName: me?.fullName ?? auth.currentUser?.displayName ?? 'OXMI User',
+            senderUsername: me?.username ?? 'user',
+            senderPhotoUrl: me?.photoUrl ?? '',
+            preview: '',
+            messageCount: 1,
+            isRead: false,
+            createdAt: serverTimestamp(),
+          }).catch(() => {})
+        );
+      }
+      void Promise.allSettled(secondary);
     },
-    [currentUid, currentUser, db.following]
+    [currentUid, db.following, db.users]
   );
 
   const getFollowers = useCallback(
@@ -1287,7 +1354,6 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
         msgPayload.replyToSenderName = replySenderName ?? 'User';
       }
 
-      const chatRef = doc(firestore, 'chats', chatId);
       const baseMeta = {
         [currentUid]: {
           uid: currentUid,
@@ -1303,7 +1369,106 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
         },
       };
 
-      // Step 1: Ensure conversation doc exists & update metadata
+      // Optimistic local message so user sees their message/reply INSTANTLY on screen!
+      const optimisticMsg: ChatMessage = {
+        id: msgRef.id,
+        chatId,
+        senderId: currentUid,
+        recipientId: peerUid,
+        text: trimmed,
+        createdAt: now,
+        expiresAt: expiresAtFromMode(mode, now),
+        disappearingMode: mode,
+        readBy: [currentUid],
+        replyToMessageId: replyTo?.id,
+        replyToText: replyTo?.text,
+        replyToSenderId: replyTo?.senderId,
+        replyToSenderName: replySenderName,
+        deletedFor: [],
+        reactions: {},
+      };
+      pendingMessagesRef.current[chatId] = [
+        ...(pendingMessagesRef.current[chatId] ?? []),
+        optimisticMsg,
+      ];
+      setDb((prev) => {
+        const existingMsgs = prev.messages[chatId] ?? [];
+        const existingChat = prev.chats[chatId];
+        return {
+          ...prev,
+          messages: {
+            ...prev.messages,
+            [chatId]: existingMsgs.some((m) => m.id === msgRef.id)
+              ? existingMsgs
+              : [...existingMsgs, optimisticMsg],
+          },
+          chats: {
+            ...prev.chats,
+            [chatId]: existingChat
+              ? {
+                  ...existingChat,
+                  lastMessage: trimmed,
+                  lastMessageId: msgRef.id,
+                  lastMessageSenderId: currentUid,
+                  lastMessageAt: now,
+                  unreadCounts: { ...existingChat.unreadCounts, [currentUid]: 0 },
+                }
+              : {
+                  chatId,
+                  participants: [currentUid, peerUid],
+                  participantMeta: baseMeta,
+                  lastMessage: trimmed,
+                  lastMessageId: msgRef.id,
+                  lastMessageSenderId: currentUid,
+                  lastMessageAt: now,
+                  unreadCounts: { [currentUid]: 0, [peerUid]: 1 },
+                  disappearingMode: mode,
+                },
+          },
+        };
+      });
+
+      const chatRef = doc(firestore, 'chats', chatId);
+
+      // Step 1: Write the message document itself (with 1 automatic retry for flaky networks)
+      let delivered = false;
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          await setDoc(msgRef, msgPayload);
+          delivered = true;
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (attempt === 0) {
+            await new Promise((r) => window.setTimeout(r, 450));
+          }
+        }
+      }
+
+      if (!delivered) {
+        // Remove failed optimistic message and surface error cleanly
+        pendingMessagesRef.current[chatId] = (pendingMessagesRef.current[chatId] ?? []).filter(
+          (m) => m.id !== msgRef.id
+        );
+        setDb((prev) => ({
+          ...prev,
+          messages: {
+            ...prev.messages,
+            [chatId]: (prev.messages[chatId] ?? []).filter((m) => m.id !== msgRef.id),
+          },
+        }));
+        try {
+          handleFirestoreError(lastErr, OperationType.WRITE, `chats/${chatId}/messages/${msgRef.id}`);
+        } catch {
+          // logged
+        }
+        throw new Error(friendlyWriteError(lastErr, 'Unable to send message.'));
+      }
+
+      setLocalTyping(chatId, false);
+
+      // Step 2: Update or create conversation metadata (independent best-effort)
       try {
         if (chat) {
           await updateDoc(chatRef, {
@@ -1332,7 +1497,6 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
           );
         }
       } catch {
-        // Fallback: try creating/merging the chat doc if updateDoc failed (e.g., doc missing remotely)
         try {
           await setDoc(
             chatRef,
@@ -1349,29 +1513,10 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
             },
             { merge: true }
           );
-        } catch (chatErr) {
-          try {
-            handleFirestoreError(chatErr, OperationType.WRITE, `chats/${chatId}`);
-          } catch {
-            // logged
-          }
-          // Do not abort yet — attempt writing the message doc directly below in case chat doc rules differ
-        }
-      }
-
-      // Step 2: Write the message document itself (critical write)
-      try {
-        await setDoc(msgRef, msgPayload);
-      } catch (err) {
-        try {
-          handleFirestoreError(err, OperationType.WRITE, `chats/${chatId}/messages/${msgRef.id}`);
         } catch {
-          // logged
+          // Non-fatal — message is already safely saved in messages subcollection
         }
-        throw new Error(friendlyWriteError(err, 'Unable to send message.'));
       }
-
-      setLocalTyping(chatId, false);
 
       // Step 3: Best-effort recipient notification (NEVER blocks or rolls back the sent message!)
       try {
@@ -1393,7 +1538,6 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
           { merge: true }
         );
       } catch {
-        // Fallback: try creating a fresh notification doc without increment() in case rules reject merge/increment
         try {
           const fallbackNotifRef = doc(collection(firestore, 'users', peerUid, 'notifications'));
           await setDoc(fallbackNotifRef, {
@@ -1409,7 +1553,7 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
             createdAt: serverTimestamp(),
           });
         } catch {
-          // Non-fatal — message was already delivered to Firestore
+          // Non-fatal
         }
       }
     },

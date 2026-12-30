@@ -143,3 +143,132 @@ input[type="range"].oxmi-slider::-moz-range-thumb {
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+/* Pro-editor 3D kinetic lyrics stage */
+@keyframes oxmiAuroraA {
+  0%, 100% {
+    transform: translate3d(-10%, -8%, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(14%, 10%, 0) scale(1.18);
+    opacity: 0.8;
+  }
+}
+
+@keyframes oxmiAuroraB {
+  0%, 100% {
+    transform: translate3d(12%, 12%, 0) scale(1.05);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(-14%, -10%, 0) scale(0.92);
+    opacity: 0.72;
+  }
+}
+
+@keyframes oxmiShimmer {
+  0% {
+    background-position: -180% center;
+  }
+  100% {
+    background-position: 180% center;
+  }
+}
+
+@keyframes oxmiEqPulse {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes oxmiLyricPop {
+  0% {
+    transform: translate3d(0, 12px, 0) scale(0.94);
+    opacity: 0.5;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+.oxmi-lyrics-aurora-a {
+  animation: oxmiAuroraA 11s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.oxmi-lyrics-aurora-b {
+  animation: oxmiAuroraB 13s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.oxmi-lyrics-paused {
+  animation-play-state: paused;
+}
+
+.oxmi-lyrics-stage {
+  perspective: 1100px;
+  perspective-origin: 50% 48%;
+}
+
+.oxmi-lyrics-plane {
+  transform-style: preserve-3d;
+}
+
+.oxmi-lyrics-active-shimmer {
+  background: linear-gradient(
+    110deg,
+    #FFFFFF 0%,
+    #FFFFFF 28%,
+    #C4B5FD 45%,
+    #7DD3FC 55%,
+    #FFFFFF 72%,
+    #FFFFFF 100%
+  );
+  background-size: 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: oxmiShimmer 3.2s linear infinite;
+  filter: drop-shadow(0 0 18px rgba(124, 58, 237, 0.55)) drop-shadow(0 4px 12px rgba(0, 0, 0, 0.45));
+}
+
+.oxmi-lyrics-line-pop {
+  animation: oxmiLyricPop 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oxmi-eq-bar {
+  transform-origin: bottom;
+  animation: oxmiEqPulse 0.85s ease-in-out infinite;
+}
+.oxmi-eq-bar:nth-child(2) {
+  animation-delay: 0.18s;
+  animation-duration: 0.72s;
+}
+.oxmi-eq-bar:nth-child(3) {
+  animation-delay: 0.34s;
+  animation-duration: 0.94s;
+}
+.oxmi-eq-bar:nth-child(4) {
+  animation-delay: 0.12s;
+  animation-duration: 0.78s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oxmi-lyrics-aurora-a,
+  .oxmi-lyrics-aurora-b,
+  .oxmi-lyrics-active-shimmer,
+  .oxmi-lyrics-line-pop,
+  .oxmi-eq-bar {
+    animation: none;
+  }
+  .oxmi-lyrics-active-shimmer {
+    color: #FFFFFF;
+    background: none;
+  }
+}
+

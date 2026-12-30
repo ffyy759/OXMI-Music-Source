@@ -38,6 +38,7 @@ import {
 } from '../services/musicApi';
 import type { AudioQuality, MusicSection, MusicSong, SleepTimerMode } from '../types/models';
 import { DateFormatter } from '../utils/helpers';
+import { Lyrics3DStage } from '../components/Lyrics3DStage';
 
 export function MusicScreen() {
   const {
@@ -551,6 +552,7 @@ export function FullPlayerModal() {
   const { showToast } = useOxmi();
 
   const [showLyrics, setShowLyrics] = useState(false);
+  const [lyricsFullscreen, setLyricsFullscreen] = useState(false);
   const [showQueue, setShowQueue] = useState(false);
   const [showSleep, setShowSleep] = useState(false);
   const [lyricsRaw, setLyricsRaw] = useState<string | null>(null);
@@ -561,7 +563,14 @@ export function FullPlayerModal() {
   const modalHeaderRef = React.useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (playerOpen && !showLyrics && !showSleep && playbackSource === 'youtube' && ytContainerRef.current) {
+    if (
+      playerOpen &&
+      !showLyrics &&
+      !lyricsFullscreen &&
+      !showSleep &&
+      playbackSource === 'youtube' &&
+      ytContainerRef.current
+    ) {
       registerYtSlot({
         slot: ytContainerRef.current,
         scrollContainer: modalScrollRef.current,
@@ -571,21 +580,30 @@ export function FullPlayerModal() {
       registerYtSlot(null);
     }
     return () => registerYtSlot(null);
-  }, [playerOpen, showLyrics, showSleep, playbackSource, registerYtSlot]);
+  }, [playerOpen, showLyrics, lyricsFullscreen, showSleep, playbackSource, registerYtSlot]);
 
   useEffect(() => {
-    if (!playerOpen || !showLyrics || !currentSong) return;
+    if (!playerOpen || !currentSong) return;
+    if (!showLyrics && !lyricsFullscreen) return;
     if (lyricsForId === currentSong.id) return;
+    let active = true;
     setLyricsForId(currentSong.id);
     setLyricsRaw(null);
     setLyricsLoading(true);
     getLyricsFor(currentSong)
       .then((res) => {
+        if (!active) return;
         setLyricsRaw(res);
         setLyricsLoading(false);
       })
-      .catch(() => setLyricsLoading(false));
-  }, [playerOpen, showLyrics, currentSong, lyricsForId, getLyricsFor]);
+      .catch(() => {
+        if (!active) return;
+        setLyricsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [playerOpen, showLyrics, lyricsFullscreen, currentSong, lyricsForId, getLyricsFor]);
 
   if (!playerOpen || !currentSong) return null;
 
@@ -631,23 +649,30 @@ export function FullPlayerModal() {
         <span className="font-display text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">
           Now Playing
         </span>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setShowLyrics((v) => !v)}
-            title="Lyrics"
-            aria-label="Toggle lyrics"
-            className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
+            onClick={() => {
+              setShowLyrics((v) => !v);
+              setLyricsFullscreen(false);
+            }}
+            title="3D Lyrics"
+            aria-label="Toggle 3D lyrics"
+            className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition ${
               showLyrics
-                ? 'bg-[#7C3AED]/15 text-[#7C3AED] dark:text-[#60A5FA]'
-                : 'text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]'
+                ? 'oxmi-brand-gradient text-white shadow-md shadow-[#7C3AED]/30'
+                : 'border border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-slate-200/70 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1] dark:hover:bg-[#1B253D]'
             }`}
           >
-            <Mic2 className="h-4.5 w-4.5" />
+            <Mic2 className="h-3.5 w-3.5" />
+            <span>Lyrics</span>
           </button>
           <button
             type="button"
-            onClick={stopAndClear}
+            onClick={() => {
+              setLyricsFullscreen(false);
+              stopAndClear();
+            }}
             title="Stop music"
             aria-label="Stop music"
             className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]"
@@ -697,32 +722,18 @@ export function FullPlayerModal() {
             </div>
           )
         ) : (
-          <div className="h-80 w-full overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 dark:border-[#24304A] dark:bg-[#151D30]">
-            {lyricsLoading ? (
-              <div className="flex h-full items-center justify-center">
-                <Loader2 className="h-6 w-6 animate-spin text-[#7C3AED]" />
-              </div>
-            ) : lines.length === 0 ? (
-              <div className="flex h-full items-center justify-center text-center text-sm text-slate-500 dark:text-[#94A3B8]">
-                No lyrics found for this track.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {lines.map((line, i) => (
-                  <p
-                    key={i}
-                    className={`leading-snug transition ${
-                      i === activeLineIdx
-                        ? 'text-lg font-extrabold text-[#2563EB] dark:text-[#60A5FA]'
-                        : 'text-sm font-medium text-slate-500 dark:text-[#94A3B8]'
-                    }`}
-                  >
-                    {line.text || '♪'}
-                  </p>
-                ))}
-              </div>
-            )}
-          </div>
+          <Lyrics3DStage
+            song={currentSong}
+            lines={lines}
+            hasTiming={hasTiming}
+            activeLineIdx={activeLineIdx}
+            loading={lyricsLoading}
+            isPlaying={isPlaying}
+            positionSec={positionSec}
+            durationSec={durationSec}
+            onSeek={seek}
+            onToggleFullscreen={() => setLyricsFullscreen(true)}
+          />
         )}
 
         <div className="mt-6 w-full text-center">
@@ -855,6 +866,21 @@ export function FullPlayerModal() {
           </button>
           <button
             type="button"
+            onClick={() => {
+              setShowLyrics(true);
+              setLyricsFullscreen(true);
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-[#151D30] ${
+              showLyrics || lyricsFullscreen
+                ? 'text-[#7C3AED] dark:text-[#60A5FA]'
+                : 'text-slate-600 dark:text-[#CBD5E1]'
+            }`}
+          >
+            <Mic2 className="h-4 w-4" />
+            <span>3D Lyrics</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setShowQueue((q) => !q)}
             aria-label="Toggle queue"
             className={`flex h-10 w-10 items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-[#151D30] ${
@@ -936,6 +962,26 @@ export function FullPlayerModal() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Fullscreen 3D Lyrics Cinema Overlay */}
+      {lyricsFullscreen && (
+        <Lyrics3DStage
+          song={currentSong}
+          lines={lines}
+          hasTiming={hasTiming}
+          activeLineIdx={activeLineIdx}
+          loading={lyricsLoading}
+          isPlaying={isPlaying}
+          positionSec={positionSec}
+          durationSec={durationSec}
+          fullscreen
+          onSeek={seek}
+          onTogglePlay={togglePlay}
+          onPrev={previous}
+          onNext={next}
+          onCloseFullscreen={() => setLyricsFullscreen(false)}
+        />
       )}
     </div>
   );

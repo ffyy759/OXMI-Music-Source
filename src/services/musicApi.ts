@@ -206,24 +206,162 @@ export async function fetchHomeMusicSections(): Promise<MusicSection[]> {
   ];
 }
 
-export async function fetchLyrics(song: MusicSong): Promise<string | null> {
-  try {
-    const params = new URLSearchParams({
-      track_name: song.title,
-      artist_name: song.artist,
-    });
-    if (song.durationSeconds) {
-      params.set('duration', String(song.durationSeconds));
+function cleanTitleForLyrics(rawTitle: string): { title: string; altArtist: string } {
+  const withoutBrackets = rawTitle
+    .replace(/\([^)]*(official|video|audio|lyric|lyrical|full|song|4k|hd|mv|remaster|visualizer|music|version|ost|from|ft\.?|feat\.?|prod\.?)[^)]*\)/gi, ' ')
+    .replace(/\[[^\]]*(official|video|audio|lyric|lyrical|full|song|4k|hd|mv|remaster|visualizer|music|version|ost|from|ft\.?|feat\.?|prod\.?)[^\]]*\]/gi, ' ');
+
+  // YouTube titles often use "Song Title | Movie | Artist | Label" or "Artist - Song Title"
+  const pipeParts = withoutBrackets
+    .split('|')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  let main = pipeParts[0] ?? withoutBrackets;
+  let altArtist = '';
+
+  // Try to grab a singer/artist hint from pipe segments if present
+  if (pipeParts.length > 1) {
+    for (const part of pipeParts.slice(1)) {
+      if (/\b(t-series|sony|zee|yrf|saregama|tips|vevo|records|4k|hd|full|official|video|audio|lyrics|lyrical|song|movie|film|music)\b/i.test(part)) {
+        continue;
+      }
+      if (part.length >= 3 && part.length <= 42) {
+        altArtist = part.replace(/\b(ft\.?|feat\.?)\b.*/i, '').trim();
+        break;
+      }
     }
-    const res = await fetch(`https://lrclib.net/api/get?${params.toString()}`);
-    if (!res.ok) return null;
-    const data = (await res.json()) as { syncedLyrics?: string; plainLyrics?: string };
-    const synced = data.syncedLyrics?.trim() ?? '';
-    const plain = data.plainLyrics?.trim() ?? '';
-    return synced || plain || null;
-  } catch {
-    return null;
   }
+
+  // Handle "Song - Movie" or "Artist - Song"
+  const dashParts = main
+    .split(/\s+[-–—]\s+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (dashParts.length >= 2) {
+    // Usually "Song - Movie" on Bollywood, or "Artist - Song" on English
+    const first = dashParts[0];
+    const second = dashParts[1];
+    main = first;
+    if (!altArtist && second.length <= 36) altArtist = second;
+  }
+
+  const cleaned = main
+    .replace(/\b(official|music|video|audio|lyric|lyrical|full song|full video|4k|8k|hd|mv|remastered|visualizer|hd video|song|lyrics|new song)\b/gi, ' ')
+    .replace(/["'“”`]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return {
+    title: cleaned || rawTitle.replace(/[|]/g, ' ').trim(),
+    altArtist,
+  };
+}
+
+function cleanArtistForLyrics(rawArtist: string): string {
+  return rawArtist
+    .replace(/\s*-\s*topic$/i, '')
+    .replace(/\b(official|vevo|music|india|records|entertainment|films|productions|studio|studios|channel|t-series|sony music|zee music|yrf|saregama|tips)\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+interface LrcLibRecord {
+  id?: number;
+  trackName?: string;
+  artistName?: string;
+  duration?: number;
+  syncedLyrics?: string;
+  plainLyrics?: string;
+}
+
+function pickBestLrcMatch(records: LrcLibRecord[], cleanTitle: string, expectedSec?: number): string | null {
+  if (!Array.isArray(records) || records.length === 0) return null;
+  const target = cleanTitle.toLowerCase();
+  const scored = records
+    .map((rec) => {
+      const synced = rec.syncedLyrics?.trim() ?? '';
+      const plain = rec.plainLyrics?.trim() ?? '';
+      if (!synced && !plain) return null;
+      let score = synced ? 50 : 15;
+      const rn = (rec.trackName ?? '').toLowerCase();
+      if (rn === target) score += 40;
+      else if (rn.includes(target) || target.includes(rn)) score += 22;
+      if (expectedSec && rec.duration && expectedSec > 30) {
+        const diff = Math.abs(rec.duration - expectedSec);
+        if (diff <= 8) score += 20;
+        else if (diff <= 25) score += 10;
+        else if (diff > 90) score -= 18;
+      }
+      return { text: synced || plain, score };
+    })
+    .filter((x): x is { text: string; score: number } => x !== null)
+    .sort((a, b) => b.score - a.score);
+  return scored[0]?.text ?? null;
+}
+
+export async function fetchLyrics(song: MusicSong): Promise<string | null> {
+  const { title: cleanTitle, altArtist } = cleanTitleForLyrics(song.title);
+  const cleanArtist = cleanArtistForLyrics(song.artist) || altArtist;
+
+  // 1) Exact LRCLIB lookup with cleaned title + artist
+  if (cleanTitle && cleanArtist) {
+    try {
+      const params = new URLSearchParams({
+        track_name: cleanTitle,
+        artist_name: cleanArtist,
+      });
+      if (song.durationSeconds) params.set('duration', String(song.durationSeconds));
+      const res = await fetch(`https://lrclib.net/api/get?${params.toString()}`);
+      if (res.ok) {
+        const data = (await res.json()) as LrcLibRecord;
+        const hit = data.syncedLyrics?.trim() || data.plainLyrics?.trim();
+        if (hit) return hit;
+      }
+    } catch {
+      // continue to fuzzy search
+    }
+  }
+
+  // 2) Fuzzy LRCLIB search (works brilliantly for Bollywood / YouTube titles!)
+  const queries = Array.from(
+    new Set(
+      [
+        `${cleanTitle} ${altArtist}`.trim(),
+        `${cleanTitle} ${cleanArtist}`.trim(),
+        cleanTitle,
+      ].filter((q) => q.length >= 2)
+    )
+  );
+  for (const q of queries) {
+    try {
+      const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`);
+      if (!res.ok) continue;
+      const list = (await res.json()) as LrcLibRecord[];
+      const best = pickBestLrcMatch(list, cleanTitle, song.durationSeconds);
+      if (best) return best;
+    } catch {
+      // continue
+    }
+  }
+
+  // 3) Secondary fallback: lyrics.ovh
+  const ovhArtist = altArtist || cleanArtist;
+  if (cleanTitle && ovhArtist) {
+    try {
+      const res = await fetch(
+        `https://api.lyrics.ovh/v1/${encodeURIComponent(ovhArtist)}/${encodeURIComponent(cleanTitle)}`
+      );
+      if (res.ok) {
+        const data = (await res.json()) as { lyrics?: string };
+        const txt = data.lyrics?.trim();
+        if (txt) return txt;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return null;
 }
 
 export function parseLyrics(raw: string): LyricLine[] {

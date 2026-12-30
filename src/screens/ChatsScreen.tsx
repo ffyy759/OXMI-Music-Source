@@ -670,7 +670,7 @@ function SwipeableMessageRow({
           </div>
         </div>
 
-        {/* One-tap Reply / Tag button beside every message bubble */}
+        {/* Desktop hover Reply / Tag button (mobile uses swipe-right & tap menu) */}
         {!msg.isUnsent && (
           <button
             type="button"
@@ -680,7 +680,7 @@ function SwipeableMessageRow({
             }}
             title="Reply / Tag message"
             aria-label="Reply to message"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-75 transition hover:bg-slate-200/80 hover:text-[#7C3AED] hover:opacity-100 md:opacity-0 md:group-hover/msg:opacity-100 dark:hover:bg-[#1B253D] dark:hover:text-[#60A5FA]"
+            className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 opacity-0 transition hover:bg-slate-200/80 hover:text-[#7C3AED] hover:opacity-100 md:flex md:group-hover/msg:opacity-100 dark:hover:bg-[#1B253D] dark:hover:text-[#60A5FA]"
           >
             <Reply className="h-3.5 w-3.5" />
           </button>
@@ -870,10 +870,12 @@ function ChatRoom({
       const targetReply = replyTo;
       setReplyTo(null);
       setText('');
+      setShowScrollBottom(false);
+      window.requestAnimationFrame(() => {
+        bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+      });
       try {
         await sendMessage(chatId, peerUid, trimmed, targetReply);
-        setShowScrollBottom(false);
-        bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
       } catch (err) {
         setText(trimmed);
         setReplyTo(targetReply);
