@@ -10,6 +10,7 @@ import {
 import {
   arrayUnion,
   collection,
+  collectionGroup,
   deleteDoc,
   doc,
   getDoc,
@@ -637,13 +638,44 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
       )
     );
 
-    // 4) Current user's following & followers
+    // 4) Current user's following & followers (auto-hydrate missing user profiles!)
     unsubs.push(
       onSnapshot(
         query(collection(firestore, 'users', currentUid, 'following'), limit(200)),
         (snap) => {
           const ids = snap.docs.map((d) => d.id);
           setDb((prev) => ({ ...prev, following: { ...prev.following, [currentUid]: ids } }));
+          const missing = snap.docs.filter((d) => d.id).map((d) => ({
+            id: d.id,
+            data: d.data() as Record<string, unknown>,
+          }));
+          if (missing.length > 0) {
+            void Promise.allSettled(
+              missing.slice(0, 60).map(async ({ id, data }) => {
+                const docSnap = await getDoc(doc(firestore, 'users', id));
+                if (docSnap.exists()) {
+                  return mapUserDoc(id, docSnap.data() as Record<string, unknown>);
+                }
+                if (typeof data.fullName === 'string' && data.fullName.trim()) {
+                  return mapUserDoc(id, {
+                    uid: id,
+                    fullName: data.fullName,
+                    username: data.username ?? 'user',
+                    photoUrl: data.photoUrl ?? '',
+                  });
+                }
+                return null;
+              })
+            ).then((results) => {
+              const fetched: Record<string, AppUser> = {};
+              for (const r of results) {
+                if (r.status === 'fulfilled' && r.value) fetched[r.value.uid] = r.value;
+              }
+              if (Object.keys(fetched).length > 0) {
+                setDb((prev) => ({ ...prev, users: { ...prev.users, ...fetched } }));
+              }
+            });
+          }
         },
         () => {
           // Non-fatal if subcollection missing
@@ -655,7 +687,42 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
         query(collection(firestore, 'users', currentUid, 'followers'), limit(200)),
         (snap) => {
           const ids = snap.docs.map((d) => d.id);
-          setDb((prev) => ({ ...prev, followers: { ...prev.followers, [currentUid]: ids } }));
+          setDb((prev) => ({
+            ...prev,
+            followers: {
+              ...prev.followers,
+              [currentUid]: Array.from(new Set([...(prev.followers[currentUid] ?? []), ...ids])),
+            },
+          }));
+          if (snap.docs.length > 0) {
+            void Promise.allSettled(
+              snap.docs.slice(0, 60).map(async (d) => {
+                const id = d.id;
+                const data = d.data() as Record<string, unknown>;
+                const docSnap = await getDoc(doc(firestore, 'users', id));
+                if (docSnap.exists()) {
+                  return mapUserDoc(id, docSnap.data() as Record<string, unknown>);
+                }
+                if (typeof data.fullName === 'string' && data.fullName.trim()) {
+                  return mapUserDoc(id, {
+                    uid: id,
+                    fullName: data.fullName,
+                    username: data.username ?? 'user',
+                    photoUrl: data.photoUrl ?? '',
+                  });
+                }
+                return null;
+              })
+            ).then((results) => {
+              const fetched: Record<string, AppUser> = {};
+              for (const r of results) {
+                if (r.status === 'fulfilled' && r.value) fetched[r.value.uid] = r.value;
+              }
+              if (Object.keys(fetched).length > 0) {
+                setDb((prev) => ({ ...prev, users: { ...prev.users, ...fetched } }));
+              }
+            });
+          }
         },
         () => {
           // Non-fatal if subcollection missing
@@ -1083,19 +1150,76 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loadConnections = useCallback(async (uid: string) => {
-    try {
-      const [flSnap, fgSnap] = await Promise.all([
-        getDocs(query(collection(firestore, 'users', uid, 'followers'), limit(200))),
-        getDocs(query(collection(firestore, 'users', uid, 'following'), limit(200))),
-      ]);
-      setDb((prev) => ({
-        ...prev,
-        followers: { ...prev.followers, [uid]: flSnap.docs.map((d) => d.id) },
-        following: { ...prev.following, [uid]: fgSnap.docs.map((d) => d.id) },
-      }));
-    } catch {
-      // ignore
+    const followerIds = new Set<string>();
+    const followingIds = new Set<string>();
+    const fallbackSnapshots = new Map<string, Record<string, unknown>>();
+
+    const [flRes, fgRes, cgRes] = await Promise.allSettled([
+      getDocs(query(collection(firestore, 'users', uid, 'followers'), limit(200))),
+      getDocs(query(collection(firestore, 'users', uid, 'following'), limit(200))),
+      getDocs(query(collectionGroup(firestore, 'following'), where('uid', '==', uid), limit(200))),
+    ]);
+
+    if (flRes.status === 'fulfilled') {
+      flRes.value.docs.forEach((d) => {
+        followerIds.add(d.id);
+        fallbackSnapshots.set(d.id, d.data() as Record<string, unknown>);
+      });
     }
+    if (fgRes.status === 'fulfilled') {
+      fgRes.value.docs.forEach((d) => {
+        followingIds.add(d.id);
+        fallbackSnapshots.set(d.id, d.data() as Record<string, unknown>);
+      });
+    }
+    // Cross-collection discovery: finds followers even when cross-user writes to /followers were blocked!
+    if (cgRes.status === 'fulfilled') {
+      cgRes.value.docs.forEach((d) => {
+        const parentUserId = d.ref.parent?.parent?.id;
+        if (parentUserId && parentUserId !== uid) {
+          followerIds.add(parentUserId);
+        }
+      });
+    }
+
+    const allIds = Array.from(new Set([...followerIds, ...followingIds]));
+    const fetchedUsers: Record<string, AppUser> = {};
+
+    if (allIds.length > 0) {
+      const userResults = await Promise.allSettled(
+        allIds.slice(0, 120).map(async (id) => {
+          const snap = await getDoc(doc(firestore, 'users', id));
+          if (snap.exists()) {
+            return mapUserDoc(id, snap.data() as Record<string, unknown>);
+          }
+          const fb = fallbackSnapshots.get(id);
+          if (fb && typeof fb.fullName === 'string' && fb.fullName.trim()) {
+            return mapUserDoc(id, {
+              uid: id,
+              fullName: fb.fullName,
+              username: fb.username ?? 'user',
+              photoUrl: fb.photoUrl ?? '',
+            });
+          }
+          return null;
+        })
+      );
+      for (const r of userResults) {
+        if (r.status === 'fulfilled' && r.value) {
+          fetchedUsers[r.value.uid] = r.value;
+        }
+      }
+    }
+
+    const flList = Array.from(followerIds);
+    const fgList = Array.from(followingIds);
+
+    setDb((prev) => ({
+      ...prev,
+      users: Object.keys(fetchedUsers).length > 0 ? { ...prev.users, ...fetchedUsers } : prev.users,
+      followers: { ...prev.followers, [uid]: flList },
+      following: { ...prev.following, [uid]: fgList },
+    }));
   }, []);
 
   const toggleFollow = useCallback(
@@ -1141,11 +1265,18 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
       });
 
       // 2) Primary write: current user's own following subcollection (never blocked by cross-user rules!)
+      const targetUser = db.users[targetUid];
       try {
         if (currentlyFollowing) {
           await deleteDoc(myFollowRef);
         } else {
-          await setDoc(myFollowRef, { uid: targetUid, createdAt: serverTimestamp() });
+          await setDoc(myFollowRef, {
+            uid: targetUid,
+            fullName: targetUser?.fullName ?? '',
+            username: targetUser?.username ?? '',
+            photoUrl: targetUser?.photoUrl ?? '',
+            createdAt: serverTimestamp(),
+          });
         }
       } catch (err) {
         // Revert optimistic update if primary write actually failed
@@ -1185,7 +1316,13 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
       const secondary: Array<Promise<unknown>> = [
         currentlyFollowing
           ? deleteDoc(targetFollowerRef).catch(() => {})
-          : setDoc(targetFollowerRef, { uid: currentUid, createdAt: serverTimestamp() }).catch(() => {}),
+          : setDoc(targetFollowerRef, {
+              uid: currentUid,
+              fullName: me?.fullName ?? auth.currentUser?.displayName ?? '',
+              username: me?.username ?? '',
+              photoUrl: me?.photoUrl ?? '',
+              createdAt: serverTimestamp(),
+            }).catch(() => {}),
         updateDoc(meRef, { followingCount: increment(delta) }).catch(() => {}),
         updateDoc(targetRef, { followersCount: increment(delta) }).catch(() => {}),
       ];

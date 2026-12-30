@@ -11,7 +11,10 @@ import { ProfileScreen } from './screens/ProfileScreen';
 import { FullPlayerModal, MusicMiniPlayer, MusicScreen } from './screens/MusicScreen';
 import { OxmiBrandLogo } from './components/Common';
 import { UpdateModal } from './components/UpdateModal';
-import { checkForAppUpdate, type UpdateCheckResult } from './services/updateChecker';
+import {
+  checkForAppUpdateDetailed,
+  type UpdateCheckResult,
+} from './services/updateChecker';
 
 type Tab = 'home' | 'chats' | 'music' | 'profile';
 type OverlayView =
@@ -33,6 +36,7 @@ function AppShell() {
     unlocked: boolean;
   } | null>(null);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<'idle' | 'ok' | 'repo_missing' | 'offline' | 'error'>('idle');
   const [dismissedOptional, setDismissedOptional] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
@@ -40,16 +44,45 @@ function AppShell() {
     async (manual = false) => {
       setCheckingUpdate(true);
       try {
-        const res = await checkForAppUpdate();
-        if (res) {
-          setUpdateInfo(res);
-          if (res.mode === 'optional' && manual) {
+        const outcome = await checkForAppUpdateDetailed();
+        if (outcome.status === 'update') {
+          setUpdateInfo(outcome.result);
+          setUpdateStatus('ok');
+          if (manual && outcome.result.mode === 'optional') {
             setDismissedOptional(false);
-          } else if (res.mode === 'none' && manual) {
-            showToast(`You are on the latest version (v${res.current.versionName})`, 'success');
           }
-        } else if (manual) {
-          showToast('Could not check for updates right now. Check your internet.', 'info');
+          if (manual) {
+            showToast(
+              outcome.result.mode === 'force'
+                ? `Update required: v${outcome.result.manifest.latestVersion}`
+                : `New update ready: v${outcome.result.manifest.latestVersion} — tap green Download button!`,
+              'success'
+            );
+          }
+        } else if (outcome.status === 'up_to_date') {
+          setUpdateInfo(outcome.result);
+          setUpdateStatus('ok');
+          if (manual) {
+            showToast(`You are on the latest version (v${outcome.result.current.versionName})`, 'success');
+          }
+        } else if (outcome.status === 'repo_missing') {
+          setUpdateStatus('repo_missing');
+          if (manual) {
+            showToast(
+              'Public releases repo (OXMI-CHAT-Releases) abhi GitHub pe missing hai. Setup complete karein.',
+              'error'
+            );
+          }
+        } else if (outcome.status === 'offline') {
+          setUpdateStatus('offline');
+          if (manual) {
+            showToast('You are offline. Turn on internet to check for updates.', 'info');
+          }
+        } else {
+          setUpdateStatus('error');
+          if (manual) {
+            showToast('Unable to reach update server right now. Try again shortly.', 'error');
+          }
         }
       } finally {
         setCheckingUpdate(false);
@@ -293,6 +326,13 @@ function AppShell() {
               onOpenProfile={(uid) => openProfile(uid, false)}
               onCheckUpdates={() => runUpdateCheck(true)}
               checkingUpdates={checkingUpdate}
+              updateInfo={updateInfo}
+              updateStatus={updateStatus}
+              onOpenUpdateModal={() => {
+                if (updateInfo && updateInfo.mode !== 'none') {
+                  setDismissedOptional(false);
+                }
+              }}
             />
           )}
         </main>

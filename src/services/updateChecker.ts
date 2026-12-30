@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { doc, getDocFromServer } from 'firebase/firestore';
+import { get as rtdbGet, ref as rtdbRef } from 'firebase/database';
 import {
   APP_VERSION,
   APP_VERSION_CODE,
@@ -7,7 +8,7 @@ import {
   DEFAULT_RELEASES_REPO,
   DEFAULT_UPDATE_MANIFEST_URL,
 } from '../config/appVersion';
-import { db } from './firebase';
+import { db, rtdb } from './firebase';
 
 export interface InstalledAppVersion {
   versionName: string;
@@ -38,8 +39,15 @@ export interface UpdateCheckResult {
   manifest: UpdateManifest;
   checkedAt: number;
   fromCache: boolean;
-  source?: 'github_raw' | 'firestore' | 'github_release' | 'server' | 'cache';
+  source?: 'github_raw' | 'firestore' | 'rtdb' | 'github_release' | 'server' | 'cache';
 }
+
+export type UpdateCheckOutcome =
+  | { status: 'update'; result: UpdateCheckResult }
+  | { status: 'up_to_date'; result: UpdateCheckResult }
+  | { status: 'offline' }
+  | { status: 'repo_missing' }
+  | { status: 'error' };
 
 const UPDATE_CACHE_KEY = 'oxmi_update_cache_v1';
 
@@ -306,24 +314,6 @@ function writeCachedManifest(manifest: UpdateManifest, checkedAt: number): void 
   }
 }
 
-async function fetchJsonWithTimeout(url: string, timeoutMs = 6000): Promise<unknown | null> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      method: 'GET',
-      cache: 'no-store',
-      signal: controller.signal,
-    });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  } finally {
-    window.clearTimeout(timer);
-  }
-}
-
 async function fetchFirestoreManifest(timeoutMs = 5000): Promise<UpdateManifest | null> {
   try {
     const result = await Promise.race([
@@ -334,6 +324,40 @@ async function fetchFirestoreManifest(timeoutMs = 5000): Promise<UpdateManifest 
     return normalizeManifest(result.data());
   } catch {
     return null;
+  }
+}
+
+async function fetchRtdbManifest(timeoutMs = 5000): Promise<UpdateManifest | null> {
+  try {
+    const snap = await Promise.race([
+      rtdbGet(rtdbRef(rtdb, 'app_config/version')),
+      new Promise<null>((resolve) => window.setTimeout(() => resolve(null), timeoutMs)),
+    ]);
+    if (!snap || !snap.exists()) return null;
+    return normalizeManifest(snap.val());
+  } catch {
+    return null;
+  }
+}
+
+async function fetchJsonWithStatus(
+  url: string,
+  timeoutMs = 6000
+): Promise<{ ok: boolean; status: number; data: unknown | null }> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!res.ok) return { ok: false, status: res.status, data: null };
+    return { ok: true, status: res.status, data: await res.json() };
+  } catch {
+    return { ok: false, status: 0, data: null };
+  } finally {
+    window.clearTimeout(timer);
   }
 }
 
@@ -361,26 +385,30 @@ function pickBestManifest(
   return entries[0];
 }
 
-export async function checkForAppUpdate(): Promise<UpdateCheckResult | null> {
+export async function checkForAppUpdateDetailed(): Promise<UpdateCheckOutcome> {
   const current = await getInstalledAppVersion();
 
   // Offline: enforce cached forceUpdate if this old build was already disabled,
   // but never interrupt offline use for an optional update.
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     const cached = readCachedManifest();
-    if (!cached) return null;
-    const mode = evaluateUpdate(current, cached.manifest);
-    if (mode === 'force') {
-      return {
-        mode,
-        current,
-        manifest: cached.manifest,
-        checkedAt: cached.checkedAt,
-        fromCache: true,
-        source: 'cache',
-      };
+    if (cached) {
+      const mode = evaluateUpdate(current, cached.manifest);
+      if (mode === 'force') {
+        return {
+          status: 'update',
+          result: {
+            mode,
+            current,
+            manifest: cached.manifest,
+            checkedAt: cached.checkedAt,
+            fromCache: true,
+            source: 'cache',
+          },
+        };
+      }
     }
-    return null;
+    return { status: 'offline' };
   }
 
   const cacheBust = `t=${Date.now()}`;
@@ -388,28 +416,45 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult | null> {
   const rawMainUrl = `${DEFAULT_UPDATE_MANIFEST_URL}${sep}${cacheBust}`;
   const rawMasterUrl = `https://raw.githubusercontent.com/${DEFAULT_RELEASES_REPO}/master/version.json?${cacheBust}`;
   const ghLatestReleaseUrl = `https://api.github.com/repos/${DEFAULT_RELEASES_REPO}/releases/latest?${cacheBust}`;
+  const apiBase = ((import.meta.env?.VITE_API_BASE_URL as string | undefined) ?? '').replace(/\/$/, '');
 
   const collected: Array<{ manifest: UpdateManifest; source: UpdateCheckResult['source'] }> = [];
+  let saw404 = false;
+  let sawNetwork = false;
 
   // Query live sources in parallel so a single 404/cache miss never blocks update warnings
   const checks: Array<Promise<void>> = [
-    fetchJsonWithTimeout(rawMainUrl).then((raw) => {
-      const m = normalizeManifest(raw);
+    fetchJsonWithStatus(rawMainUrl).then((r) => {
+      if (r.status === 404) saw404 = true;
+      else if (r.status === 0) sawNetwork = true;
+      const m = normalizeManifest(r.data);
       if (m) collected.push({ manifest: m, source: 'github_raw' });
     }),
     fetchFirestoreManifest().then((m) => {
       if (m) collected.push({ manifest: m, source: 'firestore' });
     }),
-    fetchJsonWithTimeout(ghLatestReleaseUrl).then((raw) => {
-      const m = normalizeGithubRelease(raw);
+    fetchRtdbManifest().then((m) => {
+      if (m) collected.push({ manifest: m, source: 'rtdb' });
+    }),
+    fetchJsonWithStatus(ghLatestReleaseUrl).then((r) => {
+      if (r.status === 404) saw404 = true;
+      else if (r.status === 0) sawNetwork = true;
+      const m = normalizeGithubRelease(r.data);
       if (m) collected.push({ manifest: m, source: 'github_release' });
     }),
   ];
 
-  if (!isStandaloneLocalCapacitor()) {
+  if (apiBase) {
     checks.push(
-      fetchJsonWithTimeout(`/api/app/version?${cacheBust}`).then((raw) => {
-        const m = normalizeManifest(raw);
+      fetchJsonWithStatus(`${apiBase}/api/app/version?${cacheBust}`).then((r) => {
+        const m = normalizeManifest(r.data);
+        if (m) collected.push({ manifest: m, source: 'server' });
+      })
+    );
+  } else if (!isStandaloneLocalCapacitor()) {
+    checks.push(
+      fetchJsonWithStatus(`/api/app/version?${cacheBust}`).then((r) => {
+        const m = normalizeManifest(r.data);
         if (m) collected.push({ manifest: m, source: 'server' });
       })
     );
@@ -419,8 +464,9 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult | null> {
 
   // If primary main branch failed and no GitHub raw found yet, also try master branch
   if (!collected.some((c) => c.source === 'github_raw')) {
-    const masterRaw = await fetchJsonWithTimeout(rawMasterUrl);
-    const masterManifest = normalizeManifest(masterRaw);
+    const masterRes = await fetchJsonWithStatus(rawMasterUrl);
+    if (masterRes.status === 404) saw404 = true;
+    const masterManifest = normalizeManifest(masterRes.data);
     if (masterManifest) collected.push({ manifest: masterManifest, source: 'github_raw' });
   }
 
@@ -429,7 +475,7 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult | null> {
     const checkedAt = Date.now();
     writeCachedManifest(best.manifest, checkedAt);
     const mode = evaluateUpdate(current, best.manifest);
-    return {
+    const result: UpdateCheckResult = {
       mode,
       current,
       manifest: best.manifest,
@@ -437,6 +483,9 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult | null> {
       fromCache: false,
       source: best.source,
     };
+    return mode === 'none'
+      ? { status: 'up_to_date', result }
+      : { status: 'update', result };
   }
 
   // Network failed to reach any remote manifest — preserve cached force block if active
@@ -445,16 +494,29 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult | null> {
     const mode = evaluateUpdate(current, cached.manifest);
     if (mode === 'force') {
       return {
-        mode,
-        current,
-        manifest: cached.manifest,
-        checkedAt: cached.checkedAt,
-        fromCache: true,
-        source: 'cache',
+        status: 'update',
+        result: {
+          mode,
+          current,
+          manifest: cached.manifest,
+          checkedAt: cached.checkedAt,
+          fromCache: true,
+          source: 'cache',
+        },
       };
     }
   }
 
+  if (saw404 && !sawNetwork) return { status: 'repo_missing' };
+  if (saw404) return { status: 'repo_missing' };
+  return { status: 'error' };
+}
+
+export async function checkForAppUpdate(): Promise<UpdateCheckResult | null> {
+  const outcome = await checkForAppUpdateDetailed();
+  if (outcome.status === 'update' || outcome.status === 'up_to_date') {
+    return outcome.result;
+  }
   return null;
 }
 

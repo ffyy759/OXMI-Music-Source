@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
+  AlertTriangle,
   ArrowLeft,
   Ban,
   Camera,
+  CheckCircle2,
   ChevronRight,
   Download,
   Edit3,
@@ -20,7 +23,15 @@ import {
 } from 'lucide-react';
 import { useOxmi } from '../context/OxmiContext';
 import { APP_CONSTANTS } from '../types/models';
-import { APP_VERSION, APP_VERSION_CODE } from '../config/appVersion';
+import {
+  APP_VERSION,
+  APP_VERSION_CODE,
+  DEFAULT_RELEASES_PAGE_URL,
+} from '../config/appVersion';
+import {
+  openUpdateDownload,
+  type UpdateCheckResult,
+} from '../services/updateChecker';
 import { DateFormatter, Validators } from '../utils/helpers';
 import { EmptyState, OxmiAvatar } from '../components/Common';
 import { PasswordModal } from '../components/SecurityModal';
@@ -35,6 +46,9 @@ export function ProfileScreen({
   onOpenProfile,
   onCheckUpdates,
   checkingUpdates = false,
+  updateInfo = null,
+  updateStatus = 'idle',
+  onOpenUpdateModal,
 }: {
   uid: string;
   openedViaHiddenPassword?: boolean;
@@ -43,6 +57,9 @@ export function ProfileScreen({
   onOpenProfile: (uid: string) => void;
   onCheckUpdates?: () => Promise<void> | void;
   checkingUpdates?: boolean;
+  updateInfo?: UpdateCheckResult | null;
+  updateStatus?: 'idle' | 'ok' | 'repo_missing' | 'offline' | 'error';
+  onOpenUpdateModal?: () => void;
 }) {
   const {
     db,
@@ -52,6 +69,7 @@ export function ProfileScreen({
     getUser,
     isFollowing,
     toggleFollow,
+    loadConnections,
     isBlockedByMe,
     isUserHidden,
     blockUser,
@@ -66,6 +84,12 @@ export function ProfileScreen({
   const [subView, setSubView] = useState<SubView>('main');
   const [hideModalOpen, setHideModalOpen] = useState(false);
   const [openingChat, setOpeningChat] = useState(false);
+
+  // Auto-load real followers/following whenever opening any profile so counts & "Follows you" stay accurate
+  useEffect(() => {
+    if (!uid) return;
+    void loadConnections(uid);
+  }, [uid, loadConnections]);
 
   const user = getUser(uid);
   const isOwn = currentUid === uid;
@@ -103,9 +127,14 @@ export function ProfileScreen({
   }
 
   const following = isFollowing(uid);
+  const followsMe = Boolean(!isOwn && currentUid && (db.followers[currentUid] ?? []).includes(uid));
   const blocked = isBlockedByMe(uid);
   const hidden = isUserHidden(uid);
   const online = !blocked && (db.presence[uid]?.isOnline ?? false);
+  const followersCountDisplay = Math.max(user.followersCount || 0, (db.followers[uid] ?? []).length);
+  const followingCountDisplay = Math.max(user.followingCount || 0, (db.following[uid] ?? []).length);
+  const hasUpdate = Boolean(updateInfo && updateInfo.mode !== 'none');
+  const isForceUpdate = updateInfo?.mode === 'force';
   const statusText = blocked
     ? 'Blocked'
     : online
@@ -189,6 +218,12 @@ export function ProfileScreen({
           <p className="mt-0.5 text-sm font-semibold text-[#2563EB] dark:text-[#60A5FA]">
             @{user.username}
           </p>
+          {followsMe && (
+            <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#7C3AED]/12 px-2.5 py-0.5 text-[11px] font-bold text-[#7C3AED] dark:text-[#A78BFA]">
+              <UserCheck className="h-3 w-3" />
+              Follows you
+            </span>
+          )}
           <p
             className={`mt-1.5 text-xs font-medium ${
               blocked ? 'text-[#EF4444]' : online ? 'text-[#22C55E]' : 'text-slate-500 dark:text-[#94A3B8]'
@@ -211,7 +246,7 @@ export function ProfileScreen({
               className="rounded-xl py-1 transition hover:bg-slate-50 dark:hover:bg-[#1B253D]"
             >
               <span className="tabular-nums block font-display text-xl font-extrabold text-slate-900 dark:text-[#F8FAFC]">
-                {user.followersCount}
+                {followersCountDisplay}
               </span>
               <span className="text-xs font-medium text-slate-500 dark:text-[#94A3B8]">
                 Followers
@@ -223,7 +258,7 @@ export function ProfileScreen({
               className="rounded-xl py-1 transition hover:bg-slate-50 dark:hover:bg-[#1B253D]"
             >
               <span className="tabular-nums block font-display text-xl font-extrabold text-slate-900 dark:text-[#F8FAFC]">
-                {user.followingCount}
+                {followingCountDisplay}
               </span>
               <span className="text-xs font-medium text-slate-500 dark:text-[#94A3B8]">
                 Following
@@ -346,35 +381,108 @@ export function ProfileScreen({
                 </div>
                 <ChevronRight className="h-4 w-4 text-slate-400" />
               </button>
-              {onCheckUpdates && (
-                <button
-                  type="button"
-                  disabled={checkingUpdates}
-                  onClick={() => {
-                    void onCheckUpdates();
-                  }}
-                  className="flex w-full items-center justify-between gap-3 border-t border-slate-100 px-4 py-3.5 text-left transition hover:bg-slate-50 disabled:opacity-60 dark:border-[#24304A] dark:hover:bg-[#1B253D]"
-                >
-                  <div className="flex items-center gap-3">
-                    {checkingUpdates ? (
-                      <RefreshCw className="h-5 w-5 animate-spin text-[#7C3AED] dark:text-[#60A5FA]" />
-                    ) : (
-                      <Download className="h-5 w-5 text-[#7C3AED] dark:text-[#60A5FA]" />
-                    )}
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
-                        Check for Updates
-                      </p>
-                      <p className="tabular-nums text-xs text-slate-500 dark:text-[#94A3B8]">
-                        {checkingUpdates
-                          ? 'Checking latest release...'
-                          : `Installed: v${APP_VERSION} (Build ${APP_VERSION_CODE})`}
-                      </p>
+              {onCheckUpdates && hasUpdate && updateInfo ? (
+                <div className="border-t border-slate-100 p-3 dark:border-[#24304A]">
+                  <a
+                    href={updateInfo.manifest.downloadUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={async (e) => {
+                      if (Capacitor.isNativePlatform()) {
+                        e.preventDefault();
+                        const opened = await openUpdateDownload(updateInfo.manifest.downloadUrl);
+                        if (!opened) {
+                          showToast(`Open in browser: ${updateInfo.manifest.releasePageUrl}`, 'info');
+                        }
+                      }
+                    }}
+                    className="flex w-full items-center justify-between gap-3 rounded-2xl bg-[#22C55E] px-4 py-3.5 text-left text-white shadow-lg shadow-[#22C55E]/30 transition hover:bg-[#16A34A] active:scale-[0.99]"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20">
+                        <Download className="h-5 w-5 text-white" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="flex items-center gap-1.5 text-sm font-extrabold text-white">
+                          <span>Download Update v{updateInfo.manifest.latestVersion}</span>
+                        </p>
+                        <p className="tabular-nums text-[11px] font-medium text-white/90">
+                          {isForceUpdate ? 'Update Required · ' : 'New Update · '}
+                          v{updateInfo.current.versionName} → v{updateInfo.manifest.latestVersion}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-slate-400" />
-                </button>
-              )}
+                    <span className="shrink-0 rounded-xl bg-white/20 px-2.5 py-1 text-[11px] font-extrabold text-white">
+                      APK
+                    </span>
+                  </a>
+                  {onOpenUpdateModal && (
+                    <button
+                      type="button"
+                      onClick={onOpenUpdateModal}
+                      className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#22C55E]/10 py-2 text-xs font-bold text-[#16A34A] dark:text-[#4ADE80]"
+                    >
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      View update warning & details
+                    </button>
+                  )}
+                </div>
+              ) : onCheckUpdates ? (
+                <div className="border-t border-slate-100 dark:border-[#24304A]">
+                  <button
+                    type="button"
+                    disabled={checkingUpdates}
+                    onClick={() => {
+                      void onCheckUpdates();
+                    }}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50 disabled:opacity-60 dark:hover:bg-[#1B253D]"
+                  >
+                    <div className="flex items-center gap-3">
+                      {checkingUpdates ? (
+                        <RefreshCw className="h-5 w-5 animate-spin text-[#7C3AED] dark:text-[#60A5FA]" />
+                      ) : updateStatus === 'ok' ? (
+                        <CheckCircle2 className="h-5 w-5 text-[#22C55E]" />
+                      ) : updateStatus === 'repo_missing' ? (
+                        <AlertTriangle className="h-5 w-5 text-amber-500" />
+                      ) : (
+                        <Download className="h-5 w-5 text-[#7C3AED] dark:text-[#60A5FA]" />
+                      )}
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                          Check for Updates
+                        </p>
+                        <p className="tabular-nums text-xs text-slate-500 dark:text-[#94A3B8]">
+                          {checkingUpdates
+                            ? 'Checking latest release...'
+                            : updateStatus === 'repo_missing'
+                              ? `Releases repo not live yet · Installed v${APP_VERSION}`
+                              : updateStatus === 'ok'
+                                ? `Up to date · v${APP_VERSION} (Build ${APP_VERSION_CODE})`
+                                : `Installed: v${APP_VERSION} (Build ${APP_VERSION_CODE})`}
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-slate-400" />
+                  </button>
+                  {updateStatus === 'repo_missing' && (
+                    <a
+                      href={DEFAULT_RELEASES_PAGE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={async (e) => {
+                        if (Capacitor.isNativePlatform()) {
+                          e.preventDefault();
+                          await openUpdateDownload(DEFAULT_RELEASES_PAGE_URL);
+                        }
+                      }}
+                      className="mx-4 mb-3 flex items-center justify-center gap-1.5 rounded-xl bg-amber-500/12 px-3 py-2 text-[11px] font-bold text-amber-600 dark:text-amber-400"
+                    >
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      Open Releases Page (OXMI-CHAT-Releases)
+                    </a>
+                  )}
+                </div>
+              ) : null}
             </div>
 
             <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-[#24304A] dark:bg-[#151D30]">
@@ -770,52 +878,93 @@ function ConnectionsView({
   onBack: () => void;
   onOpenProfile: (uid: string) => void;
 }) {
-  const { db, getFollowers, getFollowing, loadConnections, isUserHidden } = useOxmi();
+  const {
+    db,
+    currentUid,
+    getFollowers,
+    getFollowing,
+    loadConnections,
+    isFollowing,
+    toggleFollow,
+    isUserHidden,
+    showToast,
+  } = useOxmi();
   const [tab, setTab] = useState<'followers' | 'following'>(initialTab);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    void loadConnections(uid);
+    let active = true;
+    setLoading(true);
+    void loadConnections(uid).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
   }, [uid, loadConnections]);
 
-  const list = (tab === 'followers' ? getFollowers(uid) : getFollowing(uid)).filter(
-    (u) => !isUserHidden(u.uid)
-  );
+  const followersList = getFollowers(uid).filter((u) => !isUserHidden(u.uid));
+  const followingList = getFollowing(uid).filter((u) => !isUserHidden(u.uid));
+  const list = tab === 'followers' ? followersList : followingList;
+  const myFollowerIds = new Set(currentUid ? (db.followers[currentUid] ?? []) : []);
 
   return (
     <div className="flex h-full flex-col bg-[#F8FAFC] dark:bg-[#070A14]">
       <header className="border-b border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#0B0F1B]">
-        <div className="flex items-center gap-2.5 px-4 py-3">
+        <div className="flex items-center justify-between gap-2.5 px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onBack}
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+            <h1 className="font-display text-lg font-extrabold text-slate-900 dark:text-[#F8FAFC]">
+              Connections
+            </h1>
+          </div>
           <button
             type="button"
-            onClick={onBack}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]"
+            disabled={loading}
+            onClick={() => {
+              setLoading(true);
+              void loadConnections(uid).finally(() => setLoading(false));
+            }}
+            aria-label="Refresh connections"
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 disabled:opacity-50 dark:text-[#94A3B8] dark:hover:bg-[#151D30]"
           >
-            <ArrowLeft className="h-5 w-5" />
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
-          <h1 className="font-display text-lg font-extrabold text-slate-900 dark:text-[#F8FAFC]">
-            Connections
-          </h1>
         </div>
         <div className="grid grid-cols-2 px-4">
-          {(['followers', 'following'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTab(t)}
-              className={`border-b-2 py-2.5 text-sm font-semibold capitalize transition ${
-                tab === t
-                  ? 'border-[#60A5FA] text-[#2563EB] dark:text-[#60A5FA]'
-                  : 'border-transparent text-slate-500 dark:text-[#94A3B8]'
-              }`}
-            >
-              {t}
-            </button>
-          ))}
+          {(['followers', 'following'] as const).map((t) => {
+            const count = t === 'followers' ? followersList.length : followingList.length;
+            return (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTab(t)}
+                className={`border-b-2 py-2.5 text-sm font-semibold capitalize transition ${
+                  tab === t
+                    ? 'border-[#60A5FA] text-[#2563EB] dark:text-[#60A5FA]'
+                    : 'border-transparent text-slate-500 dark:text-[#94A3B8]'
+                }`}
+              >
+                {t} ({count})
+              </button>
+            );
+          })}
         </div>
       </header>
 
       <div className="mx-auto w-full max-w-2xl flex-1 overflow-y-auto p-4 pb-24">
-        {list.length === 0 ? (
+        {loading && list.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-2 py-16 text-xs text-slate-500 dark:text-[#94A3B8]">
+            <Loader2 className="h-6 w-6 animate-spin text-[#7C3AED]" />
+            <span>Loading {tab}...</span>
+          </div>
+        ) : list.length === 0 ? (
           <EmptyState
             icon={<UserCheck className="h-6 w-6" />}
             title={tab === 'followers' ? 'No followers yet' : 'Not following anyone yet'}
@@ -829,32 +978,62 @@ function ConnectionsView({
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#151D30]">
             {list.map((u, idx) => {
               const online = db.presence[u.uid]?.isOnline ?? false;
+              const isMeRow = currentUid === u.uid;
+              const iFollow = isFollowing(u.uid);
+              const followsMe = myFollowerIds.has(u.uid);
               return (
-                <button
+                <div
                   key={u.uid}
-                  type="button"
-                  onClick={() => onOpenProfile(u.uid)}
-                  className={`flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-slate-50 dark:hover:bg-[#1B253D] ${
+                  className={`flex items-center gap-3 px-4 py-3 ${
                     idx > 0 ? 'border-t border-slate-100 dark:border-[#24304A]' : ''
                   }`}
                 >
-                  <OxmiAvatar
-                    name={u.fullName}
-                    imageUrl={u.photoUrl}
-                    size={44}
-                    showStatus
-                    isOnline={online}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold text-slate-900 dark:text-[#F8FAFC]">
-                      {u.fullName}
-                    </p>
-                    <p className="truncate text-xs text-slate-500 dark:text-[#94A3B8]">
-                      @{u.username}
-                    </p>
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-slate-400" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenProfile(u.uid)}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  >
+                    <OxmiAvatar
+                      name={u.fullName}
+                      imageUrl={u.photoUrl}
+                      size={44}
+                      showStatus
+                      isOnline={online}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                        {u.fullName}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-xs text-slate-500 dark:text-[#94A3B8]">
+                          @{u.username}
+                        </span>
+                        {!isMeRow && followsMe && (
+                          <span className="rounded-md bg-[#7C3AED]/12 px-1.5 py-0.5 text-[9.5px] font-bold text-[#7C3AED] dark:text-[#A78BFA]">
+                            {iFollow ? 'Mutual' : 'Follows you'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                  {!isMeRow && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void toggleFollow(u.uid).catch((err) =>
+                          showToast(err instanceof Error ? err.message : 'Unable to update follow', 'error')
+                        );
+                      }}
+                      className={`min-h-[34px] shrink-0 rounded-xl px-3 text-xs font-bold transition active:scale-95 ${
+                        iFollow
+                          ? 'border border-slate-200 bg-slate-50 text-slate-700 dark:border-[#24304A] dark:bg-[#1B253D] dark:text-[#CBD5E1]'
+                          : 'oxmi-brand-gradient text-white shadow-sm'
+                      }`}
+                    >
+                      {iFollow ? 'Following' : followsMe ? 'Follow Back' : 'Follow'}
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>
