@@ -140,8 +140,28 @@ input[type="range"].oxmi-slider::-moz-range-thumb {
   box-shadow: 0 2px 6px rgba(124, 58, 237, 0.45);
 }
 
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+button, a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.touch-pan-y {
+  touch-action: pan-y;
 }
 
 /* Pro-editor 3D kinetic lyrics stage */

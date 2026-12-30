@@ -7167,6 +7167,18 @@ const ArrowLeft = createLucideIcon("ArrowLeft", [
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
+const ArrowUpDown = createLucideIcon("ArrowUpDown", [
+  ["path", { d: "m21 16-4 4-4-4", key: "f6ql7i" }],
+  ["path", { d: "M17 20V4", key: "1ejh1v" }],
+  ["path", { d: "m3 8 4-4 4 4", key: "11wl7u" }],
+  ["path", { d: "M7 4v16", key: "1glfcx" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
 const AtSign = createLucideIcon("AtSign", [
   ["circle", { cx: "12", cy: "12", r: "4", key: "4exip2" }],
   ["path", { d: "M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8", key: "7n84p3" }]
@@ -7259,6 +7271,18 @@ const Camera = createLucideIcon("Camera", [
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
+const ChartColumn = createLucideIcon("ChartColumn", [
+  ["path", { d: "M3 3v16a2 2 0 0 0 2 2h16", key: "c24i48" }],
+  ["path", { d: "M18 17V9", key: "2bz60n" }],
+  ["path", { d: "M13 17V5", key: "1frdt8" }],
+  ["path", { d: "M8 17v-3", key: "17ska0" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
 const CheckCheck = createLucideIcon("CheckCheck", [
   ["path", { d: "M18 6 7 17l-5-5", key: "116fxf" }],
   ["path", { d: "m22 10-7.5 7.5L13 16", key: "ke71qq" }]
@@ -7294,6 +7318,17 @@ const ChevronRight = createLucideIcon("ChevronRight", [
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
+const CircleAlert = createLucideIcon("CircleAlert", [
+  ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
+  ["line", { x1: "12", x2: "12", y1: "8", y2: "12", key: "1pkeuh" }],
+  ["line", { x1: "12", x2: "12.01", y1: "16", y2: "16", key: "4dfq90" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
 const CircleCheck = createLucideIcon("CircleCheck", [
   ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
   ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
@@ -7307,6 +7342,20 @@ const CircleCheck = createLucideIcon("CircleCheck", [
 const Clock = createLucideIcon("Clock", [
   ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
   ["polyline", { points: "12 6 12 12 16 14", key: "68esgv" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const CloudOff = createLucideIcon("CloudOff", [
+  ["path", { d: "m2 2 20 20", key: "1ooewy" }],
+  ["path", { d: "M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193", key: "yfwify" }],
+  [
+    "path",
+    { d: "M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07", key: "jlfiyv" }
+  ]
 ]);
 /**
  * @license lucide-react v0.469.0 - ISC
@@ -7386,14 +7435,78 @@ const Eye = createLucideIcon("Eye", [
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
-const Folder = createLucideIcon("Folder", [
+const FileDown = createLucideIcon("FileDown", [
+  ["path", { d: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z", key: "1rqfz7" }],
+  ["path", { d: "M14 2v4a2 2 0 0 0 2 2h4", key: "tnqrlb" }],
+  ["path", { d: "M12 18v-6", key: "17g6i2" }],
+  ["path", { d: "m9 15 3 3 3-3", key: "1npd3o" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const FilePlus2 = createLucideIcon("FilePlus2", [
+  ["path", { d: "M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4", key: "1pf5j1" }],
+  ["path", { d: "M14 2v4a2 2 0 0 0 2 2h4", key: "tnqrlb" }],
+  ["path", { d: "M3 15h6", key: "4e2qda" }],
+  ["path", { d: "M6 12v6", key: "1u72j0" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const FileUp = createLucideIcon("FileUp", [
+  ["path", { d: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z", key: "1rqfz7" }],
+  ["path", { d: "M14 2v4a2 2 0 0 0 2 2h4", key: "tnqrlb" }],
+  ["path", { d: "M12 12v6", key: "3ahymv" }],
+  ["path", { d: "m15 15-3-3-3 3", key: "15xj92" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const FolderOpen = createLucideIcon("FolderOpen", [
   [
     "path",
     {
-      d: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",
-      key: "1kt360"
+      d: "m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2",
+      key: "usdka0"
     }
   ]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const Gauge = createLucideIcon("Gauge", [
+  ["path", { d: "m12 14 4-4", key: "9kzdfg" }],
+  ["path", { d: "M3.34 19a10 10 0 1 1 17.32 0", key: "19p75a" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const HardDrive = createLucideIcon("HardDrive", [
+  ["line", { x1: "22", x2: "2", y1: "12", y2: "12", key: "1y58io" }],
+  [
+    "path",
+    {
+      d: "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",
+      key: "oot6mr"
+    }
+  ],
+  ["line", { x1: "6", x2: "6.01", y1: "16", y2: "16", key: "sgf278" }],
+  ["line", { x1: "10", x2: "10.01", y1: "16", y2: "16", key: "1l4acy" }]
 ]);
 /**
  * @license lucide-react v0.469.0 - ISC
@@ -7443,12 +7556,49 @@ const House = createLucideIcon("House", [
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
+const ImagePlus = createLucideIcon("ImagePlus", [
+  ["path", { d: "M16 5h6", key: "1vod17" }],
+  ["path", { d: "M19 2v6", key: "4bpg5p" }],
+  ["path", { d: "M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5", key: "1ue2ih" }],
+  ["path", { d: "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21", key: "1xmnt7" }],
+  ["circle", { cx: "9", cy: "9", r: "2", key: "af1f0g" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const Image$1 = createLucideIcon("Image", [
+  ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", ry: "2", key: "1m3agn" }],
+  ["circle", { cx: "9", cy: "9", r: "2", key: "af1f0g" }],
+  ["path", { d: "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21", key: "1xmnt7" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
 const ListMusic = createLucideIcon("ListMusic", [
   ["path", { d: "M21 15V6", key: "h1cx4g" }],
   ["path", { d: "M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z", key: "8saifv" }],
   ["path", { d: "M12 12H3", key: "18klou" }],
   ["path", { d: "M16 6H3", key: "1wxfjs" }],
   ["path", { d: "M12 18H3", key: "11ftsu" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const ListPlus = createLucideIcon("ListPlus", [
+  ["path", { d: "M11 12H3", key: "51ecnj" }],
+  ["path", { d: "M16 6H3", key: "1wxfjs" }],
+  ["path", { d: "M16 18H3", key: "12xzn7" }],
+  ["path", { d: "M18 9v6", key: "1twb98" }],
+  ["path", { d: "M21 12h-6", key: "bt1uis" }]
 ]);
 /**
  * @license lucide-react v0.469.0 - ISC
@@ -7578,6 +7728,13 @@ const Minimize2 = createLucideIcon("Minimize2", [
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
+const Minus = createLucideIcon("Minus", [["path", { d: "M5 12h14", key: "1ays0h" }]]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
 const Moon = createLucideIcon("Moon", [
   ["path", { d: "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z", key: "a7tn18" }]
 ]);
@@ -7663,6 +7820,28 @@ const Play = createLucideIcon("Play", [
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
+const Plus = createLucideIcon("Plus", [
+  ["path", { d: "M5 12h14", key: "1ays0h" }],
+  ["path", { d: "M12 5v14", key: "s699le" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const RefreshCw = createLucideIcon("RefreshCw", [
+  ["path", { d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", key: "v9h5vc" }],
+  ["path", { d: "M21 3v5h-5", key: "1q7to0" }],
+  ["path", { d: "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", key: "3uifl3" }],
+  ["path", { d: "M8 16H3v5", key: "1cv678" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
 const Repeat1 = createLucideIcon("Repeat1", [
   ["path", { d: "m17 2 4 4-4 4", key: "nntrym" }],
   ["path", { d: "M3 11v-1a4 4 0 0 1 4-4h14", key: "84bu3i" }],
@@ -7691,6 +7870,16 @@ const Repeat = createLucideIcon("Repeat", [
 const Reply = createLucideIcon("Reply", [
   ["polyline", { points: "9 17 4 12 9 7", key: "hvgpf2" }],
   ["path", { d: "M20 18v-2a4 4 0 0 0-4-4H4", key: "5vmcpk" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const RotateCcw = createLucideIcon("RotateCcw", [
+  ["path", { d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", key: "1357e3" }],
+  ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
 ]);
 /**
  * @license lucide-react v0.469.0 - ISC
@@ -7953,6 +8142,54 @@ const User$1 = createLucideIcon("User", [
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
+const Video = createLucideIcon("Video", [
+  [
+    "path",
+    {
+      d: "m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5",
+      key: "ftymec"
+    }
+  ],
+  ["rect", { x: "2", y: "6", width: "14", height: "12", rx: "2", key: "158x01" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const Volume2 = createLucideIcon("Volume2", [
+  [
+    "path",
+    {
+      d: "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z",
+      key: "uqj9uw"
+    }
+  ],
+  ["path", { d: "M16 9a5 5 0 0 1 0 6", key: "1q6k2b" }],
+  ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const WifiOff = createLucideIcon("WifiOff", [
+  ["path", { d: "M12 20h.01", key: "zekei9" }],
+  ["path", { d: "M8.5 16.429a5 5 0 0 1 7 0", key: "1bycff" }],
+  ["path", { d: "M5 12.859a10 10 0 0 1 5.17-2.69", key: "1dl1wf" }],
+  ["path", { d: "M19 12.859a10 10 0 0 0-2.007-1.523", key: "4k23kn" }],
+  ["path", { d: "M2 8.82a15 15 0 0 1 4.177-2.643", key: "1grhjp" }],
+  ["path", { d: "M22 8.82a15 15 0 0 0-11.288-3.764", key: "z3jwby" }],
+  ["path", { d: "m2 2 20 20", key: "1ooewy" }]
+]);
+/**
+ * @license lucide-react v0.469.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
 const Wifi = createLucideIcon("Wifi", [
   ["path", { d: "M12 20h.01", key: "zekei9" }],
   ["path", { d: "M2 8.82a15 15 0 0 1 20 0", key: "dnpr2z" }],
@@ -7969,6 +8206,66 @@ const X$1 = createLucideIcon("X", [
   ["path", { d: "M18 6 6 18", key: "1bl5f8" }],
   ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
 ]);
+const DISAPPEARING_MODES = {
+  after_view: {
+    value: "after_view",
+    label: "After viewing",
+    shortLabel: "After viewing",
+    description: "Deleted for both sides after seen when chat or app closes."
+  },
+  "24h": {
+    value: "24h",
+    label: "24 hours",
+    shortLabel: "24h",
+    description: "Messages auto-delete for both sides 24 hours after sending."
+  },
+  "7d": {
+    value: "7d",
+    label: "7 days",
+    shortLabel: "7d",
+    description: "Messages auto-delete for both sides 7 days after sending."
+  },
+  "28d": {
+    value: "28d",
+    label: "28 days",
+    shortLabel: "28d",
+    description: "Default: messages auto-delete for both sides after 28 days."
+  }
+};
+function expiresAtFromMode(mode, nowMs = Date.now()) {
+  const hour = 60 * 60 * 1e3;
+  const day = 24 * hour;
+  switch (mode) {
+    case "24h":
+      return nowMs + day;
+    case "7d":
+      return nowMs + 7 * day;
+    case "after_view":
+    case "28d":
+    default:
+      return nowMs + 28 * day;
+  }
+}
+const SONG_CACHE_LIMITS_MB = [100, 250, 500, 1024, 2048, -1];
+const ARTWORK_CACHE_LIMITS_MB = [50, 100, 250, 500, -1];
+const EQUALIZER_PRESETS = {
+  flat: { label: "Flat", bands: [0, 0, 0, 0, 0] },
+  bass_boost: { label: "Bass", bands: [7, 5, 1, 0, 1] },
+  vocal: { label: "Vocal", bands: [-2, 1, 5, 4, 1] },
+  rock: { label: "Rock", bands: [5, 2, -1, 3, 5] },
+  electronic: { label: "EDM", bands: [6, 3, -1, 2, 5] },
+  pop: { label: "Pop", bands: [-1, 2, 4, 2, -1] },
+  classical: { label: "Classic", bands: [3, 1, -1, 2, 4] },
+  podcast: { label: "Speech", bands: [-4, 0, 5, 4, -1] },
+  custom: { label: "Custom", bands: [0, 0, 0, 0, 0] }
+};
+const APP_CONSTANTS = {
+  appName: "OXMI CHAT",
+  logoUrl: "/images/oxmi_logo.png",
+  quickReactions: ["❤️", "😂", "😮", "😢", "🙏", "👍", "🔥"],
+  maxBioLength: 160,
+  maxMessageLength: 2e3
+};
 /*! Capacitor: https://capacitorjs.com/ - MIT License */
 var ExceptionCode;
 (function(ExceptionCode2) {
@@ -9023,19 +9320,556 @@ async function resolveFullTrack(song) {
     durationSeconds: 30
   };
 }
+const DB_NAME$2 = "oxmi_meld_offline_v1";
+const DB_VERSION$2 = 1;
+const STORE_AUDIO = "audio_blobs";
+const STORE_LOCAL = "local_files";
+const STORE_ARTWORK = "artwork_blobs";
+const STORE_LYRICS = "lyrics_entries";
+let dbPromise$1 = null;
+function openOfflineDb() {
+  if (dbPromise$1) return dbPromise$1;
+  dbPromise$1 = new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") {
+      reject(new Error("IndexedDB unavailable on this device"));
+      return;
+    }
+    const req = indexedDB.open(DB_NAME$2, DB_VERSION$2);
+    req.onupgradeneeded = () => {
+      const db2 = req.result;
+      if (!db2.objectStoreNames.contains(STORE_AUDIO)) {
+        const s = db2.createObjectStore(STORE_AUDIO, { keyPath: "id" });
+        s.createIndex("category", "category", { unique: false });
+        s.createIndex("lastPlayedAt", "lastPlayedAt", { unique: false });
+      }
+      if (!db2.objectStoreNames.contains(STORE_LOCAL)) {
+        const s = db2.createObjectStore(STORE_LOCAL, { keyPath: "id" });
+        s.createIndex("addedAt", "addedAt", { unique: false });
+      }
+      if (!db2.objectStoreNames.contains(STORE_ARTWORK)) {
+        const s = db2.createObjectStore(STORE_ARTWORK, { keyPath: "id" });
+        s.createIndex("lastAccessedAt", "lastAccessedAt", { unique: false });
+      }
+      if (!db2.objectStoreNames.contains(STORE_LYRICS)) {
+        db2.createObjectStore(STORE_LYRICS, { keyPath: "id" });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => {
+      dbPromise$1 = null;
+      reject(req.error ?? new Error("Failed to open offline database"));
+    };
+  });
+  return dbPromise$1;
+}
+function reqToPromise(req) {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error("IDB request failed"));
+  });
+}
+function txDone(tx) {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("IDB transaction failed"));
+    tx.onabort = () => reject(tx.error ?? new Error("IDB transaction aborted"));
+  });
+}
+async function putOfflineAudio(record) {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_AUDIO, "readwrite");
+    tx.objectStore(STORE_AUDIO).put(record);
+    await txDone(tx);
+  } catch {
+  }
+}
+async function getOfflineAudio(songId) {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_AUDIO, "readonly");
+    const rec = await reqToPromise(tx.objectStore(STORE_AUDIO).get(songId));
+    return rec ?? null;
+  } catch {
+    return null;
+  }
+}
+async function touchOfflineAudio(songId) {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_AUDIO, "readwrite");
+    const store = tx.objectStore(STORE_AUDIO);
+    const rec = await reqToPromise(store.get(songId));
+    if (rec) {
+      rec.lastPlayedAt = Date.now();
+      store.put(rec);
+    }
+    await txDone(tx);
+  } catch {
+  }
+}
+async function deleteOfflineAudio(songId) {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_AUDIO, "readwrite");
+    tx.objectStore(STORE_AUDIO).delete(songId);
+    await txDone(tx);
+  } catch {
+  }
+}
+async function clearOfflineAudioByCategory(category) {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_AUDIO, "readwrite");
+    const store = tx.objectStore(STORE_AUDIO);
+    const all = await reqToPromise(store.getAll());
+    for (const rec of all) {
+      if (rec.category === category) store.delete(rec.id);
+    }
+    await txDone(tx);
+  } catch {
+  }
+}
+async function enforceAudioCacheLimit(maxMb) {
+  if (maxMb <= 0) return;
+  try {
+    const maxBytes = maxMb * 1024 * 1024;
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_AUDIO, "readwrite");
+    const store = tx.objectStore(STORE_AUDIO);
+    const all = await reqToPromise(store.getAll());
+    const cached = all.filter((r) => r.category === "cache").sort((a, b2) => a.lastPlayedAt - b2.lastPlayedAt);
+    let total = cached.reduce((sum, r) => sum + (r.sizeBytes || 0), 0);
+    for (const rec of cached) {
+      if (total <= maxBytes) break;
+      store.delete(rec.id);
+      total -= rec.sizeBytes || 0;
+    }
+    await txDone(tx);
+  } catch {
+  }
+}
+async function putLocalFile(record) {
+  const db2 = await openOfflineDb();
+  const tx = db2.transaction(STORE_LOCAL, "readwrite");
+  tx.objectStore(STORE_LOCAL).put(record);
+  await txDone(tx);
+}
+async function getLocalFile(songId) {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_LOCAL, "readonly");
+    const rec = await reqToPromise(tx.objectStore(STORE_LOCAL).get(songId));
+    return rec ?? null;
+  } catch {
+    return null;
+  }
+}
+async function listLocalSongs() {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_LOCAL, "readonly");
+    const all = await reqToPromise(tx.objectStore(STORE_LOCAL).getAll());
+    return all.sort((a, b2) => b2.addedAt - a.addedAt).map((r) => ({
+      ...r.song,
+      isLocal: true,
+      fileSizeBytes: r.sizeBytes,
+      addedAt: r.addedAt
+    }));
+  } catch {
+    return [];
+  }
+}
+async function updateLocalSongMeta(songId, patch) {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_LOCAL, "readwrite");
+    const store = tx.objectStore(STORE_LOCAL);
+    const rec = await reqToPromise(store.get(songId));
+    if (!rec) return null;
+    rec.song = { ...rec.song, ...patch };
+    store.put(rec);
+    await txDone(tx);
+    return rec.song;
+  } catch {
+    return null;
+  }
+}
+async function deleteLocalFile(songId) {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_LOCAL, "readwrite");
+    tx.objectStore(STORE_LOCAL).delete(songId);
+    await txDone(tx);
+  } catch {
+  }
+}
+async function clearAllLocalFiles() {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_LOCAL, "readwrite");
+    tx.objectStore(STORE_LOCAL).clear();
+    await txDone(tx);
+  } catch {
+  }
+}
+async function cacheArtworkFromUrl(songId, url) {
+  if (!url || url.startsWith("data:") || url.startsWith("blob:")) return 0;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return 0;
+    const blob = await res.blob();
+    if (blob.size <= 0 || blob.size > 4 * 1024 * 1024) return 0;
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_ARTWORK, "readwrite");
+    const rec = {
+      id: songId,
+      blob,
+      mimeType: blob.type || "image/jpeg",
+      sizeBytes: blob.size,
+      savedAt: Date.now(),
+      lastAccessedAt: Date.now()
+    };
+    tx.objectStore(STORE_ARTWORK).put(rec);
+    await txDone(tx);
+    return blob.size;
+  } catch {
+    return 0;
+  }
+}
+async function getOfflineArtworkBlob(songId) {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_ARTWORK, "readonly");
+    const rec = await reqToPromise(tx.objectStore(STORE_ARTWORK).get(songId));
+    return (rec == null ? void 0 : rec.blob) ?? null;
+  } catch {
+    return null;
+  }
+}
+async function clearArtworkCache() {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_ARTWORK, "readwrite");
+    tx.objectStore(STORE_ARTWORK).clear();
+    await txDone(tx);
+  } catch {
+  }
+}
+async function enforceArtworkCacheLimit(maxMb) {
+  if (maxMb <= 0) return;
+  try {
+    const maxBytes = maxMb * 1024 * 1024;
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_ARTWORK, "readwrite");
+    const store = tx.objectStore(STORE_ARTWORK);
+    const all = await reqToPromise(store.getAll());
+    all.sort((a, b2) => a.lastAccessedAt - b2.lastAccessedAt);
+    let total = all.reduce((sum, r) => sum + (r.sizeBytes || 0), 0);
+    for (const rec of all) {
+      if (total <= maxBytes) break;
+      store.delete(rec.id);
+      total -= rec.sizeBytes || 0;
+    }
+    await txDone(tx);
+  } catch {
+  }
+}
+async function putOfflineLyrics(songId, text, offsetMs = 0, isCustom = false) {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_LYRICS, "readwrite");
+    const sizeBytes = new Blob([text]).size;
+    const rec = {
+      id: songId,
+      text,
+      offsetMs,
+      sizeBytes,
+      updatedAt: Date.now(),
+      isCustom
+    };
+    tx.objectStore(STORE_LYRICS).put(rec);
+    await txDone(tx);
+  } catch {
+  }
+}
+async function getOfflineLyrics(songId) {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_LYRICS, "readonly");
+    const rec = await reqToPromise(tx.objectStore(STORE_LYRICS).get(songId));
+    return rec ?? null;
+  } catch {
+    return null;
+  }
+}
+async function updateLyricsOffset(songId, offsetMs) {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_LYRICS, "readwrite");
+    const store = tx.objectStore(STORE_LYRICS);
+    const existing = await reqToPromise(store.get(songId));
+    if (existing) {
+      existing.offsetMs = offsetMs;
+      existing.updatedAt = Date.now();
+      store.put(existing);
+    } else {
+      store.put({
+        id: songId,
+        text: "",
+        offsetMs,
+        sizeBytes: 0,
+        updatedAt: Date.now()
+      });
+    }
+    await txDone(tx);
+  } catch {
+  }
+}
+async function clearOfflineLyrics() {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_LYRICS, "readwrite");
+    tx.objectStore(STORE_LYRICS).clear();
+    await txDone(tx);
+  } catch {
+  }
+}
+async function getAllLyricsRecords() {
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction(STORE_LYRICS, "readonly");
+    return await reqToPromise(tx.objectStore(STORE_LYRICS).getAll());
+  } catch {
+    return [];
+  }
+}
+async function getStorageBreakdown() {
+  var _a2, _b2, _c2;
+  const empty = {
+    downloadsCount: 0,
+    downloadsBytes: 0,
+    cacheCount: 0,
+    cacheBytes: 0,
+    localCount: 0,
+    localBytes: 0,
+    artworkCount: 0,
+    artworkBytes: 0,
+    lyricsCount: 0,
+    lyricsBytes: 0
+  };
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction([STORE_AUDIO, STORE_LOCAL, STORE_ARTWORK, STORE_LYRICS], "readonly");
+    const [audioAll, localAll, artAll, lyricsAll] = await Promise.all([
+      reqToPromise(tx.objectStore(STORE_AUDIO).getAll()),
+      reqToPromise(tx.objectStore(STORE_LOCAL).getAll()),
+      reqToPromise(tx.objectStore(STORE_ARTWORK).getAll()),
+      reqToPromise(tx.objectStore(STORE_LYRICS).getAll())
+    ]);
+    for (const r of audioAll) {
+      const sz = r.sizeBytes || ((_a2 = r.blob) == null ? void 0 : _a2.size) || 0;
+      if (r.category === "download") {
+        empty.downloadsCount += 1;
+        empty.downloadsBytes += sz;
+      } else {
+        empty.cacheCount += 1;
+        empty.cacheBytes += sz;
+      }
+    }
+    for (const r of localAll) {
+      empty.localCount += 1;
+      empty.localBytes += r.sizeBytes || ((_b2 = r.blob) == null ? void 0 : _b2.size) || 0;
+    }
+    for (const r of artAll) {
+      empty.artworkCount += 1;
+      empty.artworkBytes += r.sizeBytes || ((_c2 = r.blob) == null ? void 0 : _c2.size) || 0;
+    }
+    for (const r of lyricsAll) {
+      if (r.text) {
+        empty.lyricsCount += 1;
+        empty.lyricsBytes += r.sizeBytes || 0;
+      }
+    }
+  } catch {
+  }
+  return empty;
+}
+async function clearOrphanedCache(keepDownloadIds) {
+  let freedBytes = 0;
+  try {
+    const db2 = await openOfflineDb();
+    const tx = db2.transaction([STORE_AUDIO, STORE_ARTWORK], "readwrite");
+    const audioStore = tx.objectStore(STORE_AUDIO);
+    const artStore = tx.objectStore(STORE_ARTWORK);
+    const audioAll = await reqToPromise(audioStore.getAll());
+    for (const r of audioAll) {
+      if (r.category === "download" && !keepDownloadIds.has(r.id)) {
+        freedBytes += r.sizeBytes || 0;
+        audioStore.delete(r.id);
+      }
+    }
+    const artAll = await reqToPromise(artStore.getAll());
+    for (const a of artAll) {
+      if (!keepDownloadIds.has(a.id) && Date.now() - (a.lastAccessedAt || 0) > 1e3 * 60 * 60 * 24 * 14) {
+        freedBytes += a.sizeBytes || 0;
+        artStore.delete(a.id);
+      }
+    }
+    await txDone(tx);
+  } catch {
+  }
+  return freedBytes;
+}
+async function fetchBlobWithProgress(url, onProgress, signal) {
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw new Error(`Download failed (${res.status})`);
+  const totalHeader = Number(res.headers.get("content-length") || 0);
+  const contentType = res.headers.get("content-type") || "audio/mpeg";
+  if (!res.body) {
+    const blob2 = await res.blob();
+    onProgress == null ? void 0 : onProgress(100, blob2.size, blob2.size);
+    return blob2;
+  }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let loaded = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      chunks.push(value);
+      loaded += value.byteLength;
+      if (totalHeader > 0) {
+        onProgress == null ? void 0 : onProgress(Math.min(99, Math.round(loaded / totalHeader * 100)), loaded, totalHeader);
+      } else {
+        onProgress == null ? void 0 : onProgress(Math.min(92, Math.round(loaded / (3.5 * 1024 * 1024) * 100)), loaded, 0);
+      }
+    }
+  }
+  const blob = new Blob(chunks, { type: contentType });
+  onProgress == null ? void 0 : onProgress(100, blob.size, totalHeader || blob.size);
+  return blob;
+}
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+function isWifiConnection() {
+  const nav = navigator;
+  const conn = nav.connection;
+  if (!conn) return true;
+  if (conn.saveData) return false;
+  if (conn.type === "cellular" || conn.type === "wimax") return false;
+  return true;
+}
+async function probeMediaDuration(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const isVideo = file.type.startsWith("video/");
+    const el = document.createElement(isVideo ? "video" : "audio");
+    el.preload = "metadata";
+    const done = (dur) => {
+      el.removeAttribute("src");
+      URL.revokeObjectURL(url);
+      resolve(dur);
+    };
+    const timer = window.setTimeout(() => done(void 0), 5e3);
+    el.onloadedmetadata = () => {
+      window.clearTimeout(timer);
+      const d = el.duration;
+      done(Number.isFinite(d) && d > 0 ? Math.round(d) : void 0);
+    };
+    el.onerror = () => {
+      window.clearTimeout(timer);
+      done(void 0);
+    };
+    el.src = url;
+  });
+}
+function readImageAsDataUrl(file, maxSize = 512) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.82));
+      };
+      img.onerror = () => resolve(String(reader.result));
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("Failed to read image"));
+    reader.readAsDataURL(file);
+  });
+}
 const MUSIC_KEYS = {
   saved: "oxmi_music_saved_v1",
   likes: "oxmi_music_likes_v1",
   recents: "oxmi_music_recents_v1",
   lyricsCache: "oxmi_music_lyrics_v1",
-  settings: "oxmi_music_settings_v1"
+  lyricsOffsets: "oxmi_music_lyrics_offsets_v1",
+  settings: "oxmi_music_settings_v1",
+  downloadQueue: "oxmi_music_dl_queue_v1",
+  playlists: "oxmi_music_playlists_v1",
+  stats: "oxmi_music_stats_v1",
+  equalizer: "oxmi_music_eq_v1",
+  backupSnapshot: "oxmi_music_backup_snap_v1",
+  lastBackupAt: "oxmi_music_last_backup_v1"
 };
 const DEFAULT_SETTINGS = {
   audioQuality: "auto",
   autoRadio: true,
   sleepMinutes: 30,
   wifiOnlyDownload: false,
-  showLyrics: true
+  showLyrics: true,
+  offlineMode: false,
+  autoDownloadLiked: false,
+  autoCachePlayed: true,
+  autoCacheLyrics: true,
+  maxSongCacheMb: 500,
+  maxArtworkCacheMb: 100,
+  includeLocalVideos: false,
+  playbackSpeed: 1,
+  preservePitch: true,
+  skipSilence: false,
+  defaultOfflineSort: "recent"
+};
+const DEFAULT_EQ = {
+  enabled: false,
+  preset: "flat",
+  bands: [0, 0, 0, 0, 0],
+  preampDb: 0,
+  normalizeVolume: false
+};
+const DEFAULT_STATS = {
+  totalPlays: 0,
+  totalSeconds: 0,
+  tracks: {}
+};
+const EMPTY_STORAGE = {
+  downloadsCount: 0,
+  downloadsBytes: 0,
+  cacheCount: 0,
+  cacheBytes: 0,
+  localCount: 0,
+  localBytes: 0,
+  artworkCount: 0,
+  artworkBytes: 0,
+  lyricsCount: 0,
+  lyricsBytes: 0
 };
 function readJson(key, fallback) {
   try {
@@ -9108,8 +9942,18 @@ function getOrCreateYtHost() {
   }
   return host;
 }
+const EQ_FREQS = [60, 230, 910, 3600, 14e3];
 function MusicProvider({ children }) {
-  const audioRef = reactExports.useRef(null);
+  const plainAudioRef = reactExports.useRef(null);
+  const eqAudioRef = reactExports.useRef(null);
+  const usingEqAudioRef = reactExports.useRef(false);
+  const activeObjectUrlRef = reactExports.useRef(null);
+  const audioCtxRef = reactExports.useRef(null);
+  const eqFiltersRef = reactExports.useRef([]);
+  const preampGainRef = reactExports.useRef(null);
+  const analyserRef = reactExports.useRef(null);
+  const silenceSkipTickRef = reactExports.useRef(null);
+  const silenceFramesRef = reactExports.useRef(0);
   const ytHostRef = reactExports.useRef(null);
   const ytPlayerRef = reactExports.useRef(null);
   const ytReadyRef = reactExports.useRef(false);
@@ -9117,6 +9961,7 @@ function MusicProvider({ children }) {
   const ytPollRef = reactExports.useRef(null);
   const sleepTimerRef = reactExports.useRef(null);
   const fallbackTimerRef = reactExports.useRef(null);
+  const statsTimerRef = reactExports.useRef(null);
   const resolveSeqRef = reactExports.useRef(0);
   const handleTrackEndedRef = reactExports.useRef(() => {
   });
@@ -9127,6 +9972,11 @@ function MusicProvider({ children }) {
   const ytCandidateIdxRef = reactExports.useRef(0);
   const shouldPlayRef = reactExports.useRef(false);
   const ytMismatchFixCountRef = reactExports.useRef(0);
+  const dlWorkerActiveRef = reactExports.useRef(false);
+  const dlAbortRef = reactExports.useRef(null);
+  const [isOnline, setIsOnline] = reactExports.useState(
+    () => typeof navigator !== "undefined" ? navigator.onLine : true
+  );
   const [queue, setQueue] = reactExports.useState([]);
   const [currentIndex, setCurrentIndex] = reactExports.useState(-1);
   const [playbackSource, setPlaybackSource] = reactExports.useState(null);
@@ -9144,14 +9994,67 @@ function MusicProvider({ children }) {
   const [likedSongs, setLikedSongs] = reactExports.useState(() => readJson(MUSIC_KEYS.likes, []));
   const [recentSongs, setRecentSongs] = reactExports.useState(() => readJson(MUSIC_KEYS.recents, []));
   const [savedSongs, setSavedSongs] = reactExports.useState(() => readJson(MUSIC_KEYS.saved, []));
+  const [localSongs, setLocalSongs] = reactExports.useState([]);
+  const [playlists, setPlaylists] = reactExports.useState(
+    () => readJson(MUSIC_KEYS.playlists, [])
+  );
+  const [downloadQueue, setDownloadQueue] = reactExports.useState(() => {
+    const raw = readJson(MUSIC_KEYS.downloadQueue, []);
+    return raw.map((it) => it.state === "running" ? { ...it, state: "queued" } : it);
+  });
+  const [storageBreakdown, setStorageBreakdown] = reactExports.useState(EMPTY_STORAGE);
+  const [stats, setStats] = reactExports.useState(
+    () => readJson(MUSIC_KEYS.stats, DEFAULT_STATS)
+  );
+  const [equalizer, setEqualizer] = reactExports.useState(() => ({
+    ...DEFAULT_EQ,
+    ...readJson(MUSIC_KEYS.equalizer, {})
+  }));
+  const [lyricsOffsets, setLyricsOffsets] = reactExports.useState(
+    () => readJson(MUSIC_KEYS.lyricsOffsets, {})
+  );
+  const [lastBackupAt, setLastBackupAt] = reactExports.useState(() => {
+    const v2 = Number(localStorage.getItem(MUSIC_KEYS.lastBackupAt) || 0);
+    return v2 > 0 ? v2 : null;
+  });
   const [settings, setSettings] = reactExports.useState(() => ({
     ...DEFAULT_SETTINGS,
     ...readJson(MUSIC_KEYS.settings, {})
   }));
   const [sleepMode, setSleepMode] = reactExports.useState("off");
   const [sleepEndsAt, setSleepEndsAt] = reactExports.useState(null);
+  const settingsRef = reactExports.useRef(settings);
+  settingsRef.current = settings;
+  const equalizerRef = reactExports.useRef(equalizer);
+  equalizerRef.current = equalizer;
+  const isOnlineRef = reactExports.useRef(isOnline);
+  isOnlineRef.current = isOnline;
+  const dlQueueRef = reactExports.useRef(downloadQueue);
+  dlQueueRef.current = downloadQueue;
+  const effectiveOffline = settings.offlineMode || !isOnline;
+  const effectiveOfflineRef = reactExports.useRef(effectiveOffline);
+  effectiveOfflineRef.current = effectiveOffline;
   const currentSong = currentIndex >= 0 && currentIndex < queue.length ? queue[currentIndex] : null;
   currentSongRef.current = currentSong;
+  const getActiveAudio = reactExports.useCallback(() => {
+    return usingEqAudioRef.current ? eqAudioRef.current : plainAudioRef.current;
+  }, []);
+  const revokeObjectUrl = reactExports.useCallback(() => {
+    if (activeObjectUrlRef.current) {
+      URL.revokeObjectURL(activeObjectUrlRef.current);
+      activeObjectUrlRef.current = null;
+    }
+  }, []);
+  reactExports.useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
   reactExports.useEffect(() => {
     localStorage.setItem(MUSIC_KEYS.likes, JSON.stringify(likedSongs));
   }, [likedSongs]);
@@ -9162,8 +10065,173 @@ function MusicProvider({ children }) {
     localStorage.setItem(MUSIC_KEYS.saved, JSON.stringify(savedSongs));
   }, [savedSongs]);
   reactExports.useEffect(() => {
+    localStorage.setItem(MUSIC_KEYS.playlists, JSON.stringify(playlists));
+  }, [playlists]);
+  reactExports.useEffect(() => {
+    localStorage.setItem(MUSIC_KEYS.downloadQueue, JSON.stringify(downloadQueue));
+  }, [downloadQueue]);
+  reactExports.useEffect(() => {
+    localStorage.setItem(MUSIC_KEYS.stats, JSON.stringify(stats));
+  }, [stats]);
+  reactExports.useEffect(() => {
+    localStorage.setItem(MUSIC_KEYS.equalizer, JSON.stringify(equalizer));
+  }, [equalizer]);
+  reactExports.useEffect(() => {
+    localStorage.setItem(MUSIC_KEYS.lyricsOffsets, JSON.stringify(lyricsOffsets));
+  }, [lyricsOffsets]);
+  reactExports.useEffect(() => {
     localStorage.setItem(MUSIC_KEYS.settings, JSON.stringify(settings));
   }, [settings]);
+  const refreshStorageBreakdown = reactExports.useCallback(async () => {
+    const b2 = await getStorageBreakdown();
+    setStorageBreakdown(b2);
+  }, []);
+  reactExports.useEffect(() => {
+    void listLocalSongs().then(setLocalSongs);
+    void refreshStorageBreakdown();
+  }, [refreshStorageBreakdown]);
+  const applyEqNodes = reactExports.useCallback((eq) => {
+    const filters = eqFiltersRef.current;
+    const preamp = preampGainRef.current;
+    if (filters.length === 5) {
+      filters.forEach((f2, idx) => {
+        const val = eq.enabled ? eq.bands[idx] ?? 0 : 0;
+        f2.gain.value = Math.max(-12, Math.min(12, val));
+      });
+    }
+    if (preamp) {
+      const db2 = eq.enabled ? eq.preampDb : 0;
+      const normBoost = eq.normalizeVolume ? 1.5 : 0;
+      preamp.gain.value = Math.pow(10, (db2 + normBoost) / 20);
+    }
+  }, []);
+  const ensureEqAudioGraph = reactExports.useCallback(() => {
+    const audio = eqAudioRef.current;
+    if (!audio || audioCtxRef.current) return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const source = ctx.createMediaElementSource(audio);
+      const preamp = ctx.createGain();
+      const filters = EQ_FREQS.map((freq, idx) => {
+        const f2 = ctx.createBiquadFilter();
+        f2.type = idx === 0 ? "lowshelf" : idx === 4 ? "highshelf" : "peaking";
+        f2.frequency.value = freq;
+        if (f2.type === "peaking") f2.Q.value = 1.1;
+        f2.gain.value = 0;
+        return f2;
+      });
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      let node = source;
+      node.connect(preamp);
+      node = preamp;
+      for (const f2 of filters) {
+        node.connect(f2);
+        node = f2;
+      }
+      node.connect(analyser);
+      analyser.connect(ctx.destination);
+      audioCtxRef.current = ctx;
+      eqFiltersRef.current = filters;
+      preampGainRef.current = preamp;
+      analyserRef.current = analyser;
+      applyEqNodes(equalizerRef.current);
+    } catch {
+    }
+  }, [applyEqNodes]);
+  reactExports.useEffect(() => {
+    applyEqNodes(equalizer);
+  }, [equalizer, applyEqNodes]);
+  reactExports.useEffect(() => {
+    var _a2, _b2;
+    const applyRate = (el) => {
+      if (!el) return;
+      el.playbackRate = settings.playbackSpeed;
+      const withPitch = el;
+      if ("preservesPitch" in withPitch) withPitch.preservesPitch = settings.preservePitch;
+      if ("webkitPreservesPitch" in withPitch) withPitch.webkitPreservesPitch = settings.preservePitch;
+    };
+    applyRate(plainAudioRef.current);
+    applyRate(eqAudioRef.current);
+    if (ytReadyRef.current) {
+      try {
+        (_b2 = (_a2 = ytPlayerRef.current) == null ? void 0 : _a2.setPlaybackRate) == null ? void 0 : _b2.call(_a2, settings.playbackSpeed);
+      } catch {
+      }
+    }
+  }, [settings.playbackSpeed, settings.preservePitch]);
+  reactExports.useEffect(() => {
+    if (silenceSkipTickRef.current) {
+      window.clearInterval(silenceSkipTickRef.current);
+      silenceSkipTickRef.current = null;
+    }
+    if (!settings.skipSilence || !isPlaying) return;
+    silenceSkipTickRef.current = window.setInterval(() => {
+      if (!usingEqAudioRef.current || !analyserRef.current || !eqAudioRef.current) return;
+      if (eqAudioRef.current.paused || eqAudioRef.current.ended) return;
+      const buf = new Uint8Array(analyserRef.current.frequencyBinCount);
+      analyserRef.current.getByteTimeDomainData(buf);
+      let sumSq = 0;
+      for (let i2 = 0; i2 < buf.length; i2++) {
+        const v2 = (buf[i2] - 128) / 128;
+        sumSq += v2 * v2;
+      }
+      const rms = Math.sqrt(sumSq / buf.length);
+      if (rms < 8e-3) {
+        silenceFramesRef.current += 1;
+        if (silenceFramesRef.current >= 4) {
+          eqAudioRef.current.currentTime = Math.min(
+            (eqAudioRef.current.duration || 0) - 0.1,
+            eqAudioRef.current.currentTime + 0.55
+          );
+          silenceFramesRef.current = 0;
+        }
+      } else {
+        silenceFramesRef.current = 0;
+      }
+    }, 180);
+    return () => {
+      if (silenceSkipTickRef.current) {
+        window.clearInterval(silenceSkipTickRef.current);
+        silenceSkipTickRef.current = null;
+      }
+    };
+  }, [settings.skipSilence, isPlaying]);
+  reactExports.useEffect(() => {
+    if (statsTimerRef.current) {
+      window.clearInterval(statsTimerRef.current);
+      statsTimerRef.current = null;
+    }
+    if (!isPlaying || !currentSong) return;
+    statsTimerRef.current = window.setInterval(() => {
+      const s = currentSongRef.current;
+      if (!s) return;
+      setStats((prev) => {
+        const existing = prev.tracks[s.id];
+        return {
+          totalPlays: prev.totalPlays,
+          totalSeconds: prev.totalSeconds + 5,
+          tracks: {
+            ...prev.tracks,
+            [s.id]: {
+              song: s,
+              playCount: (existing == null ? void 0 : existing.playCount) ?? 1,
+              totalSeconds: ((existing == null ? void 0 : existing.totalSeconds) ?? 0) + 5,
+              lastPlayedAt: Date.now()
+            }
+          }
+        };
+      });
+    }, 5e3);
+    return () => {
+      if (statsTimerRef.current) {
+        window.clearInterval(statsTimerRef.current);
+        statsTimerRef.current = null;
+      }
+    };
+  }, [isPlaying, currentSong == null ? void 0 : currentSong.id]);
   reactExports.useEffect(() => {
     const host = ytHostRef.current ?? document.getElementById("oxmi-yt-player-host");
     if (!host) return;
@@ -9227,32 +10295,45 @@ function MusicProvider({ children }) {
     }
   };
   const pauseAllEngines = reactExports.useCallback(() => {
-    var _a2, _b2;
+    var _a2, _b2, _c2;
     shouldPlayRef.current = false;
-    (_a2 = audioRef.current) == null ? void 0 : _a2.pause();
+    (_a2 = plainAudioRef.current) == null ? void 0 : _a2.pause();
+    (_b2 = eqAudioRef.current) == null ? void 0 : _b2.pause();
     if (ytReadyRef.current) {
       try {
-        (_b2 = ytPlayerRef.current) == null ? void 0 : _b2.pauseVideo();
+        (_c2 = ytPlayerRef.current) == null ? void 0 : _c2.pauseVideo();
       } catch {
       }
     }
     stopTimers();
     setIsPlaying(false);
   }, []);
-  const addRecent = reactExports.useCallback((song) => {
-    setRecentSongs((prev) => [song, ...prev.filter((s) => s.id !== song.id)].slice(0, 30));
+  const addRecentAndStat = reactExports.useCallback((song) => {
+    setRecentSongs((prev) => [song, ...prev.filter((s) => s.id !== song.id)].slice(0, 40));
+    setStats((prev) => {
+      const existing = prev.tracks[song.id];
+      return {
+        totalPlays: prev.totalPlays + 1,
+        totalSeconds: prev.totalSeconds,
+        tracks: {
+          ...prev.tracks,
+          [song.id]: {
+            song,
+            playCount: ((existing == null ? void 0 : existing.playCount) ?? 0) + 1,
+            totalSeconds: (existing == null ? void 0 : existing.totalSeconds) ?? 0,
+            lastPlayedAt: Date.now()
+          }
+        }
+      };
+    });
   }, []);
   const playHtmlAudio = reactExports.useCallback(
-    (url, source, fallbackDuration) => {
-      var _a2, _b2;
-      const audio = audioRef.current;
-      if (!audio) return;
+    (url, source, fallbackDuration, isObjectUrl = false) => {
+      var _a2, _b2, _c2;
       desiredYtVideoIdRef.current = null;
       ytCandidatesRef.current = [];
       ytCandidateIdxRef.current = 0;
       setYtVideoConfirmed(false);
-      playbackSourceRef.current = source;
-      setPlaybackSource(source);
       setYoutubeVideoId(null);
       if (ytReadyRef.current) {
         try {
@@ -9261,13 +10342,44 @@ function MusicProvider({ children }) {
         } catch {
         }
       }
+      const useEqEngine = source !== "preview";
+      usingEqAudioRef.current = useEqEngine;
+      const activeAudio = useEqEngine ? eqAudioRef.current : plainAudioRef.current;
+      const inactiveAudio = useEqEngine ? plainAudioRef.current : eqAudioRef.current;
+      if (inactiveAudio) {
+        inactiveAudio.pause();
+        inactiveAudio.removeAttribute("src");
+      }
+      if (!activeAudio) return;
+      if (isObjectUrl) {
+        if (activeObjectUrlRef.current && activeObjectUrlRef.current !== url) {
+          URL.revokeObjectURL(activeObjectUrlRef.current);
+        }
+        activeObjectUrlRef.current = url;
+      } else {
+        revokeObjectUrl();
+      }
+      if (useEqEngine) {
+        ensureEqAudioGraph();
+        if (((_c2 = audioCtxRef.current) == null ? void 0 : _c2.state) === "suspended") {
+          void audioCtxRef.current.resume().catch(() => {
+          });
+        }
+        activeAudio.crossOrigin = isObjectUrl ? null : "anonymous";
+      }
+      playbackSourceRef.current = source;
+      setPlaybackSource(source);
       stopTimers();
       shouldPlayRef.current = true;
       setDurationSec(fallbackDuration ?? 180);
       setIsBuffering(true);
-      audio.src = url;
-      audio.load();
-      audio.play().then(() => {
+      activeAudio.src = url;
+      activeAudio.playbackRate = settingsRef.current.playbackSpeed;
+      const withPitch = activeAudio;
+      if ("preservesPitch" in withPitch) withPitch.preservesPitch = settingsRef.current.preservePitch;
+      if ("webkitPreservesPitch" in withPitch) withPitch.webkitPreservesPitch = settingsRef.current.preservePitch;
+      activeAudio.load();
+      activeAudio.play().then(() => {
         if (playbackSourceRef.current !== source) return;
         setIsPlaying(true);
         setIsBuffering(false);
@@ -9275,10 +10387,10 @@ function MusicProvider({ children }) {
         if (playbackSourceRef.current !== source) return;
         setIsBuffering(false);
         setIsPlaying(false);
-        setError("Tap play again to start audio in your browser.");
+        setError("Tap play again to start audio.");
       });
     },
-    []
+    [ensureEqAudioGraph, revokeObjectUrl]
   );
   const loadSpecificVideoId = reactExports.useCallback((player, videoId) => {
     ytMismatchFixCountRef.current = 0;
@@ -9288,9 +10400,7 @@ function MusicProvider({ children }) {
     setIsBuffering(true);
     try {
       player.loadVideoById({ videoId, startSeconds: 0 });
-      if (shouldPlayRef.current) {
-        player.playVideo();
-      }
+      if (shouldPlayRef.current) player.playVideo();
     } catch {
     }
   }, []);
@@ -9345,7 +10455,7 @@ function MusicProvider({ children }) {
         if ((audius == null ? void 0 : audius.source) === "audius" && audius.streamUrl) {
           playHtmlAudio(audius.streamUrl, "audius", audius.durationSeconds ?? s.durationSeconds);
         } else if (s.previewUrl) {
-          setError("Full embed unavailable for this song — playing 30s preview.");
+          setError("Full embed unavailable — playing 30s preview.");
           playHtmlAudio(s.previewUrl, "preview", 30);
         } else {
           desiredYtVideoIdRef.current = null;
@@ -9372,10 +10482,15 @@ function MusicProvider({ children }) {
       var _a2;
       const firstId = (_a2 = candidates[0]) == null ? void 0 : _a2.videoId;
       if (!firstId) return;
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.removeAttribute("src");
+      if (plainAudioRef.current) {
+        plainAudioRef.current.pause();
+        plainAudioRef.current.removeAttribute("src");
       }
+      if (eqAudioRef.current) {
+        eqAudioRef.current.pause();
+        eqAudioRef.current.removeAttribute("src");
+      }
+      revokeObjectUrl();
       stopTimers();
       ytCandidatesRef.current = candidates;
       ytCandidateIdxRef.current = 0;
@@ -9406,9 +10521,7 @@ function MusicProvider({ children }) {
         startYtPolling();
         return;
       }
-      if (ytCreatingRef.current) {
-        return;
-      }
+      if (ytCreatingRef.current) return;
       ytCreatingRef.current = true;
       const mountTarget = document.createElement("div");
       host.innerHTML = "";
@@ -9427,7 +10540,7 @@ function MusicProvider({ children }) {
         },
         events: {
           onReady: (e2) => {
-            var _a3, _b2, _c2;
+            var _a3, _b2, _c2, _d2, _e3;
             ytReadyRef.current = true;
             ytCreatingRef.current = false;
             const desired = desiredYtVideoIdRef.current;
@@ -9444,13 +10557,14 @@ function MusicProvider({ children }) {
               loadSpecificVideoId(e2.target, desired);
             } else {
               setYtVideoConfirmed(true);
+              (_e3 = (_d2 = e2.target).setPlaybackRate) == null ? void 0 : _e3.call(_d2, settingsRef.current.playbackSpeed);
               if (shouldPlayRef.current) e2.target.playVideo();
               else e2.target.pauseVideo();
             }
             startYtPolling();
           },
           onStateChange: (e2) => {
-            var _a3, _b2, _c2;
+            var _a3, _b2, _c2, _d2, _e3;
             const desired = desiredYtVideoIdRef.current;
             if (!desired || playbackSourceRef.current !== "youtube") {
               if (e2.data === YT.PlayerState.PLAYING || e2.data === YT.PlayerState.BUFFERING) {
@@ -9476,6 +10590,7 @@ function MusicProvider({ children }) {
               setIsBuffering(false);
               setIsPlaying(true);
               setError(null);
+              (_e3 = (_d2 = e2.target).setPlaybackRate) == null ? void 0 : _e3.call(_d2, settingsRef.current.playbackSpeed);
               const d = e2.target.getDuration();
               if (Number.isFinite(d) && d > 0) setDurationSec(d);
               startYtPolling();
@@ -9498,7 +10613,39 @@ function MusicProvider({ children }) {
         }
       });
     },
-    [loadSpecificVideoId, startYtPolling]
+    [loadSpecificVideoId, revokeObjectUrl, startYtPolling]
+  );
+  const backgroundCacheAudio = reactExports.useCallback(
+    async (song, streamUrl, kind) => {
+      if (!settingsRef.current.autoCachePlayed) return;
+      if (settingsRef.current.wifiOnlyDownload && !isWifiConnection()) return;
+      const existing = await getOfflineAudio(song.id);
+      if (existing) return;
+      try {
+        const blob = await fetchBlobWithProgress(streamUrl);
+        if (blob.size < 1e4 || blob.size > 35 * 1024 * 1024) return;
+        await putOfflineAudio({
+          id: song.id,
+          blob,
+          mimeType: blob.type || "audio/mpeg",
+          sizeBytes: blob.size,
+          category: "cache",
+          kind,
+          title: song.title,
+          artist: song.artist,
+          savedAt: Date.now(),
+          lastPlayedAt: Date.now()
+        });
+        await enforceAudioCacheLimit(settingsRef.current.maxSongCacheMb);
+        if (song.thumbnailUrl) {
+          await cacheArtworkFromUrl(song.id, song.thumbnailUrl);
+          await enforceArtworkCacheLimit(settingsRef.current.maxArtworkCacheMb);
+        }
+        await refreshStorageBreakdown();
+      } catch {
+      }
+    },
+    [refreshStorageBreakdown]
   );
   const loadAndPlay = reactExports.useCallback(
     async (song) => {
@@ -9515,29 +10662,64 @@ function MusicProvider({ children }) {
       setPlaybackSource(null);
       setYoutubeVideoId(null);
       setYtVideoConfirmed(false);
-      addRecent(song);
+      addRecentAndStat(song);
+      if (song.isLocal || song.id.startsWith("local_file_")) {
+        const rec = await getLocalFile(song.id);
+        if (seq !== resolveSeqRef.current) return;
+        if (rec == null ? void 0 : rec.blob) {
+          const url = URL.createObjectURL(rec.blob);
+          playHtmlAudio(url, "local", song.durationSeconds, true);
+          return;
+        }
+        setIsBuffering(false);
+        setError("Local file not found on device.");
+        return;
+      }
+      const offlineRec = await getOfflineAudio(song.id);
+      if (seq !== resolveSeqRef.current) return;
+      if (offlineRec == null ? void 0 : offlineRec.blob) {
+        void touchOfflineAudio(song.id);
+        const url = URL.createObjectURL(offlineRec.blob);
+        playHtmlAudio(
+          url,
+          offlineRec.category === "download" ? "offline_download" : "offline_cache",
+          song.durationSeconds,
+          true
+        );
+        return;
+      }
+      if (effectiveOfflineRef.current) {
+        setIsBuffering(false);
+        setPlaybackSource("offline");
+        setError("You are offline. Download this song or play from Downloads / Local Files.");
+        return;
+      }
       const resolved = await resolveFullTrack(song);
       if (seq !== resolveSeqRef.current) return;
       if (resolved.source === "youtube" && resolved.videoId) {
         const candidates = resolved.candidates && resolved.candidates.length > 0 ? resolved.candidates : [{ videoId: resolved.videoId, durationSeconds: resolved.durationSeconds }];
         await ensureYouTubeAndPlay(candidates, resolved.durationSeconds ?? song.durationSeconds, seq);
+        if (settingsRef.current.autoCachePlayed && song.thumbnailUrl) {
+          void cacheArtworkFromUrl(song.id, song.thumbnailUrl).then(
+            () => enforceArtworkCacheLimit(settingsRef.current.maxArtworkCacheMb)
+          );
+        }
       } else if (resolved.source === "audius" && resolved.streamUrl) {
         playHtmlAudio(resolved.streamUrl, "audius", resolved.durationSeconds ?? song.durationSeconds);
+        void backgroundCacheAudio(song, resolved.streamUrl, "full_audio");
       } else if (song.previewUrl) {
         setError("Full stream unavailable — playing 30s preview.");
         playHtmlAudio(song.previewUrl, "preview", 30);
+        void backgroundCacheAudio(song, song.previewUrl, "preview_audio");
       } else {
         playbackSourceRef.current = "offline";
         setPlaybackSource("offline");
         setIsBuffering(false);
-        setIsPlaying(true);
-        setError("Offline track — playback timer simulated");
-        fallbackTimerRef.current = window.setInterval(() => {
-          setPositionSec((p2) => p2 + 1);
-        }, 1e3);
+        setIsPlaying(false);
+        setError("Audio stream unavailable for this track.");
       }
     },
-    [addRecent, ensureYouTubeAndPlay, pauseAllEngines, playHtmlAudio]
+    [addRecentAndStat, backgroundCacheAudio, ensureYouTubeAndPlay, pauseAllEngines, playHtmlAudio]
   );
   const handleTrackEnded = reactExports.useCallback(() => {
     if (sleepMode === "endOfTrack") {
@@ -9576,77 +10758,83 @@ function MusicProvider({ children }) {
     } else {
       pauseAllEngines();
     }
-  }, [
-    sleepMode,
-    repeatMode,
-    currentSong,
-    queue,
-    shuffleEnabled,
-    currentIndex,
-    loadAndPlay,
-    pauseAllEngines
-  ]);
+  }, [sleepMode, repeatMode, currentSong, queue, shuffleEnabled, currentIndex, loadAndPlay, pauseAllEngines]);
   reactExports.useEffect(() => {
     handleTrackEndedRef.current = handleTrackEnded;
   }, [handleTrackEnded]);
   reactExports.useEffect(() => {
-    const audio = new Audio();
-    audio.preload = "metadata";
-    audioRef.current = audio;
-    const onTimeUpdate = () => {
-      if (playbackSourceRef.current !== "youtube") setPositionSec(audio.currentTime || 0);
+    const plain = new Audio();
+    plain.preload = "metadata";
+    plainAudioRef.current = plain;
+    const eqEl = new Audio();
+    eqEl.preload = "metadata";
+    eqAudioRef.current = eqEl;
+    const wireEvents = (el, isEqEl) => {
+      const isActive = () => playbackSourceRef.current !== "youtube" && usingEqAudioRef.current === isEqEl;
+      const onTimeUpdate = () => {
+        if (isActive()) setPositionSec(el.currentTime || 0);
+      };
+      const onLoadedMeta = () => {
+        if (isActive() && Number.isFinite(el.duration) && el.duration > 0) {
+          setDurationSec(el.duration);
+        }
+      };
+      const onWaiting = () => {
+        if (isActive()) setIsBuffering(true);
+      };
+      const onPlaying = () => {
+        if (isActive()) {
+          setIsBuffering(false);
+          setIsPlaying(true);
+        }
+      };
+      const onPause = () => {
+        if (isActive()) setIsPlaying(false);
+      };
+      const onError = () => {
+        var _a2;
+        if (!isActive()) return;
+        if (playbackSourceRef.current === "audius" && ((_a2 = currentSongRef.current) == null ? void 0 : _a2.previewUrl)) {
+          setError("Playing 30s preview fallback.");
+          playHtmlAudio(currentSongRef.current.previewUrl, "preview", 30);
+        } else if (playbackSourceRef.current !== null) {
+          setIsBuffering(false);
+          setIsPlaying(false);
+          setError("Could not load audio stream for this track.");
+        }
+      };
+      const onEnded = () => {
+        if (isActive() && playbackSourceRef.current !== null) {
+          handleTrackEndedRef.current();
+        }
+      };
+      el.addEventListener("timeupdate", onTimeUpdate);
+      el.addEventListener("loadedmetadata", onLoadedMeta);
+      el.addEventListener("waiting", onWaiting);
+      el.addEventListener("playing", onPlaying);
+      el.addEventListener("pause", onPause);
+      el.addEventListener("error", onError);
+      el.addEventListener("ended", onEnded);
+      return () => {
+        el.removeEventListener("timeupdate", onTimeUpdate);
+        el.removeEventListener("loadedmetadata", onLoadedMeta);
+        el.removeEventListener("waiting", onWaiting);
+        el.removeEventListener("playing", onPlaying);
+        el.removeEventListener("pause", onPause);
+        el.removeEventListener("error", onError);
+        el.removeEventListener("ended", onEnded);
+      };
     };
-    const onLoadedMeta = () => {
-      if (playbackSourceRef.current !== "youtube" && Number.isFinite(audio.duration) && audio.duration > 0) {
-        setDurationSec(audio.duration);
-      }
-    };
-    const onWaiting = () => {
-      if (playbackSourceRef.current !== "youtube") setIsBuffering(true);
-    };
-    const onPlaying = () => {
-      if (playbackSourceRef.current !== "youtube") {
-        setIsBuffering(false);
-        setIsPlaying(true);
-      }
-    };
-    const onPause = () => {
-      if (playbackSourceRef.current !== "youtube") setIsPlaying(false);
-    };
-    const onError = () => {
-      var _a2;
-      if (playbackSourceRef.current === "audius" && ((_a2 = currentSongRef.current) == null ? void 0 : _a2.previewUrl)) {
-        setError("Playing 30s preview fallback.");
-        playHtmlAudio(currentSongRef.current.previewUrl, "preview", 30);
-      } else if (playbackSourceRef.current !== "youtube" && playbackSourceRef.current !== null) {
-        setIsBuffering(false);
-        setIsPlaying(false);
-        setError("Could not load audio stream for this track.");
-      }
-    };
-    const onEnded = () => {
-      if (playbackSourceRef.current !== "youtube" && playbackSourceRef.current !== null) {
-        handleTrackEndedRef.current();
-      }
-    };
-    audio.addEventListener("timeupdate", onTimeUpdate);
-    audio.addEventListener("loadedmetadata", onLoadedMeta);
-    audio.addEventListener("waiting", onWaiting);
-    audio.addEventListener("playing", onPlaying);
-    audio.addEventListener("pause", onPause);
-    audio.addEventListener("error", onError);
-    audio.addEventListener("ended", onEnded);
+    const unwirePlain = wireEvents(plain, false);
+    const unwireEq = wireEvents(eqEl, true);
     return () => {
-      var _a2;
+      var _a2, _b2;
       stopTimers();
-      audio.pause();
-      audio.removeEventListener("timeupdate", onTimeUpdate);
-      audio.removeEventListener("loadedmetadata", onLoadedMeta);
-      audio.removeEventListener("waiting", onWaiting);
-      audio.removeEventListener("playing", onPlaying);
-      audio.removeEventListener("pause", onPause);
-      audio.removeEventListener("error", onError);
-      audio.removeEventListener("ended", onEnded);
+      plain.pause();
+      eqEl.pause();
+      unwirePlain();
+      unwireEq();
+      revokeObjectUrl();
       try {
         (_a2 = ytPlayerRef.current) == null ? void 0 : _a2.destroy();
       } catch {
@@ -9654,10 +10842,15 @@ function MusicProvider({ children }) {
       ytPlayerRef.current = null;
       ytReadyRef.current = false;
       ytCreatingRef.current = false;
+      try {
+        void ((_b2 = audioCtxRef.current) == null ? void 0 : _b2.close());
+      } catch {
+      }
+      audioCtxRef.current = null;
       const host = document.getElementById("oxmi-yt-player-host");
       if (host == null ? void 0 : host.parentElement) host.parentElement.removeChild(host);
     };
-  }, [playHtmlAudio]);
+  }, [playHtmlAudio, revokeObjectUrl]);
   reactExports.useEffect(() => {
     if (sleepTimerRef.current) {
       window.clearTimeout(sleepTimerRef.current);
@@ -9678,6 +10871,176 @@ function MusicProvider({ children }) {
       }
     };
   }, [sleepMode, sleepEndsAt, pauseAllEngines]);
+  const runDownloadWorker = reactExports.useCallback(async () => {
+    var _a2;
+    if (dlWorkerActiveRef.current) return;
+    dlWorkerActiveRef.current = true;
+    try {
+      while (true) {
+        if (!isOnlineRef.current) break;
+        if (settingsRef.current.wifiOnlyDownload && !isWifiConnection()) {
+          break;
+        }
+        const nextItem = dlQueueRef.current.find((i2) => i2.state === "queued");
+        if (!nextItem) break;
+        const song = nextItem.song;
+        const controller = new AbortController();
+        dlAbortRef.current = { songId: song.id, controller };
+        setDownloadQueue(
+          (prev) => prev.map(
+            (it) => it.song.id === song.id ? { ...it, state: "running", progress: 4, error: void 0, updatedAt: Date.now() } : it
+          )
+        );
+        try {
+          let audioBlob = null;
+          let assetKind = "metadata_only";
+          let audioSource = "metadata";
+          const audius = await resolveViaAudius(song);
+          if (controller.signal.aborted) throw new Error("PAUSED");
+          if ((audius == null ? void 0 : audius.source) === "audius" && audius.streamUrl) {
+            try {
+              audioBlob = await fetchBlobWithProgress(
+                audius.streamUrl,
+                (pct, loaded, total) => {
+                  setDownloadQueue(
+                    (prev) => prev.map(
+                      (it) => it.song.id === song.id && it.state === "running" ? { ...it, progress: Math.max(8, Math.min(92, pct)), downloadedBytes: loaded, totalBytes: total } : it
+                    )
+                  );
+                },
+                controller.signal
+              );
+              if (audioBlob.size > 15e3) {
+                assetKind = "full_audio";
+                audioSource = "audius";
+              } else {
+                audioBlob = null;
+              }
+            } catch (e2) {
+              if (controller.signal.aborted) throw e2;
+              audioBlob = null;
+            }
+          }
+          if (!audioBlob && song.previewUrl) {
+            try {
+              audioBlob = await fetchBlobWithProgress(
+                song.previewUrl,
+                (pct, loaded, total) => {
+                  setDownloadQueue(
+                    (prev) => prev.map(
+                      (it) => it.song.id === song.id && it.state === "running" ? { ...it, progress: Math.max(12, Math.min(92, pct)), downloadedBytes: loaded, totalBytes: total } : it
+                    )
+                  );
+                },
+                controller.signal
+              );
+              if (audioBlob.size > 5e3) {
+                assetKind = "preview_audio";
+                audioSource = "preview";
+              } else {
+                audioBlob = null;
+              }
+            } catch (e2) {
+              if (controller.signal.aborted) throw e2;
+              audioBlob = null;
+            }
+          }
+          let totalSavedBytes = 0;
+          if (audioBlob) {
+            await putOfflineAudio({
+              id: song.id,
+              blob: audioBlob,
+              mimeType: audioBlob.type || "audio/mpeg",
+              sizeBytes: audioBlob.size,
+              category: "download",
+              kind: assetKind === "full_audio" ? "full_audio" : "preview_audio",
+              title: song.title,
+              artist: song.artist,
+              savedAt: Date.now(),
+              lastPlayedAt: Date.now()
+            });
+            totalSavedBytes += audioBlob.size;
+          }
+          let artBytes = 0;
+          if (song.thumbnailUrl) {
+            artBytes = await cacheArtworkFromUrl(song.id, song.thumbnailUrl);
+            totalSavedBytes += artBytes;
+          }
+          let hasLyrics = false;
+          try {
+            const existingLyr = await getOfflineLyrics(song.id);
+            if (existingLyr == null ? void 0 : existingLyr.text) {
+              hasLyrics = true;
+              totalSavedBytes += existingLyr.sizeBytes || 0;
+            } else {
+              const lyr = await fetchLyrics(song);
+              if (lyr) {
+                await putOfflineLyrics(song.id, lyr, 0, false);
+                hasLyrics = true;
+                totalSavedBytes += new Blob([lyr]).size;
+              }
+            }
+          } catch {
+          }
+          if (controller.signal.aborted) throw new Error("PAUSED");
+          const savedRecord = {
+            song,
+            savedAt: (/* @__PURE__ */ new Date()).toISOString(),
+            fileSizeBytes: totalSavedBytes,
+            assetKind,
+            hasAudioBlob: Boolean(audioBlob),
+            hasArtworkBlob: artBytes > 0,
+            hasLyrics,
+            audioSource,
+            lastPlayedAt: Date.now()
+          };
+          setSavedSongs((prev) => [savedRecord, ...prev.filter((s) => s.song.id !== song.id)]);
+          setDownloadQueue(
+            (prev) => prev.map(
+              (it) => it.song.id === song.id ? {
+                ...it,
+                state: "completed",
+                progress: 100,
+                downloadedBytes: totalSavedBytes,
+                totalBytes: totalSavedBytes,
+                updatedAt: Date.now()
+              } : it
+            )
+          );
+          await refreshStorageBreakdown();
+        } catch (err) {
+          const aborted = controller.signal.aborted;
+          if (aborted) {
+          } else {
+            const msg = err instanceof Error ? err.message : "Download failed";
+            setDownloadQueue(
+              (prev) => prev.map(
+                (it) => it.song.id === song.id ? {
+                  ...it,
+                  state: "failed",
+                  error: msg,
+                  attempts: it.attempts + 1,
+                  updatedAt: Date.now()
+                } : it
+              )
+            );
+          }
+        } finally {
+          if (((_a2 = dlAbortRef.current) == null ? void 0 : _a2.songId) === song.id) {
+            dlAbortRef.current = null;
+          }
+        }
+      }
+    } finally {
+      dlWorkerActiveRef.current = false;
+    }
+  }, [refreshStorageBreakdown]);
+  reactExports.useEffect(() => {
+    const hasQueued = downloadQueue.some((i2) => i2.state === "queued");
+    if (hasQueued && isOnline && (!settings.wifiOnlyDownload || isWifiConnection())) {
+      void runDownloadWorker();
+    }
+  }, [downloadQueue, isOnline, settings.wifiOnlyDownload, runDownloadWorker]);
   const playQueue = reactExports.useCallback(
     (songs, startIndex) => {
       if (songs.length === 0) return;
@@ -9688,8 +11051,36 @@ function MusicProvider({ children }) {
     },
     [loadAndPlay]
   );
+  const playNext = reactExports.useCallback(
+    (song) => {
+      setQueue((prev) => {
+        if (prev.length === 0) {
+          setCurrentIndex(0);
+          void loadAndPlay(song);
+          return [song];
+        }
+        const copy = [...prev];
+        copy.splice(Math.max(0, currentIndex + 1), 0, song);
+        return copy;
+      });
+    },
+    [currentIndex, loadAndPlay]
+  );
+  const addToQueue = reactExports.useCallback(
+    (song) => {
+      setQueue((prev) => {
+        if (prev.length === 0) {
+          setCurrentIndex(0);
+          void loadAndPlay(song);
+          return [song];
+        }
+        return [...prev, song];
+      });
+    },
+    [loadAndPlay]
+  );
   const togglePlay = reactExports.useCallback(() => {
-    var _a2, _b2, _c2;
+    var _a2, _b2, _c2, _d2;
     if (!currentSong) return;
     if (isPlaying) {
       pauseAllEngines();
@@ -9703,13 +11094,20 @@ function MusicProvider({ children }) {
       }
       setIsPlaying(true);
       startYtPolling();
-    } else if (audioRef.current && audioRef.current.src) {
-      shouldPlayRef.current = true;
-      audioRef.current.play().then(() => setIsPlaying(true)).catch(() => void loadAndPlay(currentSong));
     } else {
-      void loadAndPlay(currentSong);
+      const audio = getActiveAudio();
+      if (audio && audio.src) {
+        shouldPlayRef.current = true;
+        if (usingEqAudioRef.current && ((_d2 = audioCtxRef.current) == null ? void 0 : _d2.state) === "suspended") {
+          void audioCtxRef.current.resume().catch(() => {
+          });
+        }
+        audio.play().then(() => setIsPlaying(true)).catch(() => void loadAndPlay(currentSong));
+      } else {
+        void loadAndPlay(currentSong);
+      }
     }
-  }, [currentSong, isPlaying, pauseAllEngines, loadSpecificVideoId, startYtPolling, loadAndPlay]);
+  }, [currentSong, isPlaying, pauseAllEngines, loadSpecificVideoId, startYtPolling, getActiveAudio, loadAndPlay]);
   const seek = reactExports.useCallback(
     (seconds) => {
       const maxD = durationSec || 30;
@@ -9717,11 +11115,12 @@ function MusicProvider({ children }) {
       setPositionSec(clamped);
       if (playbackSourceRef.current === "youtube" && ytPlayerRef.current && ytReadyRef.current) {
         ytPlayerRef.current.seekTo(clamped, true);
-      } else if (audioRef.current && audioRef.current.src) {
-        audioRef.current.currentTime = clamped;
+      } else {
+        const audio = getActiveAudio();
+        if (audio && audio.src) audio.currentTime = clamped;
       }
     },
-    [durationSec]
+    [durationSec, getActiveAudio]
   );
   const next = reactExports.useCallback(() => {
     if (queue.length === 0) return;
@@ -9756,17 +11155,19 @@ function MusicProvider({ children }) {
     setRepeatMode((prev) => prev === "off" ? "all" : prev === "all" ? "one" : "off");
   }, []);
   const stopAndClear = reactExports.useCallback(() => {
-    var _a2;
+    var _a2, _b2, _c2;
     resolveSeqRef.current++;
     desiredYtVideoIdRef.current = null;
     ytCandidatesRef.current = [];
     ytCandidateIdxRef.current = 0;
     playbackSourceRef.current = null;
     pauseAllEngines();
-    if (audioRef.current) audioRef.current.removeAttribute("src");
+    (_a2 = plainAudioRef.current) == null ? void 0 : _a2.removeAttribute("src");
+    (_b2 = eqAudioRef.current) == null ? void 0 : _b2.removeAttribute("src");
+    revokeObjectUrl();
     if (ytReadyRef.current) {
       try {
-        (_a2 = ytPlayerRef.current) == null ? void 0 : _a2.stopVideo();
+        (_c2 = ytPlayerRef.current) == null ? void 0 : _c2.stopVideo();
       } catch {
       }
     }
@@ -9779,33 +11180,494 @@ function MusicProvider({ children }) {
     setDurationSec(0);
     setPlayerOpen(false);
     setError(null);
-  }, [pauseAllEngines]);
-  const isLiked = reactExports.useCallback(
-    (songId) => likedSongs.some((s) => s.id === songId),
-    [likedSongs]
-  );
-  const toggleLike = reactExports.useCallback((song) => {
-    setLikedSongs(
-      (prev) => prev.some((s) => s.id === song.id) ? prev.filter((s) => s.id !== song.id) : [song, ...prev]
-    );
-  }, []);
+  }, [pauseAllEngines, revokeObjectUrl]);
   const isSaved = reactExports.useCallback(
     (songId) => savedSongs.some((s) => s.song.id === songId),
     [savedSongs]
   );
+  const getSavedSong = reactExports.useCallback(
+    (songId) => savedSongs.find((s) => s.song.id === songId),
+    [savedSongs]
+  );
   const saveSong = reactExports.useCallback((song) => {
-    setSavedSongs((prev) => {
-      const filtered = prev.filter((s) => s.song.id !== song.id);
-      return [
-        { song, savedAt: (/* @__PURE__ */ new Date()).toISOString(), fileSizeBytes: Math.round(3.8 * 1024 * 1024) },
-        ...filtered
-      ];
+    if (song.isLocal) return;
+    const now = Date.now();
+    setDownloadQueue((prev) => {
+      const existing = prev.find((it) => it.song.id === song.id);
+      if (existing && (existing.state === "queued" || existing.state === "running")) {
+        return prev;
+      }
+      const nextItem = {
+        song,
+        state: "queued",
+        progress: 0,
+        downloadedBytes: 0,
+        totalBytes: 0,
+        enqueuedAt: now,
+        updatedAt: now,
+        attempts: (existing == null ? void 0 : existing.attempts) ?? 0
+      };
+      return [nextItem, ...prev.filter((it) => it.song.id !== song.id)];
     });
   }, []);
-  const removeSavedSong = reactExports.useCallback((songId) => {
-    setSavedSongs((prev) => prev.filter((s) => s.song.id !== songId));
+  const enqueueManyDownloads = reactExports.useCallback(
+    (songs) => {
+      const eligible = songs.filter(
+        (s) => !s.isLocal && !savedSongs.some((sv) => sv.song.id === s.id)
+      );
+      if (eligible.length === 0) return 0;
+      const now = Date.now();
+      let added = 0;
+      setDownloadQueue((prev) => {
+        const existingIds = new Set(
+          prev.filter((i2) => i2.state === "queued" || i2.state === "running" || i2.state === "paused").map((i2) => i2.song.id)
+        );
+        const newItems = [];
+        for (const s of eligible) {
+          if (existingIds.has(s.id)) continue;
+          existingIds.add(s.id);
+          added += 1;
+          newItems.push({
+            song: s,
+            state: "queued",
+            progress: 0,
+            downloadedBytes: 0,
+            totalBytes: 0,
+            enqueuedAt: now,
+            updatedAt: now,
+            attempts: 0
+          });
+        }
+        return [...prev, ...newItems];
+      });
+      return added;
+    },
+    [savedSongs]
+  );
+  const pauseDownload = reactExports.useCallback((songId) => {
+    var _a2;
+    if (((_a2 = dlAbortRef.current) == null ? void 0 : _a2.songId) === songId) {
+      dlAbortRef.current.controller.abort();
+    }
+    setDownloadQueue(
+      (prev) => prev.map(
+        (it) => it.song.id === songId && (it.state === "queued" || it.state === "running") ? { ...it, state: "paused", updatedAt: Date.now() } : it
+      )
+    );
   }, []);
-  const clearSavedSongs = reactExports.useCallback(() => setSavedSongs([]), []);
+  const resumeDownload = reactExports.useCallback((songId) => {
+    setDownloadQueue(
+      (prev) => prev.map(
+        (it) => it.song.id === songId && (it.state === "paused" || it.state === "failed") ? { ...it, state: "queued", error: void 0, updatedAt: Date.now() } : it
+      )
+    );
+  }, []);
+  const retryDownload = reactExports.useCallback((songId) => {
+    setDownloadQueue(
+      (prev) => prev.map(
+        (it) => it.song.id === songId ? { ...it, state: "queued", progress: 0, error: void 0, updatedAt: Date.now() } : it
+      )
+    );
+  }, []);
+  const removeFromDownloadQueue = reactExports.useCallback((songId) => {
+    var _a2;
+    if (((_a2 = dlAbortRef.current) == null ? void 0 : _a2.songId) === songId) {
+      dlAbortRef.current.controller.abort();
+    }
+    setDownloadQueue((prev) => prev.filter((it) => it.song.id !== songId));
+  }, []);
+  const pauseAllDownloads = reactExports.useCallback(() => {
+    if (dlAbortRef.current) dlAbortRef.current.controller.abort();
+    setDownloadQueue(
+      (prev) => prev.map(
+        (it) => it.state === "queued" || it.state === "running" ? { ...it, state: "paused", updatedAt: Date.now() } : it
+      )
+    );
+  }, []);
+  const resumeAllDownloads = reactExports.useCallback(() => {
+    setDownloadQueue(
+      (prev) => prev.map(
+        (it) => it.state === "paused" ? { ...it, state: "queued", updatedAt: Date.now() } : it
+      )
+    );
+  }, []);
+  const retryFailedDownloads = reactExports.useCallback(() => {
+    setDownloadQueue(
+      (prev) => prev.map(
+        (it) => it.state === "failed" ? { ...it, state: "queued", progress: 0, error: void 0, updatedAt: Date.now() } : it
+      )
+    );
+  }, []);
+  const clearCompletedDownloads = reactExports.useCallback(() => {
+    setDownloadQueue((prev) => prev.filter((it) => it.state !== "completed"));
+  }, []);
+  const clearDownloadQueue = reactExports.useCallback(() => {
+    if (dlAbortRef.current) dlAbortRef.current.controller.abort();
+    setDownloadQueue([]);
+  }, []);
+  const removeSavedSong = reactExports.useCallback(
+    (songId) => {
+      setSavedSongs((prev) => prev.filter((s) => s.song.id !== songId));
+      void deleteOfflineAudio(songId).then(refreshStorageBreakdown);
+    },
+    [refreshStorageBreakdown]
+  );
+  const clearSavedSongs = reactExports.useCallback(async () => {
+    setSavedSongs([]);
+    await clearOfflineAudioByCategory("download");
+    await refreshStorageBreakdown();
+  }, [refreshStorageBreakdown]);
+  const isLiked = reactExports.useCallback(
+    (songId) => likedSongs.some((s) => s.id === songId),
+    [likedSongs]
+  );
+  const toggleLike = reactExports.useCallback(
+    (song) => {
+      setLikedSongs((prev) => {
+        const exists = prev.some((s) => s.id === song.id);
+        if (!exists && settingsRef.current.autoDownloadLiked && !song.isLocal) {
+          saveSong(song);
+        }
+        return exists ? prev.filter((s) => s.id !== song.id) : [song, ...prev];
+      });
+    },
+    [saveSong]
+  );
+  const importLocalFiles = reactExports.useCallback(
+    async (files) => {
+      const list = Array.from(files);
+      let imported = 0;
+      for (const file of list) {
+        const isVideo = file.type.startsWith("video/") || /\.(mp4|mkv|webm|mov)$/i.test(file.name);
+        const isAudio = file.type.startsWith("audio/") || /\.(mp3|m4a|wav|flac|ogg|opus|aac|wma)$/i.test(file.name);
+        if (!isAudio && !(isVideo && settingsRef.current.includeLocalVideos)) {
+          continue;
+        }
+        const baseName = file.name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim();
+        const dashParts = baseName.split(/\s+-\s+/);
+        const artist = dashParts.length >= 2 ? dashParts[0].trim() : "Local Device";
+        const title = dashParts.length >= 2 ? dashParts.slice(1).join(" - ").trim() : baseName;
+        const duration = await probeMediaDuration(file);
+        const id = `local_file_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const song = {
+          id,
+          title: title || file.name,
+          artist,
+          album: isVideo ? "Local Video" : "Local Storage",
+          durationSeconds: duration,
+          isLocal: true,
+          isVideo,
+          mimeType: file.type || (isVideo ? "video/mp4" : "audio/mpeg"),
+          localFileName: file.name,
+          fileSizeBytes: file.size,
+          addedAt: Date.now()
+        };
+        try {
+          await putLocalFile({
+            id,
+            blob: file,
+            mimeType: song.mimeType || "audio/mpeg",
+            fileName: file.name,
+            sizeBytes: file.size,
+            song,
+            addedAt: Date.now(),
+            lastPlayedAt: Date.now()
+          });
+          imported += 1;
+        } catch {
+        }
+      }
+      if (imported > 0) {
+        const refreshed = await listLocalSongs();
+        setLocalSongs(refreshed);
+        await refreshStorageBreakdown();
+      }
+      return imported;
+    },
+    [refreshStorageBreakdown]
+  );
+  const updateLocalSong = reactExports.useCallback(
+    async (songId, patch) => {
+      const updated = await updateLocalSongMeta(songId, patch);
+      if (!updated) return;
+      setLocalSongs((prev) => prev.map((s) => s.id === songId ? { ...s, ...patch } : s));
+      setQueue((prev) => prev.map((s) => s.id === songId ? { ...s, ...patch } : s));
+      setPlaylists(
+        (prev) => prev.map((pl) => ({
+          ...pl,
+          songs: pl.songs.map((s) => s.id === songId ? { ...s, ...patch } : s)
+        }))
+      );
+    },
+    []
+  );
+  const removeLocalSong = reactExports.useCallback(
+    async (songId) => {
+      await deleteLocalFile(songId);
+      setLocalSongs((prev) => prev.filter((s) => s.id !== songId));
+      await refreshStorageBreakdown();
+    },
+    [refreshStorageBreakdown]
+  );
+  const clearLocalSongs = reactExports.useCallback(async () => {
+    await clearAllLocalFiles();
+    setLocalSongs([]);
+    await refreshStorageBreakdown();
+  }, [refreshStorageBreakdown]);
+  const createPlaylist = reactExports.useCallback((name2, description) => {
+    const clean = name2.trim() || "My Playlist";
+    const pl = {
+      id: `pl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: clean,
+      description: (description == null ? void 0 : description.trim()) || void 0,
+      songs: [],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      pinned: false
+    };
+    setPlaylists((prev) => [pl, ...prev]);
+    return pl;
+  }, []);
+  const renamePlaylist = reactExports.useCallback((id, name2) => {
+    const clean = name2.trim();
+    if (!clean) return;
+    setPlaylists(
+      (prev) => prev.map((p2) => p2.id === id ? { ...p2, name: clean, updatedAt: Date.now() } : p2)
+    );
+  }, []);
+  const deletePlaylist = reactExports.useCallback((id) => {
+    setPlaylists((prev) => prev.filter((p2) => p2.id !== id));
+  }, []);
+  const addSongToPlaylist = reactExports.useCallback((playlistId, song) => {
+    setPlaylists(
+      (prev) => prev.map((p2) => {
+        if (p2.id !== playlistId) return p2;
+        if (p2.songs.some((s) => s.id === song.id)) return p2;
+        return { ...p2, songs: [...p2.songs, song], updatedAt: Date.now() };
+      })
+    );
+  }, []);
+  const removeSongFromPlaylist = reactExports.useCallback((playlistId, songId) => {
+    setPlaylists(
+      (prev) => prev.map(
+        (p2) => p2.id === playlistId ? { ...p2, songs: p2.songs.filter((s) => s.id !== songId), updatedAt: Date.now() } : p2
+      )
+    );
+  }, []);
+  const togglePinPlaylist = reactExports.useCallback((id) => {
+    setPlaylists(
+      (prev) => prev.map((p2) => p2.id === id ? { ...p2, pinned: !p2.pinned, updatedAt: Date.now() } : p2)
+    );
+  }, []);
+  const downloadPlaylist = reactExports.useCallback(
+    (id) => {
+      const pl = playlists.find((p2) => p2.id === id);
+      if (!pl) return 0;
+      return enqueueManyDownloads(pl.songs);
+    },
+    [playlists, enqueueManyDownloads]
+  );
+  const setEqualizerEnabled = reactExports.useCallback((enabled) => {
+    setEqualizer((prev) => ({ ...prev, enabled }));
+  }, []);
+  const setEqualizerPreset = reactExports.useCallback((preset) => {
+    const p2 = EQUALIZER_PRESETS[preset];
+    setEqualizer((prev) => ({
+      ...prev,
+      enabled: true,
+      preset,
+      bands: [...p2.bands]
+    }));
+  }, []);
+  const setEqualizerBand = reactExports.useCallback((index, gainDb) => {
+    setEqualizer((prev) => {
+      const nextBands = [...prev.bands];
+      nextBands[index] = Math.max(-12, Math.min(12, gainDb));
+      return { ...prev, enabled: true, preset: "custom", bands: nextBands };
+    });
+  }, []);
+  const setEqualizerPreamp = reactExports.useCallback((gainDb) => {
+    setEqualizer((prev) => ({ ...prev, preampDb: Math.max(-6, Math.min(6, gainDb)) }));
+  }, []);
+  const setNormalizeVolume = reactExports.useCallback((normalizeVolume) => {
+    setEqualizer((prev) => ({ ...prev, normalizeVolume }));
+  }, []);
+  const setPlaybackSpeed = reactExports.useCallback((speed) => {
+    const clamped = Math.max(0.5, Math.min(2, Math.round(speed * 20) / 20));
+    setSettings((prev) => ({ ...prev, playbackSpeed: clamped }));
+  }, []);
+  const clearAudioCache = reactExports.useCallback(async () => {
+    await clearOfflineAudioByCategory("cache");
+    await refreshStorageBreakdown();
+  }, [refreshStorageBreakdown]);
+  const clearArtworkCache$1 = reactExports.useCallback(async () => {
+    await clearArtworkCache();
+    await refreshStorageBreakdown();
+  }, [refreshStorageBreakdown]);
+  const clearLyricsCache = reactExports.useCallback(async () => {
+    localStorage.removeItem(MUSIC_KEYS.lyricsCache);
+    await clearOfflineLyrics();
+    await refreshStorageBreakdown();
+  }, [refreshStorageBreakdown]);
+  const clearOrphanedStorage = reactExports.useCallback(async () => {
+    const keepIds = new Set(savedSongs.map((s) => s.song.id));
+    const freed = await clearOrphanedCache(keepIds);
+    await refreshStorageBreakdown();
+    return freed;
+  }, [savedSongs, refreshStorageBreakdown]);
+  const getLyricsFor = reactExports.useCallback(async (song, forceOnline = false) => {
+    if (!forceOnline) {
+      const idbRec = await getOfflineLyrics(song.id);
+      if (idbRec == null ? void 0 : idbRec.text) return idbRec.text;
+      const legacyCache = readJson(MUSIC_KEYS.lyricsCache, {});
+      if (legacyCache[song.id]) return legacyCache[song.id];
+    }
+    if (effectiveOfflineRef.current) return null;
+    const lyrics = await fetchLyrics(song);
+    if (lyrics) {
+      if (settingsRef.current.autoCacheLyrics) {
+        await putOfflineLyrics(song.id, lyrics, lyricsOffsets[song.id] ?? 0, false);
+        void refreshStorageBreakdown();
+      }
+      const cache = readJson(MUSIC_KEYS.lyricsCache, {});
+      cache[song.id] = lyrics;
+      try {
+        localStorage.setItem(MUSIC_KEYS.lyricsCache, JSON.stringify(cache));
+      } catch {
+      }
+    }
+    return lyrics;
+  }, [lyricsOffsets, refreshStorageBreakdown]);
+  const saveCustomLyrics = reactExports.useCallback(
+    async (songId, text) => {
+      await putOfflineLyrics(songId, text, lyricsOffsets[songId] ?? 0, true);
+      const cache = readJson(MUSIC_KEYS.lyricsCache, {});
+      cache[songId] = text;
+      try {
+        localStorage.setItem(MUSIC_KEYS.lyricsCache, JSON.stringify(cache));
+      } catch {
+      }
+      await refreshStorageBreakdown();
+    },
+    [lyricsOffsets, refreshStorageBreakdown]
+  );
+  const getLyricsOffset = reactExports.useCallback(
+    (songId) => lyricsOffsets[songId] ?? 0,
+    [lyricsOffsets]
+  );
+  const setLyricsOffset = reactExports.useCallback((songId, offsetMs) => {
+    const clamped = Math.max(-1e4, Math.min(1e4, Math.round(offsetMs / 100) * 100));
+    setLyricsOffsets((prev) => ({ ...prev, [songId]: clamped }));
+    void updateLyricsOffset(songId, clamped);
+  }, []);
+  const getCachedArtworkUrl = reactExports.useCallback(async (songId) => {
+    const blob = await getOfflineArtworkBlob(songId);
+    if (!blob) return null;
+    return URL.createObjectURL(blob);
+  }, []);
+  const buildBackupObject = reactExports.useCallback(async () => {
+    const lyricsRecords = await getAllLyricsRecords();
+    return {
+      schemaVersion: 1,
+      app: "OXMI_CHAT_MUSIC_OFFLINE",
+      exportedAt: Date.now(),
+      settings,
+      equalizer,
+      likedSongs,
+      recentSongs,
+      playlists,
+      savedSongs,
+      stats,
+      lyricsOffsets,
+      lyricsEntries: lyricsRecords.filter((l2) => Boolean(l2.text)).map((l2) => ({
+        id: l2.id,
+        text: l2.text,
+        offsetMs: l2.offsetMs,
+        isCustom: Boolean(l2.isCustom)
+      }))
+    };
+  }, [settings, equalizer, likedSongs, recentSongs, playlists, savedSongs, stats, lyricsOffsets]);
+  const exportBackupJson = reactExports.useCallback(async () => {
+    const payload = await buildBackupObject();
+    const now = Date.now();
+    setLastBackupAt(now);
+    localStorage.setItem(MUSIC_KEYS.lastBackupAt, String(now));
+    return JSON.stringify(payload, null, 2);
+  }, [buildBackupObject]);
+  const applyBackupObject = reactExports.useCallback(
+    async (parsed, mode) => {
+      if (!parsed || typeof parsed !== "object") {
+        throw new Error("Invalid backup file format.");
+      }
+      const nextPlaylists = Array.isArray(parsed.playlists) ? parsed.playlists : [];
+      const nextLikes = Array.isArray(parsed.likedSongs) ? parsed.likedSongs : [];
+      const nextRecents = Array.isArray(parsed.recentSongs) ? parsed.recentSongs : [];
+      const nextLyrics = Array.isArray(parsed.lyricsEntries) ? parsed.lyricsEntries : [];
+      if (mode === "replace") {
+        setPlaylists(nextPlaylists);
+        setLikedSongs(nextLikes);
+        setRecentSongs(nextRecents);
+        if (parsed.settings) setSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
+        if (parsed.equalizer) setEqualizer({ ...DEFAULT_EQ, ...parsed.equalizer });
+        if (parsed.stats) setStats(parsed.stats);
+        if (parsed.lyricsOffsets) setLyricsOffsets(parsed.lyricsOffsets);
+      } else {
+        setPlaylists((prev) => {
+          const map2 = new Map(prev.map((p2) => [p2.id, p2]));
+          for (const p2 of nextPlaylists) map2.set(p2.id, p2);
+          return Array.from(map2.values());
+        });
+        setLikedSongs((prev) => {
+          const map2 = new Map(prev.map((s) => [s.id, s]));
+          for (const s of nextLikes) map2.set(s.id, s);
+          return Array.from(map2.values());
+        });
+        setRecentSongs((prev) => {
+          const map2 = new Map(prev.map((s) => [s.id, s]));
+          for (const s of nextRecents) map2.set(s.id, s);
+          return Array.from(map2.values()).slice(0, 40);
+        });
+        if (parsed.lyricsOffsets) {
+          setLyricsOffsets((prev) => ({ ...prev, ...parsed.lyricsOffsets }));
+        }
+      }
+      for (const l2 of nextLyrics) {
+        if (l2.id && l2.text) {
+          await putOfflineLyrics(l2.id, l2.text, l2.offsetMs ?? 0, Boolean(l2.isCustom));
+        }
+      }
+      await refreshStorageBreakdown();
+      return {
+        playlists: nextPlaylists.length,
+        likes: nextLikes.length,
+        recents: nextRecents.length,
+        lyrics: nextLyrics.length
+      };
+    },
+    [refreshStorageBreakdown]
+  );
+  const importBackupJson = reactExports.useCallback(
+    async (raw, mode) => {
+      const parsed = JSON.parse(raw);
+      return applyBackupObject(parsed, mode);
+    },
+    [applyBackupObject]
+  );
+  const saveBackupSnapshot = reactExports.useCallback(async () => {
+    const payload = await buildBackupObject();
+    localStorage.setItem(MUSIC_KEYS.backupSnapshot, JSON.stringify(payload));
+    const now = Date.now();
+    setLastBackupAt(now);
+    localStorage.setItem(MUSIC_KEYS.lastBackupAt, String(now));
+  }, [buildBackupObject]);
+  const restoreBackupSnapshot = reactExports.useCallback(async () => {
+    const raw = localStorage.getItem(MUSIC_KEYS.backupSnapshot);
+    if (!raw) return null;
+    return importBackupJson(raw, "merge");
+  }, [importBackupJson]);
+  const resetStats = reactExports.useCallback(() => {
+    setStats(DEFAULT_STATS);
+  }, []);
   const setSleepTimer = reactExports.useCallback((mode, minutes = 30) => {
     setSleepMode(mode);
     if (mode === "minutes") {
@@ -9815,21 +11677,17 @@ function MusicProvider({ children }) {
     }
   }, []);
   const updateSettings = reactExports.useCallback((partial) => {
-    setSettings((prev) => ({ ...prev, ...partial }));
-  }, []);
-  const getLyricsFor = reactExports.useCallback(async (song) => {
-    const cache = readJson(MUSIC_KEYS.lyricsCache, {});
-    if (cache[song.id]) return cache[song.id];
-    const lyrics = await fetchLyrics(song);
-    if (lyrics) {
-      cache[song.id] = lyrics;
-      try {
-        localStorage.setItem(MUSIC_KEYS.lyricsCache, JSON.stringify(cache));
-      } catch {
+    setSettings((prev) => {
+      const next2 = { ...prev, ...partial };
+      if (partial.maxSongCacheMb !== void 0) {
+        void enforceAudioCacheLimit(partial.maxSongCacheMb).then(refreshStorageBreakdown);
       }
-    }
-    return lyrics;
-  }, []);
+      if (partial.maxArtworkCacheMb !== void 0) {
+        void enforceArtworkCacheLimit(partial.maxArtworkCacheMb).then(refreshStorageBreakdown);
+      }
+      return next2;
+    });
+  }, [refreshStorageBreakdown]);
   const registerYtSlot = reactExports.useCallback((reg) => {
     setYtSlotReg(reg);
   }, []);
@@ -9852,13 +11710,24 @@ function MusicProvider({ children }) {
         playerOpen,
         setPlayerOpen,
         registerYtSlot,
+        isOnline,
+        effectiveOffline,
         likedSongs,
         recentSongs,
         savedSongs,
+        localSongs,
+        playlists,
+        downloadQueue,
+        storageBreakdown,
+        stats,
+        equalizer,
         settings,
         sleepMode,
         sleepEndsAt,
+        lastBackupAt,
         playQueue,
+        playNext,
+        addToQueue,
         togglePlay,
         seek,
         next,
@@ -9870,12 +11739,54 @@ function MusicProvider({ children }) {
         isLiked,
         toggleLike,
         isSaved,
+        getSavedSong,
         saveSong,
+        enqueueManyDownloads,
+        pauseDownload,
+        resumeDownload,
+        retryDownload,
+        removeFromDownloadQueue,
+        pauseAllDownloads,
+        resumeAllDownloads,
+        retryFailedDownloads,
+        clearCompletedDownloads,
+        clearDownloadQueue,
         removeSavedSong,
         clearSavedSongs,
+        importLocalFiles,
+        updateLocalSong,
+        removeLocalSong,
+        clearLocalSongs,
+        createPlaylist,
+        renamePlaylist,
+        deletePlaylist,
+        addSongToPlaylist,
+        removeSongFromPlaylist,
+        togglePinPlaylist,
+        downloadPlaylist,
+        setEqualizerEnabled,
+        setEqualizerPreset,
+        setEqualizerBand,
+        setEqualizerPreamp,
+        setNormalizeVolume,
+        setPlaybackSpeed,
+        refreshStorageBreakdown,
+        clearAudioCache,
+        clearArtworkCache: clearArtworkCache$1,
+        clearLyricsCache,
+        clearOrphanedStorage,
+        getLyricsFor,
+        saveCustomLyrics,
+        getLyricsOffset,
+        setLyricsOffset,
+        getCachedArtworkUrl,
+        exportBackupJson,
+        importBackupJson,
+        saveBackupSnapshot,
+        restoreBackupSnapshot,
+        resetStats,
         setSleepTimer,
-        updateSettings,
-        getLyricsFor
+        updateSettings
       },
       children
     }
@@ -57677,53 +59588,6 @@ PersistentConnection.prototype.echo = function(data, onEcho) {
   this.sendRequest("echo", { d: data }, onEcho);
 };
 registerDatabase();
-const DISAPPEARING_MODES = {
-  after_view: {
-    value: "after_view",
-    label: "After viewing",
-    shortLabel: "After viewing",
-    description: "Deleted for both sides after seen when chat or app closes."
-  },
-  "24h": {
-    value: "24h",
-    label: "24 hours",
-    shortLabel: "24h",
-    description: "Messages auto-delete for both sides 24 hours after sending."
-  },
-  "7d": {
-    value: "7d",
-    label: "7 days",
-    shortLabel: "7d",
-    description: "Messages auto-delete for both sides 7 days after sending."
-  },
-  "28d": {
-    value: "28d",
-    label: "28 days",
-    shortLabel: "28d",
-    description: "Default: messages auto-delete for both sides after 28 days."
-  }
-};
-function expiresAtFromMode(mode, nowMs = Date.now()) {
-  const hour = 60 * 60 * 1e3;
-  const day = 24 * hour;
-  switch (mode) {
-    case "24h":
-      return nowMs + day;
-    case "7d":
-      return nowMs + 7 * day;
-    case "after_view":
-    case "28d":
-    default:
-      return nowMs + 28 * day;
-  }
-}
-const APP_CONSTANTS = {
-  appName: "OXMI CHAT",
-  logoUrl: "/images/oxmi_logo.png",
-  quickReactions: ["❤️", "😂", "😮", "😢", "🙏", "👍", "🔥"],
-  maxBioLength: 160,
-  maxMessageLength: 2e3
-};
 function createChatId(uidA, uidB) {
   const sorted = [uidA, uidB].sort();
   return `${sorted[0]}_${sorted[1]}`;
@@ -63344,16 +65208,1514 @@ function Lyrics3DStage({
     ] })
   ] });
 }
+const EQ_LABELS = ["60Hz", "230Hz", "910Hz", "3.6k", "14k"];
+const SPEED_PRESETS = [0.75, 0.85, 1, 1.15, 1.25, 1.5, 2];
+function AndroidSheet({
+  open,
+  onClose,
+  title,
+  subtitle,
+  children
+}) {
+  if (!open) return null;
+  return /* @__PURE__ */ jsxRuntimeExports.jsx(
+    "div",
+    {
+      className: "fixed inset-0 z-[70] flex items-end justify-center bg-black/65 backdrop-blur-xs sm:items-center sm:p-4",
+      onClick: onClose,
+      children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "div",
+        {
+          className: "flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-slate-200 bg-white pb-safe shadow-2xl dark:border-[#24304A] dark:bg-[#0F1524] sm:rounded-3xl",
+          onClick: (e2) => e2.stopPropagation(),
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-slate-300 dark:bg-[#2A3754] sm:hidden" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between border-b border-slate-100 px-5 py-3.5 dark:border-[#1E2942]", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "truncate font-display text-base font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: title }),
+                subtitle && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-xs text-slate-500 dark:text-[#94A3B8]", children: subtitle })
+              ] }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "button",
+                {
+                  type: "button",
+                  onClick: onClose,
+                  "aria-label": "Close",
+                  className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-[#94A3B8] dark:hover:bg-[#1B253D]",
+                  children: /* @__PURE__ */ jsxRuntimeExports.jsx(X$1, { className: "h-5 w-5" })
+                }
+              )
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "overflow-y-auto px-5 py-4", children })
+          ]
+        }
+      )
+    }
+  );
+}
+function ConfirmSheet({
+  open,
+  title,
+  message,
+  confirmLabel = "Confirm",
+  danger = false,
+  onConfirm,
+  onClose
+}) {
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs(AndroidSheet, { open, onClose, title, children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm leading-relaxed text-slate-600 dark:text-[#CBD5E1]", children: message }),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-5 grid grid-cols-2 gap-2.5", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "button",
+        {
+          type: "button",
+          onClick: onClose,
+          className: "min-h-[46px] rounded-2xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-700 active:scale-[0.98] dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1]",
+          children: "Cancel"
+        }
+      ),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "button",
+        {
+          type: "button",
+          onClick: () => {
+            onConfirm();
+            onClose();
+          },
+          className: `min-h-[46px] rounded-2xl text-sm font-bold text-white active:scale-[0.98] ${danger ? "bg-[#EF4444]" : "oxmi-brand-gradient"}`,
+          children: confirmLabel
+        }
+      )
+    ] })
+  ] });
+}
+function EqualizerSpeedSheet({
+  open,
+  onClose
+}) {
+  const {
+    equalizer,
+    settings,
+    playbackSource,
+    setEqualizerEnabled,
+    setEqualizerPreset,
+    setEqualizerBand,
+    setEqualizerPreamp,
+    setNormalizeVolume,
+    setPlaybackSpeed,
+    updateSettings
+  } = useMusic();
+  const eqActiveOnSource = playbackSource === "local" || playbackSource === "offline_download" || playbackSource === "offline_cache" || playbackSource === "audius" || playbackSource === null;
+  return /* @__PURE__ */ jsxRuntimeExports.jsx(
+    AndroidSheet,
+    {
+      open,
+      onClose,
+      title: "Equalizer & Audio",
+      subtitle: "Meld-style 5-band EQ, tempo & silence skip",
+      children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-5", children: [
+        !eqActiveOnSource && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-300", children: "5-band EQ & skip silence apply to Local Files, Downloaded, Cached, and Audius audio. Speed works on YouTube too." }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-[#24304A] dark:bg-[#151D30]", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(SlidersVertical, { className: "h-5 w-5 text-[#7C3AED]" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-bold text-slate-900 dark:text-[#F8FAFC]", children: "5-Band Equalizer" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-slate-500 dark:text-[#94A3B8]", children: equalizer.enabled ? `Active · ${EQUALIZER_PRESETS[equalizer.preset].label}` : "Bypassed" })
+            ] })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              type: "button",
+              onClick: () => setEqualizerEnabled(!equalizer.enabled),
+              "aria-label": "Toggle equalizer",
+              className: `relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${equalizer.enabled ? "bg-[#7C3AED]" : "bg-slate-300 dark:bg-[#24304A]"}`,
+              children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "span",
+                {
+                  className: `h-5 w-5 transform rounded-full bg-white shadow transition-transform ${equalizer.enabled ? "translate-x-6" : "translate-x-1"}`
+                }
+              )
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "mb-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]", children: "EQ Presets" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex flex-wrap gap-2", children: Object.keys(EQUALIZER_PRESETS).filter((k) => k !== "custom").map((presetId) => {
+            const active = equalizer.enabled && equalizer.preset === presetId;
+            return /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "button",
+              {
+                type: "button",
+                onClick: () => setEqualizerPreset(presetId),
+                className: `min-h-[34px] rounded-xl px-3 text-xs font-bold transition active:scale-95 ${active ? "oxmi-brand-gradient text-white shadow-sm" : "border border-slate-200 bg-white text-slate-700 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1]"}`,
+                children: EQUALIZER_PRESETS[presetId].label
+              },
+              presetId
+            );
+          }) })
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-[#24304A] dark:bg-[#151D30]", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "space-y-3", children: EQ_LABELS.map((label, idx) => {
+            const val = equalizer.bands[idx] ?? 0;
+            return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "w-11 text-xs font-bold text-slate-600 dark:text-[#CBD5E1]", children: label }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "input",
+                {
+                  type: "range",
+                  min: -12,
+                  max: 12,
+                  step: 1,
+                  value: val,
+                  onChange: (e2) => setEqualizerBand(idx, Number(e2.target.value)),
+                  className: "oxmi-slider flex-1",
+                  style: {
+                    background: `linear-gradient(to right, #7C3AED ${(val + 12) / 24 * 100}%, rgba(100,116,139,0.28) ${(val + 12) / 24 * 100}%)`,
+                    height: "4px",
+                    borderRadius: "9999px"
+                  }
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "w-10 text-right tabular-nums text-xs font-bold text-slate-700 dark:text-[#F8FAFC]", children: [
+                val > 0 ? `+${val}` : val,
+                "dB"
+              ] })
+            ] }, label);
+          }) }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "mt-4 border-t border-slate-200 pt-3 dark:border-[#24304A]", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(Volume2, { className: "h-4 w-4 text-[#7C3AED]" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "w-12 text-xs font-semibold text-slate-600 dark:text-[#CBD5E1]", children: "Preamp" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "input",
+              {
+                type: "range",
+                min: -6,
+                max: 6,
+                step: 1,
+                value: equalizer.preampDb,
+                onChange: (e2) => setEqualizerPreamp(Number(e2.target.value)),
+                className: "oxmi-slider flex-1",
+                style: {
+                  background: `linear-gradient(to right, #2563EB ${(equalizer.preampDb + 6) / 12 * 100}%, rgba(100,116,139,0.28) ${(equalizer.preampDb + 6) / 12 * 100}%)`,
+                  height: "4px",
+                  borderRadius: "9999px"
+                }
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "w-10 text-right tabular-nums text-xs font-bold text-slate-700 dark:text-[#F8FAFC]", children: [
+              equalizer.preampDb > 0 ? `+${equalizer.preampDb}` : equalizer.preampDb,
+              "dB"
+            ] })
+          ] }) })
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-[#24304A] dark:bg-[#151D30]", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(Gauge, { className: "h-4 w-4 text-[#2563EB] dark:text-[#60A5FA]" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-sm font-bold text-slate-900 dark:text-[#F8FAFC]", children: "Tempo / Speed" })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "tabular-nums text-sm font-extrabold text-[#7C3AED] dark:text-[#60A5FA]", children: [
+                settings.playbackSpeed.toFixed(2).replace(/\.00$/, ""),
+                "x"
+              ] }),
+              settings.playbackSpeed !== 1 && /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => setPlaybackSpeed(1),
+                  className: "rounded-lg p-1 text-slate-500 hover:bg-slate-200 dark:hover:bg-[#24304A]",
+                  "aria-label": "Reset speed",
+                  children: /* @__PURE__ */ jsxRuntimeExports.jsx(RotateCcw, { className: "h-3.5 w-3.5" })
+                }
+              )
+            ] })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "input",
+            {
+              type: "range",
+              min: 0.5,
+              max: 2,
+              step: 0.05,
+              value: settings.playbackSpeed,
+              onChange: (e2) => setPlaybackSpeed(Number(e2.target.value)),
+              className: "oxmi-slider w-full",
+              style: {
+                background: `linear-gradient(to right, #7C3AED ${(settings.playbackSpeed - 0.5) / 1.5 * 100}%, rgba(100,116,139,0.28) ${(settings.playbackSpeed - 0.5) / 1.5 * 100}%)`,
+                height: "4px",
+                borderRadius: "9999px"
+              }
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex flex-wrap gap-1.5", children: SPEED_PRESETS.map((sp) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "button",
+            {
+              type: "button",
+              onClick: () => setPlaybackSpeed(sp),
+              className: `rounded-lg px-2.5 py-1 text-xs font-bold tabular-nums transition ${Math.abs(settings.playbackSpeed - sp) < 0.01 ? "oxmi-brand-gradient text-white" : "bg-white text-slate-600 dark:bg-[#0F1524] dark:text-[#CBD5E1]"}`,
+              children: [
+                sp,
+                "x"
+              ]
+            },
+            sp
+          )) })
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white dark:divide-[#24304A] dark:border-[#24304A] dark:bg-[#151D30]", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            MiniToggle,
+            {
+              label: "Normalize volume",
+              desc: "Boost quieter offline tracks evenly",
+              checked: equalizer.normalizeVolume,
+              onChange: setNormalizeVolume
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            MiniToggle,
+            {
+              label: "Preserve pitch",
+              desc: "Keep vocals natural when changing speed",
+              checked: settings.preservePitch,
+              onChange: (v2) => updateSettings({ preservePitch: v2 })
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            MiniToggle,
+            {
+              label: "Skip silence",
+              desc: "Auto-jump silent intros/gaps (offline audio)",
+              checked: settings.skipSilence,
+              onChange: (v2) => updateSettings({ skipSilence: v2 })
+            }
+          )
+        ] })
+      ] })
+    }
+  );
+}
+function MiniToggle({
+  label,
+  desc,
+  checked,
+  onChange
+}) {
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+    "button",
+    {
+      type: "button",
+      onClick: () => onChange(!checked),
+      className: "flex min-h-[54px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left",
+      children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]", children: label }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-slate-500 dark:text-[#94A3B8]", children: desc })
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "span",
+          {
+            className: `relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? "bg-[#7C3AED]" : "bg-slate-300 dark:bg-[#24304A]"}`,
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "span",
+              {
+                className: `mt-0.5 inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${checked ? "translate-x-5.5" : "translate-x-0.5"}`
+              }
+            )
+          }
+        )
+      ]
+    }
+  );
+}
+function PlaylistPickerSheet({
+  song,
+  onClose
+}) {
+  const { playlists, createPlaylist, addSongToPlaylist, removeSongFromPlaylist } = useMusic();
+  const { showToast } = useOxmi();
+  const [newName, setNewName] = reactExports.useState("");
+  if (!song) return null;
+  const handleCreate = (e2) => {
+    e2.preventDefault();
+    const clean = newName.trim();
+    if (!clean) return;
+    const pl = createPlaylist(clean);
+    addSongToPlaylist(pl.id, song);
+    setNewName("");
+    showToast(`Added to "${pl.name}"`, "success");
+    onClose();
+  };
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+    AndroidSheet,
+    {
+      open: Boolean(song),
+      onClose,
+      title: "Add to Offline Playlist",
+      subtitle: song.title,
+      children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("form", { onSubmit: handleCreate, className: "mb-4 flex gap-2", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "input",
+            {
+              type: "text",
+              value: newName,
+              onChange: (e2) => setNewName(e2.target.value),
+              placeholder: "New playlist name...",
+              className: "min-h-[44px] flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              type: "submit",
+              disabled: !newName.trim(),
+              className: "min-h-[44px] rounded-2xl oxmi-brand-gradient px-4 text-xs font-bold text-white disabled:opacity-40",
+              children: /* @__PURE__ */ jsxRuntimeExports.jsx(Plus, { className: "h-4 w-4" })
+            }
+          )
+        ] }),
+        playlists.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "py-6 text-center text-xs text-slate-500 dark:text-[#94A3B8]", children: "Create your first offline playlist above." }) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "space-y-1.5", children: playlists.map((pl) => {
+          const exists = pl.songs.some((s) => s.id === song.id);
+          return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "button",
+            {
+              type: "button",
+              onClick: () => {
+                if (exists) {
+                  removeSongFromPlaylist(pl.id, song.id);
+                  showToast(`Removed from "${pl.name}"`, "info");
+                } else {
+                  addSongToPlaylist(pl.id, song);
+                  showToast(`Added to "${pl.name}"`, "success");
+                }
+              },
+              className: "flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-left active:scale-[0.99] dark:border-[#24304A] dark:bg-[#151D30]",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0", children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-sm font-bold text-slate-900 dark:text-[#F8FAFC]", children: pl.name }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-xs text-slate-500 dark:text-[#94A3B8]", children: [
+                    pl.songs.length,
+                    " tracks"
+                  ] })
+                ] }),
+                exists ? /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "flex h-7 w-7 items-center justify-center rounded-full bg-[#22C55E]/15 text-[#22C55E]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Check, { className: "h-4 w-4" }) }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Plus, { className: "h-4 w-4 text-slate-400" })
+              ]
+            },
+            pl.id
+          );
+        }) })
+      ]
+    }
+  );
+}
+function LocalSongEditorSheet({
+  song,
+  onClose
+}) {
+  const { updateLocalSong } = useMusic();
+  const { showToast } = useOxmi();
+  const coverRef = reactExports.useRef(null);
+  const [title, setTitle] = reactExports.useState((song == null ? void 0 : song.title) ?? "");
+  const [artist, setArtist] = reactExports.useState((song == null ? void 0 : song.artist) ?? "");
+  const [album, setAlbum] = reactExports.useState((song == null ? void 0 : song.album) ?? "");
+  const [thumb, setThumb] = reactExports.useState((song == null ? void 0 : song.thumbnailUrl) ?? "");
+  React.useEffect(() => {
+    setTitle((song == null ? void 0 : song.title) ?? "");
+    setArtist((song == null ? void 0 : song.artist) ?? "");
+    setAlbum((song == null ? void 0 : song.album) ?? "");
+    setThumb((song == null ? void 0 : song.thumbnailUrl) ?? "");
+  }, [song]);
+  if (!song) return null;
+  const handleCoverPick = async (e2) => {
+    var _a2;
+    const file = (_a2 = e2.target.files) == null ? void 0 : _a2[0];
+    if (!file) return;
+    try {
+      const dataUrl = await readImageAsDataUrl(file, 512);
+      setThumb(dataUrl);
+    } catch {
+      showToast("Could not read image", "error");
+    }
+    e2.target.value = "";
+  };
+  const handleSave = async (e2) => {
+    e2.preventDefault();
+    await updateLocalSong(song.id, {
+      title: title.trim() || song.title,
+      artist: artist.trim() || "Local Device",
+      album: album.trim() || "Local Storage",
+      thumbnailUrl: thumb || void 0
+    });
+    showToast("Updated local track", "success");
+    onClose();
+  };
+  return /* @__PURE__ */ jsxRuntimeExports.jsx(AndroidSheet, { open: Boolean(song), onClose, title: "Edit Local File", subtitle: song.localFileName, children: /* @__PURE__ */ jsxRuntimeExports.jsxs("form", { onSubmit: handleSave, className: "space-y-4", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-4", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-[#24304A] dark:bg-[#1B253D]", children: thumb ? /* @__PURE__ */ jsxRuntimeExports.jsx("img", { src: thumb, alt: title, className: "h-full w-full object-cover" }) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center text-[#60A5FA]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-8 w-8" }) }) }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-2", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "input",
+          {
+            ref: coverRef,
+            type: "file",
+            accept: "image/*",
+            className: "hidden",
+            onChange: handleCoverPick
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "button",
+          {
+            type: "button",
+            onClick: () => {
+              var _a2;
+              return (_a2 = coverRef.current) == null ? void 0 : _a2.click();
+            },
+            className: "inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-bold text-slate-800 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(ImagePlus, { className: "h-4 w-4 text-[#7C3AED]" }),
+              "Choose Cover"
+            ]
+          }
+        ),
+        thumb && /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => setThumb(""),
+            className: "block text-xs font-semibold text-[#EF4444]",
+            children: "Remove cover"
+          }
+        )
+      ] })
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("label", { className: "block", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "mb-1 block text-xs font-semibold text-slate-500 dark:text-[#94A3B8]", children: "Title" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "input",
+        {
+          type: "text",
+          value: title,
+          onChange: (e2) => setTitle(e2.target.value),
+          className: "min-h-[44px] w-full rounded-2xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
+        }
+      )
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("label", { className: "block", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "mb-1 block text-xs font-semibold text-slate-500 dark:text-[#94A3B8]", children: "Artist" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "input",
+        {
+          type: "text",
+          value: artist,
+          onChange: (e2) => setArtist(e2.target.value),
+          className: "min-h-[44px] w-full rounded-2xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
+        }
+      )
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("label", { className: "block", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "mb-1 block text-xs font-semibold text-slate-500 dark:text-[#94A3B8]", children: "Album" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "input",
+        {
+          type: "text",
+          value: album,
+          onChange: (e2) => setAlbum(e2.target.value),
+          className: "min-h-[44px] w-full rounded-2xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
+        }
+      )
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      "button",
+      {
+        type: "submit",
+        className: "min-h-[48px] w-full rounded-2xl oxmi-brand-gradient text-sm font-bold text-white shadow-lg shadow-[#7C3AED]/25",
+        children: "Save Changes"
+      }
+    )
+  ] }) });
+}
+function LyricsEditorSheet({
+  song,
+  initialLyrics,
+  open,
+  onClose,
+  onSaved
+}) {
+  const { saveCustomLyrics, getLyricsOffset, setLyricsOffset } = useMusic();
+  const { showToast } = useOxmi();
+  const [text, setText] = reactExports.useState(initialLyrics);
+  const offsetMs = getLyricsOffset(song.id);
+  React.useEffect(() => {
+    setText(initialLyrics);
+  }, [initialLyrics, open]);
+  const handleSave = async () => {
+    await saveCustomLyrics(song.id, text.trim());
+    onSaved(text.trim());
+    showToast("Lyrics saved offline", "success");
+    onClose();
+  };
+  return /* @__PURE__ */ jsxRuntimeExports.jsx(AndroidSheet, { open, onClose, title: "Offline Lyrics & Sync", subtitle: song.title, children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-[#24304A] dark:bg-[#151D30]", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs font-bold text-slate-900 dark:text-[#F8FAFC]", children: "Timing Offset" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[11px] text-slate-500 dark:text-[#94A3B8]", children: "Shift synced lyrics earlier/later" })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => setLyricsOffset(song.id, offsetMs - 100),
+            className: "flex h-8 w-8 items-center justify-center rounded-xl bg-white text-slate-700 shadow-sm dark:bg-[#0F1524] dark:text-[#F8FAFC]",
+            "aria-label": "Earlier",
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(Minus, { className: "h-4 w-4" })
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "w-12 text-center tabular-nums text-xs font-extrabold text-[#7C3AED] dark:text-[#60A5FA]", children: [
+          offsetMs > 0 ? `+${(offsetMs / 1e3).toFixed(1)}` : (offsetMs / 1e3).toFixed(1),
+          "s"
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => setLyricsOffset(song.id, offsetMs + 100),
+            className: "flex h-8 w-8 items-center justify-center rounded-xl bg-white text-slate-700 shadow-sm dark:bg-[#0F1524] dark:text-[#F8FAFC]",
+            "aria-label": "Later",
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(Plus, { className: "h-4 w-4" })
+          }
+        )
+      ] })
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("label", { className: "block", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "mb-1.5 block text-xs font-semibold text-slate-500 dark:text-[#94A3B8]", children: "Paste LRC ([00:12.50] line) or plain lyrics" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "textarea",
+        {
+          rows: 9,
+          value: text,
+          onChange: (e2) => setText(e2.target.value),
+          placeholder: "[00:00.00] First line of song...",
+          className: "w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 font-mono text-xs leading-relaxed text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
+        }
+      )
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      "button",
+      {
+        type: "button",
+        onClick: handleSave,
+        className: "min-h-[48px] w-full rounded-2xl oxmi-brand-gradient text-sm font-bold text-white",
+        children: "Save Lyrics Offline"
+      }
+    )
+  ] }) });
+}
+function SongActionSheet({
+  song,
+  savedInfo,
+  onClose,
+  onAddToPlaylist,
+  onEditLocal,
+  onRemoveFromPlaylist
+}) {
+  const {
+    isLiked,
+    toggleLike,
+    isSaved,
+    saveSong,
+    removeSavedSong,
+    removeLocalSong,
+    playNext,
+    addToQueue,
+    playQueue
+  } = useMusic();
+  const { showToast } = useOxmi();
+  if (!song) return null;
+  const liked = isLiked(song.id);
+  const saved = isSaved(song.id);
+  const badgeText = song.isLocal ? song.isVideo ? "Local Video Audio" : "Local File" : (savedInfo == null ? void 0 : savedInfo.assetKind) === "full_audio" ? `Offline Full · ${formatBytes(savedInfo.fileSizeBytes)}` : (savedInfo == null ? void 0 : savedInfo.assetKind) === "preview_audio" ? `Offline Preview · ${formatBytes(savedInfo.fileSizeBytes)}` : savedInfo ? `Lyrics & Art Offline · ${formatBytes(savedInfo.fileSizeBytes)}` : song.durationSeconds ? DateFormatter.formatSeconds(song.durationSeconds) : "Stream";
+  return /* @__PURE__ */ jsxRuntimeExports.jsx(AndroidSheet, { open: Boolean(song), onClose, title: song.title, subtitle: `${song.artist} · ${badgeText}`, children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      ActionItem,
+      {
+        icon: /* @__PURE__ */ jsxRuntimeExports.jsx(Play, { className: "h-4 w-4" }),
+        label: "Play now",
+        onClick: () => {
+          playQueue([song], 0);
+          onClose();
+        }
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      ActionItem,
+      {
+        icon: /* @__PURE__ */ jsxRuntimeExports.jsx(ListMusic, { className: "h-4 w-4" }),
+        label: "Play next",
+        onClick: () => {
+          playNext(song);
+          showToast("Queued to play next", "info");
+          onClose();
+        }
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      ActionItem,
+      {
+        icon: /* @__PURE__ */ jsxRuntimeExports.jsx(ListPlus, { className: "h-4 w-4" }),
+        label: "Add to queue",
+        onClick: () => {
+          addToQueue(song);
+          showToast("Added to queue", "info");
+          onClose();
+        }
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      ActionItem,
+      {
+        icon: /* @__PURE__ */ jsxRuntimeExports.jsx(Heart, { className: `h-4 w-4 ${liked ? "fill-[#EF4444] text-[#EF4444]" : ""}` }),
+        label: liked ? "Remove from Liked Songs" : "Add to Liked Songs",
+        onClick: () => {
+          toggleLike(song);
+          onClose();
+        }
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      ActionItem,
+      {
+        icon: /* @__PURE__ */ jsxRuntimeExports.jsx(ListPlus, { className: "h-4 w-4 text-[#7C3AED]" }),
+        label: "Add to Offline Playlist",
+        onClick: () => {
+          const target = song;
+          onClose();
+          onAddToPlaylist(target);
+        }
+      }
+    ),
+    !song.isLocal && /* @__PURE__ */ jsxRuntimeExports.jsx(
+      ActionItem,
+      {
+        icon: saved ? /* @__PURE__ */ jsxRuntimeExports.jsx(BookmarkCheck, { className: "h-4 w-4 text-[#22C55E]" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Download, { className: "h-4 w-4 text-[#2563EB] dark:text-[#60A5FA]" }),
+        label: saved ? "Remove offline download" : "Download for offline",
+        danger: saved,
+        onClick: () => {
+          if (saved) {
+            removeSavedSong(song.id);
+            showToast("Removed offline copy", "info");
+          } else {
+            saveSong(song);
+            showToast("Added to download queue", "success");
+          }
+          onClose();
+        }
+      }
+    ),
+    song.isLocal && onEditLocal && /* @__PURE__ */ jsxRuntimeExports.jsx(
+      ActionItem,
+      {
+        icon: /* @__PURE__ */ jsxRuntimeExports.jsx(PenLine, { className: "h-4 w-4 text-[#7C3AED]" }),
+        label: "Edit title, artist & cover",
+        onClick: () => {
+          const target = song;
+          onClose();
+          onEditLocal(target);
+        }
+      }
+    ),
+    onRemoveFromPlaylist && /* @__PURE__ */ jsxRuntimeExports.jsx(
+      ActionItem,
+      {
+        icon: /* @__PURE__ */ jsxRuntimeExports.jsx(Trash2, { className: "h-4 w-4" }),
+        label: "Remove from this playlist",
+        danger: true,
+        onClick: () => {
+          onRemoveFromPlaylist();
+          onClose();
+        }
+      }
+    ),
+    song.isLocal && /* @__PURE__ */ jsxRuntimeExports.jsx(
+      ActionItem,
+      {
+        icon: /* @__PURE__ */ jsxRuntimeExports.jsx(Trash2, { className: "h-4 w-4" }),
+        label: "Delete local file from OXMI",
+        danger: true,
+        onClick: () => {
+          void removeLocalSong(song.id);
+          showToast("Removed local file", "info");
+          onClose();
+        }
+      }
+    )
+  ] }) });
+}
+function ActionItem({
+  icon,
+  label,
+  danger = false,
+  onClick
+}) {
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+    "button",
+    {
+      type: "button",
+      onClick,
+      className: `flex min-h-[48px] w-full items-center gap-3.5 rounded-2xl px-3.5 text-left text-sm font-semibold transition active:bg-slate-100 dark:active:bg-[#1B253D] ${danger ? "text-[#EF4444]" : "text-slate-800 dark:text-[#F8FAFC]"}`,
+      children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 dark:bg-[#151D30]", children: icon }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: label })
+      ]
+    }
+  );
+}
+function limitLabel(mb) {
+  if (mb <= 0) return "Unlimited";
+  if (mb >= 1024) return `${(mb / 1024).toFixed(mb % 1024 === 0 ? 0 : 1)} GB`;
+  return `${mb} MB`;
+}
+function MusicSettingsView({
+  onBack,
+  onOpenDownloads,
+  onOpenStats,
+  onOpenLocalImport
+}) {
+  const {
+    settings,
+    equalizer,
+    savedSongs,
+    localSongs,
+    downloadQueue,
+    storageBreakdown,
+    lastBackupAt,
+    updateSettings,
+    clearSavedSongs,
+    clearLocalSongs,
+    clearAudioCache,
+    clearArtworkCache: clearArtworkCache2,
+    clearLyricsCache,
+    clearOrphanedStorage,
+    exportBackupJson,
+    importBackupJson,
+    saveBackupSnapshot,
+    restoreBackupSnapshot,
+    resetStats
+  } = useMusic();
+  const { showToast } = useOxmi();
+  const [eqOpen, setEqOpen] = reactExports.useState(false);
+  const [confirmAction, setConfirmAction] = reactExports.useState(null);
+  const [restoreMode, setRestoreMode] = reactExports.useState("merge");
+  const importRef = reactExports.useRef(null);
+  const totalUsed = storageBreakdown.downloadsBytes + storageBreakdown.cacheBytes + storageBreakdown.localBytes + storageBreakdown.artworkBytes + storageBreakdown.lyricsBytes;
+  const pctOf = (v2) => totalUsed > 0 ? Math.max(2, v2 / totalUsed * 100) : 0;
+  const activeQueueCount = downloadQueue.filter(
+    (d) => d.state === "queued" || d.state === "running" || d.state === "paused" || d.state === "failed"
+  ).length;
+  const songLimitIdx = Math.max(
+    0,
+    SONG_CACHE_LIMITS_MB.indexOf(settings.maxSongCacheMb)
+  );
+  const artLimitIdx = Math.max(
+    0,
+    ARTWORK_CACHE_LIMITS_MB.indexOf(settings.maxArtworkCacheMb)
+  );
+  const handleExportBackup = async () => {
+    try {
+      const json = await exportBackupJson();
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `oxmi-music-backup-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("Backup exported successfully", "success");
+    } catch {
+      showToast("Failed to export backup", "error");
+    }
+  };
+  const handleImportFile = async (e2) => {
+    var _a2;
+    const file = (_a2 = e2.target.files) == null ? void 0 : _a2[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const res = await importBackupJson(text, restoreMode);
+      showToast(
+        `Restored ${res.playlists} playlists, ${res.likes} likes, ${res.lyrics} lyrics`,
+        "success"
+      );
+    } catch {
+      showToast("Invalid backup JSON file", "error");
+    }
+    e2.target.value = "";
+  };
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex h-full flex-col overflow-y-auto bg-[#F8FAFC] dark:bg-[#070A14]", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("header", { className: "pt-safe sticky top-0 z-20 flex items-center gap-2.5 border-b border-slate-200/80 bg-white/90 px-3 py-3 backdrop-blur-md dark:border-[#24304A]/80 dark:bg-[#0B0F1B]/90", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "button",
+        {
+          type: "button",
+          onClick: onBack,
+          "aria-label": "Back",
+          className: "flex h-10 w-10 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]",
+          children: /* @__PURE__ */ jsxRuntimeExports.jsx(ArrowLeft, { className: "h-5 w-5" })
+        }
+      ),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 flex-1", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("h1", { className: "font-display text-lg font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: "Music & Offline Settings" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[11px] text-slate-500 dark:text-[#94A3B8]", children: "Storage, Downloads, Local Files, EQ & Backup" })
+      ] })
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mx-auto w-full max-w-xl space-y-5 px-4 py-4 pb-32", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { className: "rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#24304A] dark:bg-[#111827]", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2.5", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-9 w-9 items-center justify-center rounded-xl bg-[#7C3AED]/15 text-[#7C3AED]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(HardDrive, { className: "h-5 w-5" }) }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "font-display text-sm font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: "Offline Storage Usage" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "tabular-nums text-xs text-slate-500 dark:text-[#94A3B8]", children: [
+                formatBytes(totalUsed),
+                " stored inside OXMI"
+              ] })
+            ] })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "button",
+            {
+              type: "button",
+              onClick: async () => {
+                const freed = await clearOrphanedStorage();
+                showToast(
+                  freed > 0 ? `Cleaned ${formatBytes(freed)} unused data` : "Storage is already clean",
+                  "info"
+                );
+              },
+              className: "inline-flex min-h-[34px] items-center gap-1.5 rounded-xl bg-slate-100 px-3 text-xs font-bold text-slate-700 active:scale-95 dark:bg-[#1B253D] dark:text-[#CBD5E1]",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(RefreshCw, { className: "h-3.5 w-3.5" }),
+                "Clean"
+              ]
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-4 flex h-3 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-[#1B253D]", children: [
+          storageBreakdown.downloadsBytes > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "div",
+            {
+              className: "h-full bg-[#22C55E]",
+              style: { width: `${pctOf(storageBreakdown.downloadsBytes)}%` }
+            }
+          ),
+          storageBreakdown.localBytes > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "div",
+            {
+              className: "h-full bg-[#7C3AED]",
+              style: { width: `${pctOf(storageBreakdown.localBytes)}%` }
+            }
+          ),
+          storageBreakdown.cacheBytes > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "div",
+            {
+              className: "h-full bg-[#2563EB]",
+              style: { width: `${pctOf(storageBreakdown.cacheBytes)}%` }
+            }
+          ),
+          storageBreakdown.artworkBytes > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "div",
+            {
+              className: "h-full bg-[#F59E0B]",
+              style: { width: `${pctOf(storageBreakdown.artworkBytes)}%` }
+            }
+          ),
+          storageBreakdown.lyricsBytes > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "div",
+            {
+              className: "h-full bg-[#38BDF8]",
+              style: { width: `${pctOf(storageBreakdown.lyricsBytes)}%` }
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-3.5 grid grid-cols-2 gap-2 text-xs", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(LegendItem, { color: "bg-[#22C55E]", label: `Downloads (${savedSongs.length})`, value: formatBytes(storageBreakdown.downloadsBytes) }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(LegendItem, { color: "bg-[#7C3AED]", label: `Local (${localSongs.length})`, value: formatBytes(storageBreakdown.localBytes) }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(LegendItem, { color: "bg-[#2563EB]", label: `Song cache (${storageBreakdown.cacheCount})`, value: formatBytes(storageBreakdown.cacheBytes) }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(LegendItem, { color: "bg-[#F59E0B]", label: `Artwork (${storageBreakdown.artworkCount})`, value: formatBytes(storageBreakdown.artworkBytes) }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(LegendItem, { color: "bg-[#38BDF8]", label: `Lyrics (${storageBreakdown.lyricsCount})`, value: formatBytes(storageBreakdown.lyricsBytes) })
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs(SettingsGroup, { title: "Offline & Downloads", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          ToggleRow,
+          {
+            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(CloudOff, { className: "h-5 w-5 text-[#7C3AED]" }),
+            title: "Offline mode",
+            subtitle: "Only show & play downloaded, cached and local tracks",
+            checked: settings.offlineMode,
+            onChange: (v2) => updateSettings({ offlineMode: v2 })
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          ToggleRow,
+          {
+            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(Wifi, { className: "h-5 w-5 text-[#2563EB] dark:text-[#60A5FA]" }),
+            title: "Download on Wi-Fi only",
+            subtitle: "Pause offline downloads & auto-cache on mobile data",
+            checked: settings.wifiOnlyDownload,
+            onChange: (v2) => updateSettings({ wifiOnlyDownload: v2 })
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          ToggleRow,
+          {
+            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(Heart, { className: "h-5 w-5 text-[#EF4444]" }),
+            title: "Auto-download liked songs",
+            subtitle: "Queue every newly liked track for offline listening",
+            checked: settings.autoDownloadLiked,
+            onChange: (v2) => updateSettings({ autoDownloadLiked: v2 })
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          ToggleRow,
+          {
+            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(Download, { className: "h-5 w-5 text-[#22C55E]" }),
+            title: "Auto-cache played songs",
+            subtitle: "Keep recently streamed tracks cached offline",
+            checked: settings.autoCachePlayed,
+            onChange: (v2) => updateSettings({ autoCachePlayed: v2 })
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          NavRow,
+          {
+            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(ListMusic, { className: "h-5 w-5 text-[#7C3AED]" }),
+            title: "Download queue manager",
+            subtitle: activeQueueCount > 0 ? `${activeQueueCount} pending / active downloads` : "No active downloads",
+            onClick: onOpenDownloads
+          }
+        )
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs(SettingsGroup, { title: "Cache Limits & Cleanup", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-2 p-4", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2.5", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(HardDrive, { className: "h-4.5 w-4.5 text-[#2563EB] dark:text-[#60A5FA]" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]", children: "Max song cache size" })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "tabular-nums text-xs font-extrabold text-[#7C3AED] dark:text-[#60A5FA]", children: limitLabel(settings.maxSongCacheMb) })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "input",
+            {
+              type: "range",
+              min: 0,
+              max: SONG_CACHE_LIMITS_MB.length - 1,
+              step: 1,
+              value: songLimitIdx,
+              onChange: (e2) => updateSettings({ maxSongCacheMb: SONG_CACHE_LIMITS_MB[Number(e2.target.value)] }),
+              className: "oxmi-slider w-full",
+              style: {
+                background: `linear-gradient(to right, #7C3AED ${songLimitIdx / (SONG_CACHE_LIMITS_MB.length - 1) * 100}%, rgba(100,116,139,0.28) ${songLimitIdx / (SONG_CACHE_LIMITS_MB.length - 1) * 100}%)`,
+                height: "4px",
+                borderRadius: "9999px"
+              }
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[11px] text-slate-500 dark:text-[#94A3B8]", children: "Oldest played cache auto-clears first (LRU). Explicit downloads are never removed." })
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-2 p-4", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2.5", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(Image$1, { className: "h-4.5 w-4.5 text-[#F59E0B]" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]", children: "Max artwork cache" })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "tabular-nums text-xs font-extrabold text-[#F59E0B]", children: limitLabel(settings.maxArtworkCacheMb) })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "input",
+            {
+              type: "range",
+              min: 0,
+              max: ARTWORK_CACHE_LIMITS_MB.length - 1,
+              step: 1,
+              value: artLimitIdx,
+              onChange: (e2) => updateSettings({ maxArtworkCacheMb: ARTWORK_CACHE_LIMITS_MB[Number(e2.target.value)] }),
+              className: "oxmi-slider w-full",
+              style: {
+                background: `linear-gradient(to right, #F59E0B ${artLimitIdx / (ARTWORK_CACHE_LIMITS_MB.length - 1) * 100}%, rgba(100,116,139,0.28) ${artLimitIdx / (ARTWORK_CACHE_LIMITS_MB.length - 1) * 100}%)`,
+                height: "4px",
+                borderRadius: "9999px"
+              }
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          ClearRow,
+          {
+            label: `Clear song cache (${formatBytes(storageBreakdown.cacheBytes)})`,
+            disabled: storageBreakdown.cacheCount === 0,
+            onClick: () => setConfirmAction("cache")
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          ClearRow,
+          {
+            label: `Clear artwork cache (${formatBytes(storageBreakdown.artworkBytes)})`,
+            disabled: storageBreakdown.artworkCount === 0,
+            onClick: () => setConfirmAction("artwork")
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          ClearRow,
+          {
+            label: `Clear offline lyrics cache (${storageBreakdown.lyricsCount})`,
+            disabled: storageBreakdown.lyricsCount === 0,
+            onClick: () => setConfirmAction("lyrics")
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          ClearRow,
+          {
+            label: `Clear all downloads (${savedSongs.length})`,
+            disabled: savedSongs.length === 0,
+            onClick: () => setConfirmAction("downloads")
+          }
+        )
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs(SettingsGroup, { title: "Local Files", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          ToggleRow,
+          {
+            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(Video, { className: "h-5 w-5 text-[#7C3AED]" }),
+            title: "Include videos as audio",
+            subtitle: "Allow importing MP4/WebM/MKV music videos from phone",
+            checked: settings.includeLocalVideos,
+            onChange: (v2) => updateSettings({ includeLocalVideos: v2 })
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-3 p-4", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(FolderOpen, { className: "h-5 w-5 text-[#7C3AED]" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]", children: "Default offline sort" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-slate-500 dark:text-[#94A3B8]", children: "Applied to Downloads & Local Files" })
+            ] })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "select",
+            {
+              value: settings.defaultOfflineSort,
+              onChange: (e2) => updateSettings({ defaultOfflineSort: e2.target.value }),
+              className: "rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-800 dark:border-[#24304A] dark:bg-[#0B0F1B] dark:text-[#F8FAFC]",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "recent", children: "Recent" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "title", children: "Title" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "artist", children: "Artist" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "duration", children: "Duration" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "size", children: "File Size" })
+              ]
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          NavRow,
+          {
+            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(FileUp, { className: "h-5 w-5 text-[#22C55E]" }),
+            title: "Import songs from device storage",
+            subtitle: `${localSongs.length} local files saved inside OXMI`,
+            onClick: onOpenLocalImport
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          ClearRow,
+          {
+            label: `Remove all local files (${localSongs.length})`,
+            disabled: localSongs.length === 0,
+            onClick: () => setConfirmAction("local")
+          }
+        )
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs(SettingsGroup, { title: "Playback & Audio", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          NavRow,
+          {
+            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(SlidersVertical, { className: "h-5 w-5 text-[#7C3AED]" }),
+            title: "Equalizer, Tempo & Skip Silence",
+            subtitle: `${equalizer.enabled ? "EQ On" : "EQ Off"} · Speed ${settings.playbackSpeed}x${settings.skipSilence ? " · Skip silence" : ""}`,
+            onClick: () => setEqOpen(true)
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-3 p-4", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(Gauge, { className: "h-5 w-5 text-[#2563EB] dark:text-[#60A5FA]" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]", children: "Audio quality" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-slate-500 dark:text-[#94A3B8]", children: "Streaming & download preference" })
+            ] })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "select",
+            {
+              value: settings.audioQuality,
+              onChange: (e2) => updateSettings({ audioQuality: e2.target.value }),
+              className: "rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-800 dark:border-[#24304A] dark:bg-[#0B0F1B] dark:text-[#F8FAFC]",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "auto", children: "Auto" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "high", children: "High" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "low", children: "Low" })
+              ]
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          ToggleRow,
+          {
+            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(Sparkles, { className: "h-5 w-5 text-[#7C3AED]" }),
+            title: "Automatic radio suggestions",
+            subtitle: "Keep playing similar tracks when queue ends",
+            checked: settings.autoRadio,
+            onChange: (v2) => updateSettings({ autoRadio: v2 })
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          ToggleRow,
+          {
+            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(MicVocal, { className: "h-5 w-5 text-[#7C3AED]" }),
+            title: "Auto-cache lyrics offline",
+            subtitle: "Store synced lyrics on device for offline view",
+            checked: settings.autoCacheLyrics,
+            onChange: (v2) => updateSettings({ autoCacheLyrics: v2 })
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-3 p-4", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(Moon, { className: "h-5 w-5 text-[#7C3AED]" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]", children: "Default sleep timer" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-slate-500 dark:text-[#94A3B8]", children: "Preset duration for sleep timer" })
+            ] })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "select",
+            {
+              value: settings.sleepMinutes,
+              onChange: (e2) => updateSettings({ sleepMinutes: Number(e2.target.value) }),
+              className: "rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-800 dark:border-[#24304A] dark:bg-[#0B0F1B] dark:text-[#F8FAFC]",
+              children: [15, 30, 45, 60].map((m) => /* @__PURE__ */ jsxRuntimeExports.jsxs("option", { value: m, children: [
+                m,
+                " min"
+              ] }, m))
+            }
+          )
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs(SettingsGroup, { title: "Backup, Restore & Stats", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-3 p-4", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-bold text-slate-600 dark:text-[#CBD5E1]", children: "Restore mode" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-[#0B0F1B]", children: ["merge", "replace"].map((m) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "button",
+              {
+                type: "button",
+                onClick: () => setRestoreMode(m),
+                className: `rounded-lg px-3 py-1 text-xs font-bold capitalize transition ${restoreMode === m ? "oxmi-brand-gradient text-white" : "text-slate-600 dark:text-[#94A3B8]"}`,
+                children: m
+              },
+              m
+            )) })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid grid-cols-2 gap-2", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "button",
+              {
+                type: "button",
+                onClick: handleExportBackup,
+                className: "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-800 active:scale-95 dark:border-[#24304A] dark:bg-[#1B253D] dark:text-[#F8FAFC]",
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(FileDown, { className: "h-4 w-4 text-[#22C55E]" }),
+                  "Export JSON"
+                ]
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "button",
+              {
+                type: "button",
+                onClick: () => {
+                  var _a2;
+                  return (_a2 = importRef.current) == null ? void 0 : _a2.click();
+                },
+                className: "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-800 active:scale-95 dark:border-[#24304A] dark:bg-[#1B253D] dark:text-[#F8FAFC]",
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(FileUp, { className: "h-4 w-4 text-[#2563EB] dark:text-[#60A5FA]" }),
+                  "Import JSON"
+                ]
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "input",
+              {
+                ref: importRef,
+                type: "file",
+                accept: "application/json,.json",
+                className: "hidden",
+                onChange: handleImportFile
+              }
+            )
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid grid-cols-2 gap-2", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "button",
+              {
+                type: "button",
+                onClick: async () => {
+                  await saveBackupSnapshot();
+                  showToast("Local snapshot saved", "success");
+                },
+                className: "inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#7C3AED]/12 text-xs font-bold text-[#7C3AED] dark:text-[#A78BFA]",
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(History, { className: "h-3.5 w-3.5" }),
+                  "Save Snapshot"
+                ]
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "button",
+              {
+                type: "button",
+                onClick: async () => {
+                  const res = await restoreBackupSnapshot();
+                  if (!res) showToast("No local snapshot found", "info");
+                  else showToast(`Restored ${res.playlists} playlists & ${res.likes} likes`, "success");
+                },
+                className: "inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 dark:bg-[#1B253D] dark:text-[#CBD5E1]",
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(RefreshCw, { className: "h-3.5 w-3.5" }),
+                  "Restore Snapshot"
+                ]
+              }
+            )
+          ] }),
+          lastBackupAt && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-[11px] text-slate-500 dark:text-[#94A3B8]", children: [
+            "Last backup: ",
+            new Date(lastBackupAt).toLocaleString()
+          ] })
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          NavRow,
+          {
+            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(ChartColumn, { className: "h-5 w-5 text-[#22C55E]" }),
+            title: "Listening stats (offline)",
+            subtitle: "View top tracks, artists & play time",
+            onClick: onOpenStats
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          ClearRow,
+          {
+            label: "Reset listening stats",
+            disabled: false,
+            onClick: () => setConfirmAction("stats")
+          }
+        )
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "px-1 text-center text-[11px] leading-relaxed text-slate-500 dark:text-[#64748B]", children: "All downloads, cached audio, local files, playlists, lyrics, EQ presets and stats are stored privately inside OXMI CHAT on your device." })
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(EqualizerSpeedSheet, { open: eqOpen, onClose: () => setEqOpen(false) }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      ConfirmSheet,
+      {
+        open: confirmAction !== null,
+        title: confirmAction === "downloads" ? "Clear all downloads?" : confirmAction === "cache" ? "Clear song cache?" : confirmAction === "artwork" ? "Clear artwork cache?" : confirmAction === "lyrics" ? "Clear offline lyrics?" : confirmAction === "local" ? "Remove all local files?" : "Reset listening stats?",
+        message: confirmAction === "downloads" ? "All explicitly downloaded offline songs will be deleted from OXMI storage." : confirmAction === "cache" ? "Temporarily cached streams will be cleared. Your downloads and local files stay safe." : confirmAction === "artwork" ? "Cached album covers will be cleared and re-fetched when online." : confirmAction === "lyrics" ? "Saved offline lyrics (including custom edits) will be cleared." : confirmAction === "local" ? "Imported local files will be removed from OXMI (your original phone files are never deleted)." : "Your total play count and listening time history will be reset.",
+        confirmLabel: "Clear",
+        danger: true,
+        onClose: () => setConfirmAction(null),
+        onConfirm: () => {
+          if (confirmAction === "downloads") {
+            void clearSavedSongs();
+            showToast("Cleared all downloads", "info");
+          } else if (confirmAction === "cache") {
+            void clearAudioCache();
+            showToast("Song cache cleared", "info");
+          } else if (confirmAction === "artwork") {
+            void clearArtworkCache2();
+            showToast("Artwork cache cleared", "info");
+          } else if (confirmAction === "lyrics") {
+            void clearLyricsCache();
+            showToast("Offline lyrics cleared", "info");
+          } else if (confirmAction === "local") {
+            void clearLocalSongs();
+            showToast("Local files removed from OXMI", "info");
+          } else if (confirmAction === "stats") {
+            resetStats();
+            showToast("Listening stats reset", "info");
+          }
+        }
+      }
+    )
+  ] });
+}
+function SettingsGroup({ title, children }) {
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "mb-2 px-1 text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]", children: title }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "divide-y divide-slate-100 overflow-hidden rounded-3xl border border-slate-200 bg-white dark:divide-[#1E2942] dark:border-[#24304A] dark:bg-[#111827]", children })
+  ] });
+}
+function LegendItem({ color, label, value }) {
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-2.5 py-1.5 dark:bg-[#151D30]", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "flex min-w-0 items-center gap-1.5", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: `h-2.5 w-2.5 shrink-0 rounded-full ${color}` }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "truncate text-slate-600 dark:text-[#CBD5E1]", children: label })
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "shrink-0 tabular-nums font-bold text-slate-900 dark:text-[#F8FAFC]", children: value })
+  ] });
+}
+function NavRow({
+  icon,
+  title,
+  subtitle,
+  onClick
+}) {
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+    "button",
+    {
+      type: "button",
+      onClick,
+      className: "flex min-h-[58px] w-full items-center justify-between gap-3 p-4 text-left transition active:bg-slate-50 dark:active:bg-[#151D30]",
+      children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex min-w-0 items-center gap-3", children: [
+          icon,
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]", children: title }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-xs text-slate-500 dark:text-[#94A3B8]", children: subtitle })
+          ] })
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(ArrowLeft, { className: "h-4 w-4 shrink-0 rotate-180 text-slate-400" })
+      ]
+    }
+  );
+}
+function ClearRow({
+  label,
+  disabled,
+  onClick
+}) {
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+    "button",
+    {
+      type: "button",
+      disabled,
+      onClick,
+      className: "flex min-h-[48px] w-full items-center gap-3 px-4 text-left text-sm font-semibold text-[#EF4444] transition active:bg-red-500/5 disabled:opacity-40",
+      children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(Trash2, { className: "h-4.5 w-4.5" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: label })
+      ]
+    }
+  );
+}
+function ToggleRow({
+  icon,
+  title,
+  subtitle,
+  checked,
+  onChange
+}) {
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+    "button",
+    {
+      type: "button",
+      onClick: () => onChange(!checked),
+      className: "flex min-h-[58px] w-full items-center justify-between gap-3 p-4 text-left",
+      children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex min-w-0 items-center gap-3", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "shrink-0", children: icon }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]", children: title }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-xs text-slate-500 dark:text-[#94A3B8]", children: subtitle })
+          ] })
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "span",
+          {
+            className: `relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? "bg-[#7C3AED]" : "bg-slate-300 dark:bg-[#24304A]"}`,
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "span",
+              {
+                className: `mt-0.5 inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${checked ? "translate-x-5.5" : "translate-x-0.5"}`
+              }
+            )
+          }
+        )
+      ]
+    }
+  );
+}
+function sortSongs(songs, mode, sizeMap) {
+  const list = [...songs];
+  switch (mode) {
+    case "title":
+      return list.sort((a, b2) => a.title.localeCompare(b2.title));
+    case "artist":
+      return list.sort((a, b2) => a.artist.localeCompare(b2.artist));
+    case "duration":
+      return list.sort((a, b2) => (b2.durationSeconds ?? 0) - (a.durationSeconds ?? 0));
+    case "size":
+      return list.sort(
+        (a, b2) => ((sizeMap == null ? void 0 : sizeMap.get(b2.id)) ?? b2.fileSizeBytes ?? 0) - ((sizeMap == null ? void 0 : sizeMap.get(a.id)) ?? a.fileSizeBytes ?? 0)
+      );
+    case "recent":
+    default:
+      return list;
+  }
+}
 function MusicScreen() {
   const {
     currentSong,
     isPlaying,
+    isOnline,
+    effectiveOffline,
     savedSongs,
+    localSongs,
     likedSongs,
     recentSongs,
+    playlists,
+    downloadQueue,
+    storageBreakdown,
+    stats,
+    equalizer,
+    settings,
     isSaved,
-    playQueue
+    getSavedSong,
+    playQueue,
+    saveSong,
+    enqueueManyDownloads,
+    pauseDownload,
+    resumeDownload,
+    retryDownload,
+    removeFromDownloadQueue,
+    pauseAllDownloads,
+    resumeAllDownloads,
+    retryFailedDownloads,
+    clearCompletedDownloads,
+    importLocalFiles,
+    createPlaylist,
+    renamePlaylist,
+    deletePlaylist,
+    removeSongFromPlaylist,
+    togglePinPlaylist,
+    downloadPlaylist,
+    updateSettings
   } = useMusic();
+  const { showToast } = useOxmi();
+  const [tab, setTab] = reactExports.useState(() => effectiveOffline ? "downloads" : "discover");
   const [query2, setQuery] = reactExports.useState("");
   const [submittedQuery, setSubmittedQuery] = reactExports.useState("");
   const [suggestions, setSuggestions] = reactExports.useState([]);
@@ -63362,8 +66724,25 @@ function MusicScreen() {
   const [sections, setSections] = reactExports.useState([]);
   const [loadingHome, setLoadingHome] = reactExports.useState(true);
   const [settingsOpen, setSettingsOpen] = reactExports.useState(false);
+  const [sortMode, setSortMode] = reactExports.useState(settings.defaultOfflineSort);
+  const [activePlaylistId, setActivePlaylistId] = reactExports.useState(null);
+  const [newPlaylistOpen, setNewPlaylistOpen] = reactExports.useState(false);
+  const [newPlaylistName, setNewPlaylistName] = reactExports.useState("");
+  const [renameTarget, setRenameTarget] = reactExports.useState(null);
+  const [renameText, setRenameText] = reactExports.useState("");
+  const [deletePlaylistTarget, setDeletePlaylistTarget] = reactExports.useState(null);
+  const [eqOpen, setEqOpen] = reactExports.useState(false);
+  const [actionSong, setActionSong] = reactExports.useState(null);
+  const [playlistPickSong, setPlaylistPickSong] = reactExports.useState(null);
+  const [editLocalSong, setEditLocalSong] = reactExports.useState(null);
+  const localInputRef = reactExports.useRef(null);
   reactExports.useEffect(() => {
+    if (effectiveOffline) {
+      setLoadingHome(false);
+      return;
+    }
     let active = true;
+    setLoadingHome(true);
     fetchHomeMusicSections().then((res) => {
       if (active) {
         setSections(res);
@@ -63375,9 +66754,9 @@ function MusicScreen() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [effectiveOffline]);
   reactExports.useEffect(() => {
-    if (!query2.trim() || submittedQuery) {
+    if (effectiveOffline || !query2.trim() || submittedQuery) {
       setSuggestions([]);
       return;
     }
@@ -63385,13 +66764,54 @@ function MusicScreen() {
       fetchMusicSuggestions(query2).then(setSuggestions);
     }, 320);
     return () => window.clearTimeout(timer);
-  }, [query2, submittedQuery]);
+  }, [query2, submittedQuery, effectiveOffline]);
+  const savedSizeMap = reactExports.useMemo(() => {
+    const map2 = /* @__PURE__ */ new Map();
+    for (const s of savedSongs) map2.set(s.song.id, s.fileSizeBytes);
+    return map2;
+  }, [savedSongs]);
+  const pendingQueue = reactExports.useMemo(
+    () => downloadQueue.filter((d) => d.state !== "completed"),
+    [downloadQueue]
+  );
+  const runningItem = downloadQueue.find((d) => d.state === "running");
+  const failedCount = downloadQueue.filter((d) => d.state === "failed").length;
+  const pausedCount = downloadQueue.filter((d) => d.state === "paused").length;
+  const activePlaylist = playlists.find((p2) => p2.id === activePlaylistId) ?? null;
+  const pinnedPlaylists = reactExports.useMemo(
+    () => playlists.filter((p2) => p2.pinned),
+    [playlists]
+  );
+  const offlineSearchMatches = reactExports.useMemo(() => {
+    const q = query2.trim().toLowerCase();
+    if (!q) return [];
+    const seen = /* @__PURE__ */ new Set();
+    const out = [];
+    const pools = [
+      ...savedSongs.map((s) => s.song),
+      ...localSongs,
+      ...likedSongs,
+      ...playlists.flatMap((p2) => p2.songs)
+    ];
+    for (const s of pools) {
+      if (seen.has(s.id)) continue;
+      if (s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q) || (s.album ?? "").toLowerCase().includes(q)) {
+        seen.add(s.id);
+        out.push(s);
+      }
+    }
+    return out;
+  }, [query2, savedSongs, localSongs, likedSongs, playlists]);
   const runSearch = async (term) => {
     const q = term.trim();
     if (!q) return;
     setQuery(q);
     setSubmittedQuery(q);
     setSuggestions([]);
+    if (effectiveOffline) {
+      setSearchResults(offlineSearchMatches);
+      return;
+    }
     setSearching(true);
     try {
       const songs = await searchMusicSongs(q, 20);
@@ -63400,32 +66820,137 @@ function MusicScreen() {
       setSearching(false);
     }
   };
+  const handleImportPicked = async (e2) => {
+    const files = e2.target.files;
+    if (!files || files.length === 0) return;
+    const count = await importLocalFiles(files);
+    if (count > 0) {
+      showToast(`Imported ${count} offline ${count === 1 ? "file" : "files"}`, "success");
+      setTab("local");
+    } else {
+      showToast(
+        settings.includeLocalVideos ? "No supported audio/video files found" : "No supported audio files found (enable video in settings)",
+        "info"
+      );
+    }
+    e2.target.value = "";
+  };
+  const triggerLocalImport = () => {
+    var _a2;
+    return (_a2 = localInputRef.current) == null ? void 0 : _a2.click();
+  };
   if (settingsOpen) {
-    return /* @__PURE__ */ jsxRuntimeExports.jsx(MusicSettingsView, { onBack: () => setSettingsOpen(false) });
-  }
-  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex h-full flex-col overflow-y-auto bg-[#F8FAFC] dark:bg-[#070A14]", children: [
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("header", { className: "sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/80 bg-white/85 px-4 py-3 backdrop-blur-md dark:border-[#24304A]/80 dark:bg-[#070A14]/85 md:px-6", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsx("h1", { className: "font-display text-lg font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: "OXMI Music" }),
+    return /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
       /* @__PURE__ */ jsxRuntimeExports.jsx(
-        "button",
+        "input",
         {
-          type: "button",
-          onClick: () => setSettingsOpen(true),
-          title: "Music settings",
-          "aria-label": "Music settings",
-          className: "flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]",
-          children: /* @__PURE__ */ jsxRuntimeExports.jsx(Settings, { className: "h-5 w-5" })
+          ref: localInputRef,
+          type: "file",
+          multiple: true,
+          accept: settings.includeLocalVideos ? "audio/*,video/*" : "audio/*",
+          className: "hidden",
+          onChange: handleImportPicked
+        }
+      ),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        MusicSettingsView,
+        {
+          onBack: () => setSettingsOpen(false),
+          onOpenDownloads: () => {
+            setSettingsOpen(false);
+            setTab("downloads");
+          },
+          onOpenStats: () => {
+            setSettingsOpen(false);
+            setTab("stats");
+          },
+          onOpenLocalImport: triggerLocalImport
         }
       )
-    ] }),
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mx-auto w-full max-w-5xl space-y-6 px-4 py-4 pb-40 md:px-6 md:pb-28", children: [
+    ] });
+  }
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex h-full flex-col overflow-y-auto bg-[#F8FAFC] dark:bg-[#070A14]", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      "input",
+      {
+        ref: localInputRef,
+        type: "file",
+        multiple: true,
+        accept: settings.includeLocalVideos ? "audio/*,video/*" : "audio/*",
+        className: "hidden",
+        onChange: handleImportPicked
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("header", { className: "pt-safe sticky top-0 z-30 border-b border-slate-200/80 bg-white/92 px-3.5 py-2.5 backdrop-blur-md dark:border-[#24304A]/80 dark:bg-[#070A14]/92", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-2", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("h1", { className: "truncate font-display text-[19px] font-extrabold leading-tight text-slate-900 dark:text-[#F8FAFC]", children: "OXMI Music" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-[#94A3B8]", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "span",
+            {
+              className: `inline-block h-1.5 w-1.5 rounded-full ${effectiveOffline ? "bg-amber-500" : "bg-[#22C55E]"}`
+            }
+          ),
+          effectiveOffline ? settings.offlineMode ? "Offline Mode ON" : "No internet · Offline Library" : `${savedSongs.length + localSongs.length} offline tracks ready`
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex shrink-0 items-center gap-1.5", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "button",
+          {
+            type: "button",
+            onClick: () => {
+              const next = !settings.offlineMode;
+              updateSettings({ offlineMode: next });
+              if (next && tab === "discover") setTab("downloads");
+              showToast(next ? "Offline mode enabled" : "Back online mode", "info");
+            },
+            "aria-label": "Toggle offline mode",
+            className: `inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-2.5 text-[11px] font-bold transition active:scale-95 ${settings.offlineMode ? "bg-amber-500/20 text-amber-700 ring-1 ring-amber-500/40 dark:text-amber-300" : "bg-slate-100 text-slate-600 dark:bg-[#151D30] dark:text-[#CBD5E1]"}`,
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(CloudOff, { className: "h-3.5 w-3.5" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "Offline" })
+            ]
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => setEqOpen(true),
+            "aria-label": "Equalizer and speed",
+            className: `relative flex h-9 w-9 items-center justify-center rounded-xl transition active:scale-95 ${equalizer.enabled || settings.playbackSpeed !== 1 ? "bg-[#7C3AED]/15 text-[#7C3AED] dark:text-[#A78BFA]" : "text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]"}`,
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(SlidersVertical, { className: "h-4.5 w-4.5" })
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "button",
+          {
+            type: "button",
+            onClick: () => setSettingsOpen(true),
+            "aria-label": "Music settings",
+            className: "relative flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 active:scale-95 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(Settings, { className: "h-5 w-5" }),
+              (pendingQueue.length > 0 || failedCount > 0) && /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "span",
+                {
+                  className: `absolute right-1.5 top-1.5 h-2 w-2 rounded-full ${failedCount > 0 ? "bg-[#EF4444]" : "bg-[#22C55E] animate-pulse"}`
+                }
+              )
+            ]
+          }
+        )
+      ] })
+    ] }) }),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mx-auto w-full max-w-3xl space-y-4 px-3.5 py-3.5 pb-40 md:px-5 md:pb-28", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "relative", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsxs(
           "form",
           {
             onSubmit: (e2) => {
               e2.preventDefault();
-              runSearch(query2);
+              void runSearch(query2);
             },
             className: "relative",
             children: [
@@ -63439,8 +66964,8 @@ function MusicScreen() {
                     setQuery(e2.target.value);
                     if (submittedQuery) setSubmittedQuery("");
                   },
-                  placeholder: "Search song, artist or album...",
-                  className: "w-full rounded-2xl border border-slate-200 bg-white py-3 pl-10 pr-10 text-sm text-slate-900 outline-none transition focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
+                  placeholder: effectiveOffline ? "Search downloaded, local & playlists..." : "Search song, artist or album...",
+                  className: "min-h-[46px] w-full rounded-2xl border border-slate-200 bg-white pl-10 pr-10 text-sm text-slate-900 outline-none transition focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
                 }
               ),
               (query2 || submittedQuery) && /* @__PURE__ */ jsxRuntimeExports.jsx(
@@ -63454,19 +66979,19 @@ function MusicScreen() {
                     setSearchResults([]);
                   },
                   "aria-label": "Clear search",
-                  className: "absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white",
+                  className: "absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1B253D]",
                   children: /* @__PURE__ */ jsxRuntimeExports.jsx(X$1, { className: "h-4 w-4" })
                 }
               )
             ]
           }
         ),
-        suggestions.length > 0 && !submittedQuery && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "absolute left-0 right-0 top-full z-20 mt-1.5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-[#24304A] dark:bg-[#111827]", children: suggestions.map((s) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        suggestions.length > 0 && !submittedQuery && !effectiveOffline && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "absolute left-0 right-0 top-full z-20 mt-1.5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-[#24304A] dark:bg-[#111827]", children: suggestions.map((s) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
           "button",
           {
             type: "button",
-            onClick: () => runSearch(s),
-            className: "flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]",
+            onClick: () => void runSearch(s),
+            className: "flex min-h-[44px] w-full items-center gap-3 px-4 text-left text-sm text-slate-700 hover:bg-slate-50 dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]",
             children: [
               /* @__PURE__ */ jsxRuntimeExports.jsx(Search, { className: "h-3.5 w-3.5 text-slate-400" }),
               /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "truncate", children: s })
@@ -63475,180 +67000,1302 @@ function MusicScreen() {
           s
         )) })
       ] }),
+      !isOnline && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs font-medium text-amber-800 dark:text-amber-200", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(WifiOff, { className: "h-4 w-4 shrink-0" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "No internet connection — showing your offline downloads, cached songs & local files." })
+      ] }),
       submittedQuery ? /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { className: "space-y-3", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("h2", { className: "font-display text-base font-bold text-slate-900 dark:text-[#F8FAFC]", children: [
-          "Results for “",
-          submittedQuery,
-          "”"
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "font-display text-sm font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: effectiveOffline ? "Offline matches" : `Results for “${submittedQuery}”` }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              type: "button",
+              onClick: () => {
+                setQuery("");
+                setSubmittedQuery("");
+                setSearchResults([]);
+              },
+              className: "text-xs font-bold text-[#7C3AED] dark:text-[#60A5FA]",
+              children: "Clear"
+            }
+          )
         ] }),
-        searching ? /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex justify-center py-12", children: /* @__PURE__ */ jsxRuntimeExports.jsx(LoaderCircle, { className: "h-6 w-6 animate-spin text-[#7C3AED]" }) }) : searchResults.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "py-10 text-center text-sm text-slate-500 dark:text-[#94A3B8]", children: "No matching tracks found. Try another search." }) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#151D30]", children: searchResults.map((song, idx) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+        searching ? /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex justify-center py-12", children: /* @__PURE__ */ jsxRuntimeExports.jsx(LoaderCircle, { className: "h-6 w-6 animate-spin text-[#7C3AED]" }) }) : (effectiveOffline ? offlineSearchMatches : searchResults).length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+          EmptyOfflineCard,
+          {
+            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(Search, { className: "h-6 w-6 text-[#64748B]" }),
+            title: "No matching tracks",
+            subtitle: effectiveOffline ? "Try searching another word or turn off Offline Mode." : "Try searching a different song title or artist."
+          }
+        ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#111827]", children: (effectiveOffline ? offlineSearchMatches : searchResults).map((song, idx, arr) => /* @__PURE__ */ jsxRuntimeExports.jsx(
           SongRow,
           {
             song,
             active: (currentSong == null ? void 0 : currentSong.id) === song.id,
             playing: (currentSong == null ? void 0 : currentSong.id) === song.id && isPlaying,
-            saved: isSaved(song.id),
+            savedInfo: getSavedSong(song.id),
             bordered: idx > 0,
-            onPlay: () => playQueue(searchResults, idx)
+            onPlay: () => playQueue(arr, idx),
+            onDownload: song.isLocal || isSaved(song.id) ? void 0 : () => {
+              saveSong(song);
+              showToast("Added to download queue", "success");
+            },
+            onMore: () => setActionSong({ song })
           },
           song.id
         )) })
       ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
-        savedSongs.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx(
-          SongListSection,
-          {
-            title: "Saved in OXMI",
-            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(BookmarkCheck, { className: "h-4 w-4 text-[#22C55E]" }),
-            songs: savedSongs.map((s) => s.song),
-            currentSongId: currentSong == null ? void 0 : currentSong.id,
-            isPlaying,
-            isSaved,
-            onPlay: playQueue
-          }
-        ),
-        recentSongs.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx(
-          SongListSection,
-          {
-            title: "Recently played",
-            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(History, { className: "h-4 w-4 text-[#7C3AED]" }),
-            songs: recentSongs.slice(0, 6),
-            currentSongId: currentSong == null ? void 0 : currentSong.id,
-            isPlaying,
-            isSaved,
-            onPlay: playQueue
-          }
-        ),
-        likedSongs.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx(
-          SongListSection,
-          {
-            title: "Liked songs",
-            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(Heart, { className: "h-4 w-4 text-[#EF4444]" }),
-            songs: likedSongs.slice(0, 8),
-            currentSongId: currentSong == null ? void 0 : currentSong.id,
-            isPlaying,
-            isSaved,
-            onPlay: playQueue
-          }
-        ),
-        loadingHome ? /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex justify-center py-14", children: /* @__PURE__ */ jsxRuntimeExports.jsx(LoaderCircle, { className: "h-7 w-7 animate-spin text-[#7C3AED]" }) }) : sections.map((section) => /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "mb-3 px-0.5 font-display text-base font-bold text-slate-900 dark:text-[#F8FAFC]", children: section.title }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex gap-3.5 overflow-x-auto pb-2", children: section.songs.map((song, idx) => {
-            const active = (currentSong == null ? void 0 : currentSong.id) === song.id;
-            return /* @__PURE__ */ jsxRuntimeExports.jsxs(
-              "button",
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { "aria-label": "Most used offline features", className: "space-y-2.5", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between px-0.5", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]", children: "Quick Access" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "tabular-nums text-[11px] font-semibold text-slate-500 dark:text-[#94A3B8]", children: [
+              formatBytes(
+                storageBreakdown.downloadsBytes + storageBreakdown.localBytes + storageBreakdown.cacheBytes
+              ),
+              " ",
+              "used"
+            ] })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid grid-cols-2 gap-2.5", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "div",
               {
-                type: "button",
-                onClick: () => playQueue(section.songs, idx),
-                className: "group w-36 shrink-0 text-left sm:w-40",
+                onClick: () => {
+                  setActivePlaylistId(null);
+                  setTab("downloads");
+                },
+                role: "button",
+                tabIndex: 0,
+                onKeyDown: (e2) => e2.key === "Enter" && setTab("downloads"),
+                className: `relative flex min-h-[76px] cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border p-3 transition active:scale-[0.98] ${tab === "downloads" ? "border-[#22C55E]/60 bg-[#22C55E]/12" : "border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#111827]"}`,
                 children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "relative aspect-square overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-[#24304A] dark:bg-[#1B253D]", children: [
-                    song.thumbnailUrl ? /* @__PURE__ */ jsxRuntimeExports.jsx(
-                      "img",
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "flex h-8 w-8 items-center justify-center rounded-xl bg-[#22C55E]/15 text-[#22C55E]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Download, { className: "h-4 w-4" }) }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "tabular-nums text-xs font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: savedSongs.length })
+                  ] }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-1.5", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: "Downloads" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-[10.5px] text-slate-500 dark:text-[#94A3B8]", children: runningItem ? `Downloading ${runningItem.progress}%` : pendingQueue.length > 0 ? `${pendingQueue.length} in queue` : formatBytes(storageBreakdown.downloadsBytes) })
+                  ] }),
+                  runningItem && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "absolute bottom-0 left-0 right-0 h-1 bg-[#22C55E]/20", children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+                    "div",
+                    {
+                      className: "h-full bg-[#22C55E] transition-all",
+                      style: { width: `${runningItem.progress}%` }
+                    }
+                  ) })
+                ]
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "div",
+              {
+                onClick: () => {
+                  setActivePlaylistId(null);
+                  setTab("local");
+                },
+                role: "button",
+                tabIndex: 0,
+                onKeyDown: (e2) => e2.key === "Enter" && setTab("local"),
+                className: `flex min-h-[76px] cursor-pointer flex-col justify-between rounded-2xl border p-3 transition active:scale-[0.98] ${tab === "local" ? "border-[#7C3AED]/60 bg-[#7C3AED]/12" : "border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#111827]"}`,
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "flex h-8 w-8 items-center justify-center rounded-xl bg-[#7C3AED]/15 text-[#7C3AED]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(FolderOpen, { className: "h-4 w-4" }) }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                      "button",
                       {
-                        src: song.thumbnailUrl,
-                        alt: song.title,
-                        className: "h-full w-full object-cover transition duration-300 group-hover:scale-105",
-                        referrerPolicy: "no-referrer"
-                      }
-                    ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center bg-gradient-to-br from-[#7C3AED]/30 to-[#2563EB]/30 text-[#60A5FA]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-10 w-10" }) }),
-                    /* @__PURE__ */ jsxRuntimeExports.jsx(
-                      "span",
-                      {
-                        className: `absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full oxmi-brand-gradient text-white shadow-lg transition ${active ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`,
-                        children: active && isPlaying ? /* @__PURE__ */ jsxRuntimeExports.jsx(Pause, { className: "h-4 w-4" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Play, { className: "ml-0.5 h-4 w-4" })
+                        type: "button",
+                        onClick: (e2) => {
+                          e2.stopPropagation();
+                          triggerLocalImport();
+                        },
+                        className: "inline-flex h-7 items-center gap-1 rounded-lg bg-[#7C3AED] px-2 text-[10.5px] font-bold text-white active:scale-95",
+                        children: [
+                          /* @__PURE__ */ jsxRuntimeExports.jsx(Plus, { className: "h-3 w-3" }),
+                          "Add"
+                        ]
                       }
                     )
                   ] }),
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(
-                    "p",
-                    {
-                      className: `mt-2 truncate text-[13.5px] font-semibold ${active ? "text-[#2563EB] dark:text-[#60A5FA]" : "text-slate-900 dark:text-[#F8FAFC]"}`,
-                      children: song.title
-                    }
-                  ),
-                  /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-xs text-slate-500 dark:text-[#94A3B8]", children: song.artist })
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-1.5", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: "Local Files" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "truncate text-[10.5px] text-slate-500 dark:text-[#94A3B8]", children: [
+                      localSongs.length,
+                      " files · ",
+                      formatBytes(storageBreakdown.localBytes)
+                    ] })
+                  ] })
+                ]
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "div",
+              {
+                onClick: () => {
+                  setActivePlaylistId(null);
+                  setTab("liked");
+                },
+                role: "button",
+                tabIndex: 0,
+                onKeyDown: (e2) => e2.key === "Enter" && setTab("liked"),
+                className: `flex min-h-[76px] cursor-pointer flex-col justify-between rounded-2xl border p-3 transition active:scale-[0.98] ${tab === "liked" ? "border-[#EF4444]/60 bg-[#EF4444]/10" : "border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#111827]"}`,
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "flex h-8 w-8 items-center justify-center rounded-xl bg-[#EF4444]/15 text-[#EF4444]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Heart, { className: "h-4 w-4 fill-[#EF4444]" }) }),
+                    likedSongs.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx(
+                      "button",
+                      {
+                        type: "button",
+                        onClick: (e2) => {
+                          e2.stopPropagation();
+                          playQueue(likedSongs, 0);
+                        },
+                        "aria-label": "Play liked songs",
+                        className: "flex h-7 w-7 items-center justify-center rounded-full bg-[#EF4444] text-white active:scale-95",
+                        children: /* @__PURE__ */ jsxRuntimeExports.jsx(Play, { className: "ml-0.5 h-3 w-3" })
+                      }
+                    )
+                  ] }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-1.5", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: "Liked Songs" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "truncate text-[10.5px] text-slate-500 dark:text-[#94A3B8]", children: [
+                      likedSongs.length,
+                      " favorites"
+                    ] })
+                  ] })
+                ]
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "div",
+              {
+                onClick: () => {
+                  setActivePlaylistId(null);
+                  setTab("playlists");
+                },
+                role: "button",
+                tabIndex: 0,
+                onKeyDown: (e2) => e2.key === "Enter" && setTab("playlists"),
+                className: `flex min-h-[76px] cursor-pointer flex-col justify-between rounded-2xl border p-3 transition active:scale-[0.98] ${tab === "playlists" ? "border-[#2563EB]/60 bg-[#2563EB]/12" : "border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#111827]"}`,
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "flex h-8 w-8 items-center justify-center rounded-xl bg-[#2563EB]/15 text-[#2563EB] dark:text-[#60A5FA]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(ListMusic, { className: "h-4 w-4" }) }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                      "button",
+                      {
+                        type: "button",
+                        onClick: (e2) => {
+                          e2.stopPropagation();
+                          setNewPlaylistOpen(true);
+                        },
+                        className: "inline-flex h-7 items-center gap-1 rounded-lg bg-[#2563EB] px-2 text-[10.5px] font-bold text-white active:scale-95",
+                        children: [
+                          /* @__PURE__ */ jsxRuntimeExports.jsx(Plus, { className: "h-3 w-3" }),
+                          "New"
+                        ]
+                      }
+                    )
+                  ] }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-1.5", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: "Playlists" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "truncate text-[10.5px] text-slate-500 dark:text-[#94A3B8]", children: [
+                      playlists.length,
+                      " offline lists"
+                    ] })
+                  ] })
+                ]
+              }
+            )
+          ] })
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "no-scrollbar flex gap-2 overflow-x-auto pb-0.5", children: [
+          [
+            { id: "discover", label: "Discover" },
+            { id: "downloads", label: `Downloads (${savedSongs.length})` },
+            { id: "local", label: `Local (${localSongs.length})` },
+            { id: "playlists", label: "Playlists" },
+            { id: "liked", label: "Liked" },
+            { id: "stats", label: "Stats" }
+          ].map((chip) => {
+            const active = tab === chip.id;
+            return /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "button",
+              {
+                type: "button",
+                onClick: () => {
+                  setActivePlaylistId(null);
+                  setTab(chip.id);
+                },
+                className: `min-h-[36px] shrink-0 rounded-full px-3.5 text-xs font-bold transition active:scale-95 ${active ? "oxmi-brand-gradient text-white shadow-sm" : "border border-slate-200 bg-white text-slate-700 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#CBD5E1]"}`,
+                children: chip.label
+              },
+              chip.id
+            );
+          }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "button",
+            {
+              type: "button",
+              onClick: () => setEqOpen(true),
+              className: "inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 active:scale-95 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#CBD5E1]",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(SlidersVertical, { className: "h-3.5 w-3.5 text-[#7C3AED]" }),
+                "EQ",
+                settings.playbackSpeed !== 1 ? ` · ${settings.playbackSpeed}x` : ""
+              ]
+            }
+          )
+        ] }),
+        pendingQueue.length > 0 && tab !== "downloads" && /* @__PURE__ */ jsxRuntimeExports.jsx(
+          DownloadQueuePanel,
+          {
+            compact: true,
+            items: pendingQueue,
+            onOpenAll: () => setTab("downloads"),
+            onPauseAll: pauseAllDownloads,
+            onResumeAll: resumeAllDownloads,
+            onRetryFailed: retryFailedDownloads,
+            onPauseOne: pauseDownload,
+            onResumeOne: resumeDownload,
+            onRetryOne: retryDownload,
+            onRemoveOne: removeFromDownloadQueue,
+            onClearCompleted: clearCompletedDownloads
+          }
+        ),
+        tab === "discover" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-5", children: [
+          pinnedPlaylists.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("h2", { className: "mb-2.5 flex items-center gap-1.5 px-0.5 font-display text-sm font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(Pin, { className: "h-4 w-4 text-[#7C3AED]" }),
+              "Pinned Playlists"
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "grid grid-cols-2 gap-2.5", children: pinnedPlaylists.map((pl) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "button",
+              {
+                type: "button",
+                onClick: () => {
+                  setActivePlaylistId(pl.id);
+                  setTab("playlists");
+                },
+                className: "flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-2 text-left active:scale-[0.98] dark:border-[#24304A] dark:bg-[#111827]",
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(PlaylistCollage, { playlist: pl, size: 44 }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 flex-1", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-xs font-bold text-slate-900 dark:text-[#F8FAFC]", children: pl.name }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-[11px] text-slate-500 dark:text-[#94A3B8]", children: [
+                      pl.songs.length,
+                      " songs"
+                    ] })
+                  ] })
                 ]
               },
+              pl.id
+            )) })
+          ] }),
+          recentSongs.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mb-2 flex items-center gap-2 px-0.5", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(History, { className: "h-4 w-4 text-[#7C3AED]" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "font-display text-sm font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: "Recently Played" })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#111827]", children: recentSongs.slice(0, 6).map((song, idx, arr) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+              SongRow,
+              {
+                song,
+                active: (currentSong == null ? void 0 : currentSong.id) === song.id,
+                playing: (currentSong == null ? void 0 : currentSong.id) === song.id && isPlaying,
+                savedInfo: getSavedSong(song.id),
+                bordered: idx > 0,
+                onPlay: () => playQueue(arr, idx),
+                onDownload: song.isLocal || isSaved(song.id) ? void 0 : () => {
+                  saveSong(song);
+                  showToast("Added to download queue", "success");
+                },
+                onMore: () => setActionSong({ song })
+              },
               song.id
-            );
-          }) })
-        ] }, section.title))
+            )) })
+          ] }),
+          effectiveOffline ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+            EmptyOfflineCard,
+            {
+              icon: /* @__PURE__ */ jsxRuntimeExports.jsx(CloudOff, { className: "h-7 w-7 text-amber-500" }),
+              title: "You're in Offline Mode",
+              subtitle: "Online shelves are paused to save data. Listen from Downloads, Local Files, or Playlists.",
+              actionLabel: "Open Downloads",
+              onAction: () => setTab("downloads")
+            }
+          ) : loadingHome ? /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex justify-center py-12", children: /* @__PURE__ */ jsxRuntimeExports.jsx(LoaderCircle, { className: "h-6 w-6 animate-spin text-[#7C3AED]" }) }) : sections.map((section) => /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "mb-2.5 px-0.5 font-display text-sm font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: section.title }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "no-scrollbar flex gap-3 overflow-x-auto pb-1", children: section.songs.map((song, idx) => {
+              const active = (currentSong == null ? void 0 : currentSong.id) === song.id;
+              const saved = isSaved(song.id);
+              return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "w-[138px] shrink-0", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => playQueue(section.songs, idx),
+                    className: "group block w-full text-left",
+                    children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "relative aspect-square overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-[#24304A] dark:bg-[#1B253D]", children: [
+                      song.thumbnailUrl ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+                        "img",
+                        {
+                          src: song.thumbnailUrl,
+                          alt: song.title,
+                          className: "h-full w-full object-cover",
+                          referrerPolicy: "no-referrer"
+                        }
+                      ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center bg-gradient-to-br from-[#7C3AED]/30 to-[#2563EB]/30 text-[#60A5FA]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-9 w-9" }) }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(
+                        "span",
+                        {
+                          className: `absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full oxmi-brand-gradient text-white shadow-lg ${active ? "opacity-100" : "opacity-90"}`,
+                          children: active && isPlaying ? /* @__PURE__ */ jsxRuntimeExports.jsx(Pause, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Play, { className: "ml-0.5 h-3.5 w-3.5" })
+                        }
+                      ),
+                      saved && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/65 text-[#22C55E]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(BookmarkCheck, { className: "h-3.5 w-3.5" }) })
+                    ] })
+                  }
+                ),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-1.5 flex items-start justify-between gap-1", children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                    "button",
+                    {
+                      type: "button",
+                      onClick: () => playQueue(section.songs, idx),
+                      className: "min-w-0 flex-1 text-left",
+                      children: [
+                        /* @__PURE__ */ jsxRuntimeExports.jsx(
+                          "p",
+                          {
+                            className: `truncate text-xs font-bold ${active ? "text-[#2563EB] dark:text-[#60A5FA]" : "text-slate-900 dark:text-[#F8FAFC]"}`,
+                            children: song.title
+                          }
+                        ),
+                        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-[11px] text-slate-500 dark:text-[#94A3B8]", children: song.artist })
+                      ]
+                    }
+                  ),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(
+                    "button",
+                    {
+                      type: "button",
+                      onClick: () => setActionSong({ song }),
+                      "aria-label": "More options",
+                      className: "flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-[#151D30]",
+                      children: /* @__PURE__ */ jsxRuntimeExports.jsx(EllipsisVertical, { className: "h-3.5 w-3.5" })
+                    }
+                  )
+                ] })
+              ] }, song.id);
+            }) })
+          ] }, section.title))
+        ] }),
+        tab === "downloads" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
+          pendingQueue.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx(
+            DownloadQueuePanel,
+            {
+              items: pendingQueue,
+              onPauseAll: pauseAllDownloads,
+              onResumeAll: resumeAllDownloads,
+              onRetryFailed: retryFailedDownloads,
+              onPauseOne: pauseDownload,
+              onResumeOne: resumeDownload,
+              onRetryOne: retryDownload,
+              onRemoveOne: removeFromDownloadQueue,
+              onClearCompleted: clearCompletedDownloads
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            OfflineListToolbar,
+            {
+              count: savedSongs.length,
+              sortMode,
+              onSortChange: setSortMode,
+              onPlayAll: savedSongs.length > 0 ? () => playQueue(sortSongs(savedSongs.map((s) => s.song), sortMode, savedSizeMap), 0) : void 0,
+              onShuffle: savedSongs.length > 0 ? () => {
+                const list = [...savedSongs.map((s) => s.song)].sort(() => Math.random() - 0.5);
+                playQueue(list, 0);
+              } : void 0,
+              extraAction: likedSongs.length > 0 ? {
+                label: "Download Liked",
+                onClick: () => {
+                  const added = enqueueManyDownloads(likedSongs);
+                  showToast(
+                    added > 0 ? `Queued ${added} liked songs for offline` : "All liked songs are already downloaded or queued",
+                    "info"
+                  );
+                }
+              } : void 0
+            }
+          ),
+          savedSongs.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+            EmptyOfflineCard,
+            {
+              icon: /* @__PURE__ */ jsxRuntimeExports.jsx(Download, { className: "h-7 w-7 text-[#22C55E]" }),
+              title: "No offline downloads yet",
+              subtitle: "Tap the download button on any song or download your Liked Songs to listen without internet.",
+              actionLabel: "Import Local Files",
+              onAction: triggerLocalImport
+            }
+          ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#111827]", children: sortSongs(
+            savedSongs.map((s) => s.song),
+            sortMode,
+            savedSizeMap
+          ).map((song, idx, arr) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+            SongRow,
+            {
+              song,
+              active: (currentSong == null ? void 0 : currentSong.id) === song.id,
+              playing: (currentSong == null ? void 0 : currentSong.id) === song.id && isPlaying,
+              savedInfo: getSavedSong(song.id),
+              bordered: idx > 0,
+              onPlay: () => playQueue(arr, idx),
+              onMore: () => setActionSong({ song })
+            },
+            song.id
+          )) }),
+          pausedCount > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-center text-[11px] text-slate-500 dark:text-[#94A3B8]", children: [
+            pausedCount,
+            " download",
+            pausedCount === 1 ? "" : "s",
+            " paused."
+          ] })
+        ] }),
+        tab === "local" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "button",
+            {
+              type: "button",
+              onClick: triggerLocalImport,
+              className: "flex min-h-[64px] w-full items-center justify-between gap-3 rounded-2xl border border-dashed border-[#7C3AED]/60 bg-[#7C3AED]/8 px-4 py-3 text-left transition active:scale-[0.99]",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3", children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "flex h-10 w-10 items-center justify-center rounded-xl oxmi-brand-gradient text-white shadow-md", children: /* @__PURE__ */ jsxRuntimeExports.jsx(FilePlus2, { className: "h-5 w-5" }) }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: "Import songs from phone storage" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-xs text-slate-500 dark:text-[#94A3B8]", children: [
+                      "MP3, M4A, WAV, FLAC, OGG",
+                      settings.includeLocalVideos ? " + MP4/WebM videos" : ""
+                    ] })
+                  ] })
+                ] }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx(Plus, { className: "h-5 w-5 shrink-0 text-[#7C3AED]" })
+              ]
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 dark:border-[#24304A] dark:bg-[#111827]", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-[#CBD5E1]", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(Video, { className: "h-4 w-4 text-[#7C3AED]" }),
+              "Include music videos as audio"
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "button",
+              {
+                type: "button",
+                onClick: () => updateSettings({ includeLocalVideos: !settings.includeLocalVideos }),
+                className: `relative inline-flex h-6 w-11 rounded-full transition-colors ${settings.includeLocalVideos ? "bg-[#7C3AED]" : "bg-slate-300 dark:bg-[#24304A]"}`,
+                children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+                  "span",
+                  {
+                    className: `mt-0.5 inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${settings.includeLocalVideos ? "translate-x-5.5" : "translate-x-0.5"}`
+                  }
+                )
+              }
+            )
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            OfflineListToolbar,
+            {
+              count: localSongs.length,
+              sortMode,
+              onSortChange: setSortMode,
+              onPlayAll: localSongs.length > 0 ? () => playQueue(sortSongs(localSongs, sortMode), 0) : void 0,
+              onShuffle: localSongs.length > 0 ? () => playQueue([...localSongs].sort(() => Math.random() - 0.5), 0) : void 0
+            }
+          ),
+          localSongs.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+            EmptyOfflineCard,
+            {
+              icon: /* @__PURE__ */ jsxRuntimeExports.jsx(FolderOpen, { className: "h-7 w-7 text-[#7C3AED]" }),
+              title: "No local audio imported",
+              subtitle: "Import songs from your Android storage to play 100% offline with full 5-band Equalizer, speed & custom cover art.",
+              actionLabel: "Choose Audio Files",
+              onAction: triggerLocalImport
+            }
+          ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#111827]", children: sortSongs(localSongs, sortMode).map((song, idx, arr) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+            SongRow,
+            {
+              song,
+              active: (currentSong == null ? void 0 : currentSong.id) === song.id,
+              playing: (currentSong == null ? void 0 : currentSong.id) === song.id && isPlaying,
+              bordered: idx > 0,
+              onPlay: () => playQueue(arr, idx),
+              onMore: () => setActionSong({ song })
+            },
+            song.id
+          )) })
+        ] }),
+        tab === "playlists" && (activePlaylist ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "button",
+            {
+              type: "button",
+              onClick: () => setActivePlaylistId(null),
+              className: "inline-flex min-h-[36px] items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-[#CBD5E1]",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(ArrowLeft, { className: "h-4 w-4" }),
+                "All Playlists"
+              ]
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-4 rounded-3xl border border-slate-200 bg-white p-4 dark:border-[#24304A] dark:bg-[#111827]", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(PlaylistCollage, { playlist: activePlaylist, size: 76 }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 flex-1", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "truncate font-display text-lg font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: activePlaylist.name }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-xs text-slate-500 dark:text-[#94A3B8]", children: [
+                activePlaylist.songs.length,
+                " tracks · Offline playlist"
+              ] }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-2.5 flex flex-wrap gap-1.5", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => {
+                      togglePinPlaylist(activePlaylist.id);
+                      showToast(
+                        activePlaylist.pinned ? "Unpinned playlist" : "Pinned to Discover",
+                        "info"
+                      );
+                    },
+                    className: `inline-flex min-h-[32px] items-center gap-1 rounded-xl px-2.5 text-[11px] font-bold ${activePlaylist.pinned ? "bg-[#7C3AED] text-white" : "bg-slate-100 text-slate-700 dark:bg-[#1B253D] dark:text-[#CBD5E1]"}`,
+                    children: [
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(Pin, { className: "h-3 w-3" }),
+                      activePlaylist.pinned ? "Pinned" : "Pin"
+                    ]
+                  }
+                ),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => {
+                      setRenameTarget(activePlaylist);
+                      setRenameText(activePlaylist.name);
+                    },
+                    className: "inline-flex min-h-[32px] items-center gap-1 rounded-xl bg-slate-100 px-2.5 text-[11px] font-bold text-slate-700 dark:bg-[#1B253D] dark:text-[#CBD5E1]",
+                    children: [
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(PenLine, { className: "h-3 w-3" }),
+                      "Rename"
+                    ]
+                  }
+                ),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => setDeletePlaylistTarget(activePlaylist),
+                    className: "inline-flex min-h-[32px] items-center gap-1 rounded-xl bg-red-500/10 px-2.5 text-[11px] font-bold text-[#EF4444]",
+                    children: [
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(Trash2, { className: "h-3 w-3" }),
+                      "Delete"
+                    ]
+                  }
+                )
+              ] })
+            ] })
+          ] }),
+          activePlaylist.songs.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid grid-cols-3 gap-2", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "button",
+              {
+                type: "button",
+                onClick: () => playQueue(activePlaylist.songs, 0),
+                className: "inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-2xl oxmi-brand-gradient text-xs font-bold text-white",
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(Play, { className: "h-3.5 w-3.5" }),
+                  "Play All"
+                ]
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "button",
+              {
+                type: "button",
+                onClick: () => playQueue([...activePlaylist.songs].sort(() => Math.random() - 0.5), 0),
+                className: "inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white text-xs font-bold text-slate-800 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#F8FAFC]",
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(Shuffle, { className: "h-3.5 w-3.5" }),
+                  "Shuffle"
+                ]
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "button",
+              {
+                type: "button",
+                onClick: () => {
+                  const added = downloadPlaylist(activePlaylist.id);
+                  showToast(
+                    added > 0 ? `Queued ${added} tracks for offline download` : "All tracks already saved or local",
+                    "info"
+                  );
+                },
+                className: "inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-2xl border border-[#22C55E]/40 bg-[#22C55E]/10 text-xs font-bold text-[#22C55E]",
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(Download, { className: "h-3.5 w-3.5" }),
+                  "Save All"
+                ]
+              }
+            )
+          ] }),
+          activePlaylist.songs.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+            EmptyOfflineCard,
+            {
+              icon: /* @__PURE__ */ jsxRuntimeExports.jsx(ListPlus, { className: "h-7 w-7 text-[#2563EB] dark:text-[#60A5FA]" }),
+              title: "Playlist is empty",
+              subtitle: "Tap the 3-dot menu on any song to add it here."
+            }
+          ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#111827]", children: activePlaylist.songs.map((song, idx, arr) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+            SongRow,
+            {
+              song,
+              active: (currentSong == null ? void 0 : currentSong.id) === song.id,
+              playing: (currentSong == null ? void 0 : currentSong.id) === song.id && isPlaying,
+              savedInfo: getSavedSong(song.id),
+              bordered: idx > 0,
+              onPlay: () => playQueue(arr, idx),
+              onMore: () => setActionSong({
+                song,
+                onRemoveFromPlaylist: () => {
+                  removeSongFromPlaylist(activePlaylist.id, song.id);
+                  showToast("Removed from playlist", "info");
+                }
+              })
+            },
+            `${song.id}_${idx}`
+          )) })
+        ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "button",
+            {
+              type: "button",
+              onClick: () => setNewPlaylistOpen(true),
+              className: "flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl oxmi-brand-gradient text-sm font-bold text-white shadow-lg shadow-[#7C3AED]/20 active:scale-[0.99]",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(Plus, { className: "h-4.5 w-4.5" }),
+                "Create Offline Playlist"
+              ]
+            }
+          ),
+          playlists.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+            EmptyOfflineCard,
+            {
+              icon: /* @__PURE__ */ jsxRuntimeExports.jsx(ListMusic, { className: "h-7 w-7 text-[#2563EB] dark:text-[#60A5FA]" }),
+              title: "No offline playlists yet",
+              subtitle: "Group downloaded songs, local files, and favorites into custom playlists that stay saved offline."
+            }
+          ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "space-y-2.5", children: playlists.map((pl) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "button",
+            {
+              type: "button",
+              onClick: () => setActivePlaylistId(pl.id),
+              className: "flex w-full items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-3 text-left active:scale-[0.99] dark:border-[#24304A] dark:bg-[#111827]",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(PlaylistCollage, { playlist: pl, size: 56 }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 flex-1", children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "flex items-center gap-1.5 truncate text-sm font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: [
+                    pl.pinned && /* @__PURE__ */ jsxRuntimeExports.jsx(Pin, { className: "h-3.5 w-3.5 text-[#7C3AED]" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "truncate", children: pl.name })
+                  ] }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-xs text-slate-500 dark:text-[#94A3B8]", children: [
+                    pl.songs.length,
+                    " tracks"
+                  ] })
+                ] }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx(ArrowLeft, { className: "h-4 w-4 rotate-180 text-slate-400" })
+              ]
+            },
+            pl.id
+          )) })
+        ] })),
+        tab === "liked" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            OfflineListToolbar,
+            {
+              count: likedSongs.length,
+              sortMode,
+              onSortChange: setSortMode,
+              onPlayAll: likedSongs.length > 0 ? () => playQueue(sortSongs(likedSongs, sortMode, savedSizeMap), 0) : void 0,
+              onShuffle: likedSongs.length > 0 ? () => playQueue([...likedSongs].sort(() => Math.random() - 0.5), 0) : void 0,
+              extraAction: likedSongs.length > 0 ? {
+                label: "Download All",
+                onClick: () => {
+                  const added = enqueueManyDownloads(likedSongs);
+                  showToast(
+                    added > 0 ? `Added ${added} songs to download queue` : "Already downloaded or queued",
+                    "success"
+                  );
+                }
+              } : void 0
+            }
+          ),
+          likedSongs.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+            EmptyOfflineCard,
+            {
+              icon: /* @__PURE__ */ jsxRuntimeExports.jsx(Heart, { className: "h-7 w-7 text-[#EF4444]" }),
+              title: "No liked songs yet",
+              subtitle: "Tap the heart icon on any track to save it here."
+            }
+          ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#111827]", children: sortSongs(likedSongs, sortMode, savedSizeMap).map((song, idx, arr) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+            SongRow,
+            {
+              song,
+              active: (currentSong == null ? void 0 : currentSong.id) === song.id,
+              playing: (currentSong == null ? void 0 : currentSong.id) === song.id && isPlaying,
+              savedInfo: getSavedSong(song.id),
+              bordered: idx > 0,
+              onPlay: () => playQueue(arr, idx),
+              onDownload: song.isLocal || isSaved(song.id) ? void 0 : () => {
+                saveSong(song);
+                showToast("Added to download queue", "success");
+              },
+              onMore: () => setActionSong({ song })
+            },
+            song.id
+          )) })
+        ] }),
+        tab === "stats" && /* @__PURE__ */ jsxRuntimeExports.jsx(OfflineStatsPanel, { stats, storageTotal: storageBreakdown.downloadsBytes + storageBreakdown.localBytes + storageBreakdown.cacheBytes, onPlay: (songs, idx) => playQueue(songs, idx) })
       ] })
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      AndroidSheet,
+      {
+        open: newPlaylistOpen,
+        onClose: () => setNewPlaylistOpen(false),
+        title: "New Offline Playlist",
+        children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "form",
+          {
+            onSubmit: (e2) => {
+              e2.preventDefault();
+              if (!newPlaylistName.trim()) return;
+              const created = createPlaylist(newPlaylistName);
+              setNewPlaylistName("");
+              setNewPlaylistOpen(false);
+              setActivePlaylistId(created.id);
+              setTab("playlists");
+              showToast(`Created "${created.name}"`, "success");
+            },
+            className: "space-y-4",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "input",
+                {
+                  type: "text",
+                  value: newPlaylistName,
+                  onChange: (e2) => setNewPlaylistName(e2.target.value),
+                  placeholder: "e.g., Gym Offline, Night Drive",
+                  autoFocus: true,
+                  className: "min-h-[48px] w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "button",
+                {
+                  type: "submit",
+                  disabled: !newPlaylistName.trim(),
+                  className: "min-h-[48px] w-full rounded-2xl oxmi-brand-gradient text-sm font-bold text-white disabled:opacity-40",
+                  children: "Create Playlist"
+                }
+              )
+            ]
+          }
+        )
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      AndroidSheet,
+      {
+        open: Boolean(renameTarget),
+        onClose: () => setRenameTarget(null),
+        title: "Rename Playlist",
+        children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "form",
+          {
+            onSubmit: (e2) => {
+              e2.preventDefault();
+              if (!renameTarget || !renameText.trim()) return;
+              renamePlaylist(renameTarget.id, renameText);
+              setRenameTarget(null);
+              showToast("Playlist renamed", "success");
+            },
+            className: "space-y-4",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "input",
+                {
+                  type: "text",
+                  value: renameText,
+                  onChange: (e2) => setRenameText(e2.target.value),
+                  autoFocus: true,
+                  className: "min-h-[48px] w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "button",
+                {
+                  type: "submit",
+                  disabled: !renameText.trim(),
+                  className: "min-h-[48px] w-full rounded-2xl oxmi-brand-gradient text-sm font-bold text-white disabled:opacity-40",
+                  children: "Save Name"
+                }
+              )
+            ]
+          }
+        )
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      ConfirmSheet,
+      {
+        open: Boolean(deletePlaylistTarget),
+        title: "Delete playlist?",
+        message: `Delete "${(deletePlaylistTarget == null ? void 0 : deletePlaylistTarget.name) ?? ""}"? Your downloaded and local song files will remain safe.`,
+        confirmLabel: "Delete",
+        danger: true,
+        onClose: () => setDeletePlaylistTarget(null),
+        onConfirm: () => {
+          if (deletePlaylistTarget) {
+            deletePlaylist(deletePlaylistTarget.id);
+            setActivePlaylistId(null);
+            showToast("Playlist deleted", "info");
+          }
+        }
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(EqualizerSpeedSheet, { open: eqOpen, onClose: () => setEqOpen(false) }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      SongActionSheet,
+      {
+        song: (actionSong == null ? void 0 : actionSong.song) ?? null,
+        savedInfo: actionSong ? getSavedSong(actionSong.song.id) : void 0,
+        onClose: () => setActionSong(null),
+        onAddToPlaylist: (s) => setPlaylistPickSong(s),
+        onEditLocal: (s) => setEditLocalSong(s),
+        onRemoveFromPlaylist: actionSong == null ? void 0 : actionSong.onRemoveFromPlaylist
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(PlaylistPickerSheet, { song: playlistPickSong, onClose: () => setPlaylistPickSong(null) }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(LocalSongEditorSheet, { song: editLocalSong, onClose: () => setEditLocalSong(null) })
+  ] });
+}
+function DownloadQueuePanel({
+  items,
+  compact = false,
+  onOpenAll,
+  onPauseAll,
+  onResumeAll,
+  onRetryFailed,
+  onPauseOne,
+  onResumeOne,
+  onRetryOne,
+  onRemoveOne,
+  onClearCompleted
+}) {
+  const hasRunning = items.some((i2) => i2.state === "running" || i2.state === "queued");
+  const hasPaused = items.some((i2) => i2.state === "paused");
+  const hasFailed = items.some((i2) => i2.state === "failed");
+  const shown = compact ? items.slice(0, 2) : items;
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { className: "overflow-hidden rounded-2xl border border-[#2563EB]/30 bg-white dark:bg-[#111827]", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-3.5 py-2.5 dark:border-[#1E2942]", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(Download, { className: "h-4 w-4 text-[#2563EB] dark:text-[#60A5FA]" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "text-xs font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: [
+          "Download Queue (",
+          items.length,
+          ")"
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1.5", children: [
+        hasFailed && /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: onRetryFailed,
+            className: "rounded-lg bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-600 dark:text-amber-300",
+            children: "Retry"
+          }
+        ),
+        hasRunning ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: onPauseAll,
+            className: "rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:bg-[#1B253D] dark:text-[#CBD5E1]",
+            children: "Pause All"
+          }
+        ) : hasPaused ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: onResumeAll,
+            className: "rounded-lg bg-[#22C55E]/15 px-2.5 py-1 text-[11px] font-bold text-[#22C55E]",
+            children: "Resume All"
+          }
+        ) : null,
+        !compact && /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: onClearCompleted,
+            className: "rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-500 dark:bg-[#1B253D]",
+            children: "Clean"
+          }
+        ),
+        compact && onOpenAll && /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: onOpenAll,
+            className: "rounded-lg bg-[#2563EB]/15 px-2.5 py-1 text-[11px] font-bold text-[#2563EB] dark:text-[#60A5FA]",
+            children: "View"
+          }
+        )
+      ] })
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "divide-y divide-slate-100 dark:divide-[#1E2942]", children: shown.map((item) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3 px-3.5 py-2.5", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 flex-1", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-xs font-bold text-slate-900 dark:text-[#F8FAFC]", children: item.song.title }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-1 flex items-center gap-2", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-[#1B253D]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "div",
+            {
+              className: `h-full transition-all ${item.state === "failed" ? "bg-[#EF4444]" : item.state === "paused" ? "bg-amber-500" : "bg-[#22C55E]"}`,
+              style: { width: `${Math.max(4, item.progress)}%` }
+            }
+          ) }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "shrink-0 tabular-nums text-[10px] font-bold text-slate-500 dark:text-[#94A3B8]", children: item.state === "running" ? `${item.progress}%` : item.state === "failed" ? "Failed" : item.state === "paused" ? "Paused" : "Queued" })
+        ] }),
+        item.state === "failed" && item.error && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "mt-0.5 flex items-center gap-1 text-[10px] text-[#EF4444]", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(CircleAlert, { className: "h-3 w-3" }),
+          item.error
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex shrink-0 items-center gap-1", children: [
+        item.state === "running" || item.state === "queued" ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => onPauseOne(item.song.id),
+            "aria-label": "Pause download",
+            className: "flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-[#1B253D] dark:text-[#CBD5E1]",
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(Pause, { className: "h-3.5 w-3.5" })
+          }
+        ) : item.state === "paused" ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => onResumeOne(item.song.id),
+            "aria-label": "Resume download",
+            className: "flex h-8 w-8 items-center justify-center rounded-xl bg-[#22C55E]/15 text-[#22C55E]",
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(Play, { className: "ml-0.5 h-3.5 w-3.5" })
+          }
+        ) : /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => onRetryOne(item.song.id),
+            "aria-label": "Retry download",
+            className: "flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-300",
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(RefreshCw, { className: "h-3.5 w-3.5" })
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => onRemoveOne(item.song.id),
+            "aria-label": "Remove from queue",
+            className: "flex h-8 w-8 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1B253D]",
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(X$1, { className: "h-4 w-4" })
+          }
+        )
+      ] })
+    ] }, item.song.id)) })
+  ] });
+}
+function OfflineListToolbar({
+  count,
+  sortMode,
+  onSortChange,
+  onPlayAll,
+  onShuffle,
+  extraAction
+}) {
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-2.5", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-2", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "tabular-nums text-xs font-bold text-slate-500 dark:text-[#94A3B8]", children: [
+        count,
+        " ",
+        count === 1 ? "track" : "tracks"
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1.5", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(ArrowUpDown, { className: "h-3.5 w-3.5 text-slate-400" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "select",
+          {
+            value: sortMode,
+            onChange: (e2) => onSortChange(e2.target.value),
+            className: "rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#CBD5E1]",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "recent", children: "Recent" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "title", children: "Title" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "artist", children: "Artist" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "duration", children: "Duration" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "size", children: "Size" })
+            ]
+          }
+        )
+      ] })
+    ] }),
+    (onPlayAll || onShuffle || extraAction) && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-wrap gap-2", children: [
+      onPlayAll && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "button",
+        {
+          type: "button",
+          onClick: onPlayAll,
+          className: "inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-2xl oxmi-brand-gradient px-3 text-xs font-bold text-white active:scale-95",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(Play, { className: "h-3.5 w-3.5" }),
+            "Play All"
+          ]
+        }
+      ),
+      onShuffle && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "button",
+        {
+          type: "button",
+          onClick: onShuffle,
+          className: "inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800 active:scale-95 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#F8FAFC]",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(Shuffle, { className: "h-3.5 w-3.5" }),
+            "Shuffle"
+          ]
+        }
+      ),
+      extraAction && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "button",
+        {
+          type: "button",
+          onClick: extraAction.onClick,
+          className: "inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-2xl border border-[#22C55E]/40 bg-[#22C55E]/10 px-3 text-xs font-bold text-[#22C55E] active:scale-95",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(Download, { className: "h-3.5 w-3.5" }),
+            extraAction.label
+          ]
+        }
+      )
     ] })
   ] });
 }
-function SongListSection({
-  title,
-  icon,
-  songs,
-  currentSongId,
-  isPlaying,
-  isSaved,
+function OfflineStatsPanel({
+  stats,
+  storageTotal,
   onPlay
 }) {
-  return /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { children: [
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mb-2.5 flex items-center gap-2 px-0.5", children: [
-      icon,
-      /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "font-display text-base font-bold text-slate-900 dark:text-[#F8FAFC]", children: title })
+  const entries = Object.values(stats.tracks).sort(
+    (a, b2) => b2.totalSeconds - a.totalSeconds || b2.playCount - a.playCount
+  );
+  const topTracks = entries.slice(0, 10);
+  const artistMap = /* @__PURE__ */ new Map();
+  for (const e2 of entries) {
+    const cur = artistMap.get(e2.song.artist) ?? { artist: e2.song.artist, seconds: 0, plays: 0 };
+    cur.seconds += e2.totalSeconds;
+    cur.plays += e2.playCount;
+    artistMap.set(e2.song.artist, cur);
+  }
+  const topArtists = Array.from(artistMap.values()).sort((a, b2) => b2.seconds - a.seconds || b2.plays - a.plays).slice(0, 5);
+  const totalMins = Math.round(stats.totalSeconds / 60);
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid grid-cols-3 gap-2.5", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx(StatTile, { label: "Plays", value: String(stats.totalPlays) }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(StatTile, { label: "Minutes", value: String(totalMins) }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(StatTile, { label: "Offline", value: formatBytes(storageTotal) })
     ] }),
-    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#151D30]", children: songs.map((song, idx) => /* @__PURE__ */ jsxRuntimeExports.jsx(
-      SongRow,
+    topArtists.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { className: "rounded-2xl border border-slate-200 bg-white p-4 dark:border-[#24304A] dark:bg-[#111827]", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("h3", { className: "mb-3 flex items-center gap-2 font-display text-sm font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(ChartColumn, { className: "h-4 w-4 text-[#7C3AED]" }),
+        "Top Artists"
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "space-y-2.5", children: topArtists.map((a, idx) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between text-xs", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "truncate font-semibold text-slate-800 dark:text-[#F8FAFC]", children: [
+          idx + 1,
+          ". ",
+          a.artist
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "shrink-0 tabular-nums text-slate-500 dark:text-[#94A3B8]", children: [
+          a.plays,
+          " plays · ",
+          Math.round(a.seconds / 60),
+          "m"
+        ] })
+      ] }, a.artist)) })
+    ] }),
+    topTracks.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+      EmptyOfflineCard,
       {
-        song,
-        active: currentSongId === song.id,
-        playing: currentSongId === song.id && isPlaying,
-        saved: isSaved(song.id),
-        bordered: idx > 0,
-        onPlay: () => onPlay(songs, idx)
-      },
-      song.id
-    )) })
+        icon: /* @__PURE__ */ jsxRuntimeExports.jsx(ChartColumn, { className: "h-7 w-7 text-[#22C55E]" }),
+        title: "No listening stats yet",
+        subtitle: "Play songs online or offline and your local listening stats will appear here."
+      }
+    ) : /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "mb-2 px-0.5 font-display text-sm font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: "Most Played Tracks" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#111827]", children: topTracks.map((entry, idx) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "button",
+        {
+          type: "button",
+          onClick: () => onPlay(topTracks.map((t) => t.song), idx),
+          className: `flex min-h-[58px] w-full items-center gap-3 px-4 py-2 text-left active:bg-slate-50 dark:active:bg-[#1B253D] ${idx > 0 ? "border-t border-slate-100 dark:border-[#1E2942]" : ""}`,
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "w-5 tabular-nums text-xs font-extrabold text-[#7C3AED]", children: idx + 1 }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 flex-1", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-sm font-bold text-slate-900 dark:text-[#F8FAFC]", children: entry.song.title }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-xs text-slate-500 dark:text-[#94A3B8]", children: entry.song.artist })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "shrink-0 tabular-nums text-[11px] font-bold text-slate-500 dark:text-[#94A3B8]", children: [
+              entry.playCount,
+              "x · ",
+              Math.round(entry.totalSeconds / 60),
+              "m"
+            ] })
+          ]
+        },
+        entry.song.id
+      )) })
+    ] })
+  ] });
+}
+function StatTile({ label, value }) {
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rounded-2xl border border-slate-200 bg-white p-3 text-center dark:border-[#24304A] dark:bg-[#111827]", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "tabular-nums font-display text-lg font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: value }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-[11px] font-semibold text-slate-500 dark:text-[#94A3B8]", children: label })
+  ] });
+}
+function PlaylistCollage({ playlist, size = 56 }) {
+  const thumbs = playlist.songs.map((s) => s.thumbnailUrl).filter(Boolean).slice(0, 4);
+  return /* @__PURE__ */ jsxRuntimeExports.jsx(
+    "div",
+    {
+      style: { width: size, height: size },
+      className: "shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-[#24304A] dark:bg-[#1B253D]",
+      children: thumbs.length >= 4 ? /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "grid h-full w-full grid-cols-2 grid-rows-2", children: thumbs.map((src, i2) => /* @__PURE__ */ jsxRuntimeExports.jsx("img", { src, alt: "", className: "h-full w-full object-cover", referrerPolicy: "no-referrer" }, i2)) }) : thumbs.length >= 1 ? /* @__PURE__ */ jsxRuntimeExports.jsx("img", { src: thumbs[0], alt: "", className: "h-full w-full object-cover", referrerPolicy: "no-referrer" }) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center bg-gradient-to-br from-[#7C3AED]/25 to-[#2563EB]/25 text-[#60A5FA]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(ListMusic, { className: "h-5 w-5" }) })
+    }
+  );
+}
+function EmptyOfflineCard({
+  icon,
+  title,
+  subtitle,
+  actionLabel,
+  onAction
+}) {
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-col items-center rounded-3xl border border-slate-200 bg-white px-6 py-10 text-center dark:border-[#24304A] dark:bg-[#111827]", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 dark:bg-[#151D30]", children: icon }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "font-display text-sm font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: title }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "mt-1 max-w-xs text-xs leading-relaxed text-slate-500 dark:text-[#94A3B8]", children: subtitle }),
+    actionLabel && onAction && /* @__PURE__ */ jsxRuntimeExports.jsx(
+      "button",
+      {
+        type: "button",
+        onClick: onAction,
+        className: "mt-4 min-h-[42px] rounded-2xl oxmi-brand-gradient px-5 text-xs font-bold text-white active:scale-95",
+        children: actionLabel
+      }
+    )
   ] });
 }
 function SongRow({
   song,
   active,
   playing,
-  saved,
+  savedInfo,
   bordered,
-  onPlay
+  onPlay,
+  onDownload,
+  onMore
 }) {
   return /* @__PURE__ */ jsxRuntimeExports.jsxs(
-    "button",
+    "div",
     {
-      type: "button",
-      onClick: onPlay,
-      className: `flex w-full items-center gap-3.5 px-4 py-2.5 text-left transition hover:bg-slate-50 dark:hover:bg-[#1B253D]/70 ${bordered ? "border-t border-slate-100 dark:border-[#24304A]" : ""}`,
+      className: `flex min-h-[60px] w-full items-center gap-2.5 px-3 py-2 transition ${bordered ? "border-t border-slate-100 dark:border-[#1E2942]" : ""} ${active ? "bg-[#7C3AED]/6" : ""}`,
       children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-slate-200 dark:bg-[#1B253D]", children: song.thumbnailUrl ? /* @__PURE__ */ jsxRuntimeExports.jsx(
-          "img",
+        /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "button",
           {
-            src: song.thumbnailUrl,
-            alt: song.title,
-            className: "h-full w-full object-cover",
-            referrerPolicy: "no-referrer"
+            type: "button",
+            onClick: onPlay,
+            className: "flex min-w-0 flex-1 items-center gap-3 text-left",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-slate-200 dark:bg-[#1B253D]", children: [
+                song.thumbnailUrl ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+                  "img",
+                  {
+                    src: song.thumbnailUrl,
+                    alt: song.title,
+                    className: "h-full w-full object-cover",
+                    referrerPolicy: "no-referrer"
+                  }
+                ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center text-[#60A5FA]", children: song.isVideo ? /* @__PURE__ */ jsxRuntimeExports.jsx(Video, { className: "h-5 w-5" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-5 w-5" }) }),
+                active && playing && /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "absolute inset-0 flex items-end justify-center gap-0.5 bg-black/45 pb-2", children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "h-2 w-0.5 animate-pulse bg-white" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "h-4 w-0.5 animate-pulse bg-[#A78BFA]" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "h-2.5 w-0.5 animate-pulse bg-[#60A5FA]" })
+                ] })
+              ] }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 flex-1", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(
+                  "p",
+                  {
+                    className: `truncate text-sm font-bold ${active ? "text-[#2563EB] dark:text-[#60A5FA]" : "text-slate-900 dark:text-[#F8FAFC]"}`,
+                    children: song.title
+                  }
+                ),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "flex items-center gap-1.5 truncate text-xs text-slate-500 dark:text-[#94A3B8]", children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "truncate", children: song.artist }),
+                  song.durationSeconds ? /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "shrink-0 tabular-nums", children: [
+                    "· ",
+                    DateFormatter.formatSeconds(song.durationSeconds)
+                  ] }) : null,
+                  song.isLocal && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "shrink-0 rounded bg-[#7C3AED]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#7C3AED] dark:text-[#A78BFA]", children: song.isVideo ? "VIDEO" : "LOCAL" }),
+                  !song.isLocal && savedInfo && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "shrink-0 rounded bg-[#22C55E]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#22C55E]", children: savedInfo.assetKind === "full_audio" ? formatBytes(savedInfo.fileSizeBytes) : savedInfo.assetKind === "preview_audio" ? "PREVIEW" : "SAVED" })
+                ] })
+              ] })
+            ]
           }
-        ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center text-[#60A5FA]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-5 w-5" }) }) }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 flex-1", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
-            "p",
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex shrink-0 items-center", children: [
+          onDownload && /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
             {
-              className: `truncate text-sm font-semibold ${active ? "text-[#2563EB] dark:text-[#60A5FA]" : "text-slate-900 dark:text-[#F8FAFC]"}`,
-              children: song.title
+              type: "button",
+              onClick: onDownload,
+              "aria-label": "Download offline",
+              className: "flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 active:bg-slate-100 dark:active:bg-[#1B253D]",
+              children: /* @__PURE__ */ jsxRuntimeExports.jsx(Download, { className: "h-4 w-4" })
             }
           ),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "truncate text-xs text-slate-500 dark:text-[#94A3B8]", children: [
-            song.artist,
-            song.durationSeconds ? ` · ${DateFormatter.formatSeconds(song.durationSeconds)}` : ""
-          ] })
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex shrink-0 items-center gap-2", children: [
-          saved && /* @__PURE__ */ jsxRuntimeExports.jsx(BookmarkCheck, { className: "h-4 w-4 text-[#22C55E]" }),
-          active && playing && /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "inline-flex h-4 items-end gap-0.5", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "h-2 w-0.5 animate-pulse bg-[#7C3AED]" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "h-4 w-0.5 animate-pulse bg-[#2563EB]" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "h-2.5 w-0.5 animate-pulse bg-[#60A5FA]" })
-          ] })
+          onMore && /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              type: "button",
+              onClick: onMore,
+              "aria-label": "More options",
+              className: "flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 active:bg-slate-100 dark:active:bg-[#1B253D]",
+              children: /* @__PURE__ */ jsxRuntimeExports.jsx(EllipsisVertical, { className: "h-4 w-4" })
+            }
+          )
         ] })
       ]
     }
@@ -63657,6 +68304,7 @@ function SongRow({
 function MusicMiniPlayer() {
   const {
     currentSong,
+    playbackSource,
     isPlaying,
     isBuffering,
     positionSec,
@@ -63676,7 +68324,7 @@ function MusicMiniPlayer() {
         style: { width: `${pct}%` }
       }
     ) }),
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3 px-3 py-2", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2.5 px-3 py-2", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs(
         "button",
         {
@@ -63684,7 +68332,7 @@ function MusicMiniPlayer() {
           onClick: () => setPlayerOpen(true),
           className: "flex min-w-0 flex-1 items-center gap-3 text-left",
           children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-slate-200 dark:bg-[#1B253D]", children: currentSong.thumbnailUrl ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-slate-200 dark:bg-[#1B253D]", children: currentSong.thumbnailUrl ? /* @__PURE__ */ jsxRuntimeExports.jsx(
               "img",
               {
                 src: currentSong.thumbnailUrl,
@@ -63694,8 +68342,11 @@ function MusicMiniPlayer() {
               }
             ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center text-[#60A5FA]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-5 w-5" }) }) }),
             /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0 flex-1", children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]", children: currentSong.title }),
-              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-xs text-slate-500 dark:text-[#94A3B8]", children: currentSong.artist })
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "truncate text-sm font-bold text-slate-900 dark:text-[#F8FAFC]", children: currentSong.title }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "flex items-center gap-1.5 truncate text-xs text-slate-500 dark:text-[#94A3B8]", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "truncate", children: currentSong.artist }),
+                (playbackSource === "offline_download" || playbackSource === "offline_cache" || playbackSource === "local") && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "shrink-0 rounded bg-[#22C55E]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#22C55E]", children: playbackSource === "local" ? "LOCAL" : "OFFLINE" })
+              ] })
             ] })
           ]
         }
@@ -63707,7 +68358,7 @@ function MusicMiniPlayer() {
             type: "button",
             onClick: togglePlay,
             "aria-label": isPlaying ? "Pause" : "Play",
-            className: "flex h-9 w-9 items-center justify-center rounded-full oxmi-brand-gradient text-white shadow-sm",
+            className: "flex h-10 w-10 items-center justify-center rounded-full oxmi-brand-gradient text-white shadow-sm active:scale-95",
             children: isBuffering ? /* @__PURE__ */ jsxRuntimeExports.jsx(LoaderCircle, { className: "h-4 w-4 animate-spin" }) : isPlaying ? /* @__PURE__ */ jsxRuntimeExports.jsx(Pause, { className: "h-4 w-4" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Play, { className: "ml-0.5 h-4 w-4" })
           }
         ),
@@ -63717,7 +68368,7 @@ function MusicMiniPlayer() {
             type: "button",
             onClick: next,
             "aria-label": "Next track",
-            className: "flex h-9 w-9 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]",
+            className: "flex h-9 w-9 items-center justify-center rounded-xl text-slate-700 active:bg-slate-100 dark:text-[#F8FAFC] dark:active:bg-[#1B253D]",
             children: /* @__PURE__ */ jsxRuntimeExports.jsx(SkipForward, { className: "h-4 w-4" })
           }
         ),
@@ -63727,7 +68378,7 @@ function MusicMiniPlayer() {
             type: "button",
             onClick: stopAndClear,
             "aria-label": "Close player",
-            className: "flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-[#94A3B8] dark:hover:bg-[#1B253D]",
+            className: "flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 active:bg-slate-100 dark:text-[#94A3B8] dark:active:bg-[#1B253D]",
             children: /* @__PURE__ */ jsxRuntimeExports.jsx(X$1, { className: "h-4 w-4" })
           }
         )
@@ -63748,6 +68399,8 @@ function FullPlayerModal() {
     repeatMode,
     error: error2,
     playerOpen,
+    equalizer,
+    settings,
     setPlayerOpen,
     registerYtSlot,
     togglePlay,
@@ -63761,25 +68414,31 @@ function FullPlayerModal() {
     isLiked,
     toggleLike,
     isSaved,
+    getSavedSong,
     saveSong,
     removeSavedSong,
     sleepMode,
     sleepEndsAt,
     setSleepTimer,
-    getLyricsFor
+    getLyricsFor,
+    getLyricsOffset,
+    setLyricsOffset
   } = useMusic();
   const { showToast } = useOxmi();
   const [showLyrics, setShowLyrics] = reactExports.useState(false);
   const [lyricsFullscreen, setLyricsFullscreen] = reactExports.useState(false);
   const [showQueue, setShowQueue] = reactExports.useState(false);
   const [showSleep, setShowSleep] = reactExports.useState(false);
+  const [eqOpen, setEqOpen] = reactExports.useState(false);
+  const [lyricsEditorOpen, setLyricsEditorOpen] = reactExports.useState(false);
+  const [playlistPickOpen, setPlaylistPickOpen] = reactExports.useState(false);
   const [lyricsRaw, setLyricsRaw] = reactExports.useState(null);
   const [lyricsLoading, setLyricsLoading] = reactExports.useState(false);
-  const lyricsForIdRef = React.useRef(null);
-  const lyricsReqSeqRef = React.useRef(0);
-  const ytContainerRef = React.useRef(null);
-  const modalScrollRef = React.useRef(null);
-  const modalHeaderRef = React.useRef(null);
+  const lyricsForIdRef = reactExports.useRef(null);
+  const lyricsReqSeqRef = reactExports.useRef(0);
+  const ytContainerRef = reactExports.useRef(null);
+  const modalScrollRef = reactExports.useRef(null);
+  const modalHeaderRef = reactExports.useRef(null);
   const loadLyrics = React.useCallback(
     (song, force = false) => {
       if (!force && lyricsForIdRef.current === song.id) return;
@@ -63787,7 +68446,7 @@ function FullPlayerModal() {
       const reqId = ++lyricsReqSeqRef.current;
       setLyricsRaw(null);
       setLyricsLoading(true);
-      getLyricsFor(song).then((res) => {
+      getLyricsFor(song, force).then((res) => {
         if (lyricsReqSeqRef.current !== reqId) return;
         setLyricsRaw(res);
         setLyricsLoading(false);
@@ -63799,7 +68458,7 @@ function FullPlayerModal() {
     [getLyricsFor]
   );
   reactExports.useEffect(() => {
-    if (playerOpen && !showLyrics && !lyricsFullscreen && !showSleep && playbackSource === "youtube" && ytContainerRef.current) {
+    if (playerOpen && !showLyrics && !lyricsFullscreen && !showSleep && !eqOpen && !lyricsEditorOpen && !playlistPickOpen && playbackSource === "youtube" && ytContainerRef.current) {
       registerYtSlot({
         slot: ytContainerRef.current,
         scrollContainer: modalScrollRef.current,
@@ -63809,25 +68468,38 @@ function FullPlayerModal() {
       registerYtSlot(null);
     }
     return () => registerYtSlot(null);
-  }, [playerOpen, showLyrics, lyricsFullscreen, showSleep, playbackSource, registerYtSlot]);
+  }, [
+    playerOpen,
+    showLyrics,
+    lyricsFullscreen,
+    showSleep,
+    eqOpen,
+    lyricsEditorOpen,
+    playlistPickOpen,
+    playbackSource,
+    registerYtSlot
+  ]);
   reactExports.useEffect(() => {
     if (!playerOpen || !currentSong) return;
-    if (!showLyrics && !lyricsFullscreen) return;
+    if (!showLyrics && !lyricsFullscreen && !lyricsEditorOpen) return;
     loadLyrics(currentSong, false);
-  }, [playerOpen, showLyrics, lyricsFullscreen, currentSong, loadLyrics]);
+  }, [playerOpen, showLyrics, lyricsFullscreen, lyricsEditorOpen, currentSong, loadLyrics]);
   if (!playerOpen || !currentSong) return null;
   const liked = isLiked(currentSong.id);
   const saved = isSaved(currentSong.id);
+  const savedInfo = getSavedSong(currentSong.id);
+  const offsetMs = getLyricsOffset(currentSong.id);
   const lines = lyricsRaw ? parseLyrics(lyricsRaw) : [];
   const hasTiming = lines.some((l2) => l2.timeMs !== null);
   let activeLineIdx = -1;
   if (hasTiming) {
-    const ms = positionSec * 1e3;
+    const ms = positionSec * 1e3 + offsetMs;
     for (let i2 = 0; i2 < lines.length; i2++) {
       const t = lines[i2].timeMs;
       if (t !== null && t <= ms) activeLineIdx = i2;
     }
   }
+  const sourceBadge = playbackSource === "local" ? "Local File" : playbackSource === "offline_download" ? "Offline Download" : playbackSource === "offline_cache" ? "Cached Offline" : playbackSource === "youtube" ? "YouTube Full" : playbackSource === "audius" ? "Full Audio" : playbackSource === "preview" ? "30s Preview" : "Offline";
   const sleepLabel = sleepMode === "off" ? "Sleep" : sleepMode === "endOfTrack" ? "End" : sleepEndsAt ? `${Math.max(1, Math.ceil((sleepEndsAt - Date.now()) / 6e4))}m` : "Timer";
   return /* @__PURE__ */ jsxRuntimeExports.jsxs(
     "div",
@@ -63839,7 +68511,7 @@ function FullPlayerModal() {
           "header",
           {
             ref: modalHeaderRef,
-            className: "sticky top-0 z-10 flex items-center justify-between border-b border-slate-200/80 bg-white/85 px-4 py-3 backdrop-blur-md dark:border-[#24304A]/80 dark:bg-[#070A14]/85",
+            className: "pt-safe sticky top-0 z-10 flex items-center justify-between border-b border-slate-200/80 bg-white/90 px-3 py-2.5 backdrop-blur-md dark:border-[#24304A]/80 dark:bg-[#070A14]/90",
             children: [
               /* @__PURE__ */ jsxRuntimeExports.jsx(
                 "button",
@@ -63847,12 +68519,19 @@ function FullPlayerModal() {
                   type: "button",
                   onClick: () => setPlayerOpen(false),
                   "aria-label": "Collapse player",
-                  className: "flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]",
+                  className: "flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 dark:text-[#CBD5E1]",
                   children: /* @__PURE__ */ jsxRuntimeExports.jsx(ChevronDown, { className: "h-6 w-6" })
                 }
               ),
-              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-display text-sm font-bold text-slate-900 dark:text-[#F8FAFC]", children: "Now Playing" }),
-              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1.5", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-col items-center", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-display text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-[#F8FAFC]", children: "Now Playing" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "text-[10.5px] font-semibold text-[#22C55E]", children: [
+                  sourceBadge,
+                  settings.playbackSpeed !== 1 ? ` · ${settings.playbackSpeed}x` : "",
+                  equalizer.enabled ? " · EQ" : ""
+                ] })
+              ] }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1", children: [
                 /* @__PURE__ */ jsxRuntimeExports.jsxs(
                   "button",
                   {
@@ -63861,9 +68540,7 @@ function FullPlayerModal() {
                       setShowLyrics((v2) => !v2);
                       setLyricsFullscreen(false);
                     },
-                    title: "3D Lyrics",
-                    "aria-label": "Toggle 3D lyrics",
-                    className: `inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition ${showLyrics ? "oxmi-brand-gradient text-white shadow-md shadow-[#7C3AED]/30" : "border border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-slate-200/70 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1] dark:hover:bg-[#1B253D]"}`,
+                    className: `inline-flex h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-bold transition ${showLyrics ? "oxmi-brand-gradient text-white" : "bg-slate-100 text-slate-700 dark:bg-[#151D30] dark:text-[#CBD5E1]"}`,
                     children: [
                       /* @__PURE__ */ jsxRuntimeExports.jsx(MicVocal, { className: "h-3.5 w-3.5" }),
                       /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "Lyrics" })
@@ -63878,9 +68555,8 @@ function FullPlayerModal() {
                       setLyricsFullscreen(false);
                       stopAndClear();
                     },
-                    title: "Stop music",
                     "aria-label": "Stop music",
-                    className: "flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]",
+                    className: "flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 dark:text-[#CBD5E1]",
                     children: /* @__PURE__ */ jsxRuntimeExports.jsx(X$1, { className: "h-4.5 w-4.5" })
                   }
                 )
@@ -63888,7 +68564,7 @@ function FullPlayerModal() {
             ]
           }
         ),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mx-auto flex w-full max-w-md flex-1 flex-col items-center px-6 py-6 pb-12", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pb-safe mx-auto flex w-full max-w-md flex-1 flex-col items-center px-5 py-5 pb-12", children: [
           !showLyrics ? playbackSource === "youtube" ? /* @__PURE__ */ jsxRuntimeExports.jsxs(
             "div",
             {
@@ -63907,7 +68583,7 @@ function FullPlayerModal() {
                 /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "absolute inset-0 flex items-center justify-center bg-black/35", children: /* @__PURE__ */ jsxRuntimeExports.jsx(LoaderCircle, { className: "h-8 w-8 animate-spin text-white" }) })
               ]
             }
-          ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "aspect-square w-full overflow-hidden rounded-3xl border border-slate-200 bg-slate-200 shadow-2xl dark:border-[#24304A] dark:bg-[#1B253D]", children: currentSong.thumbnailUrl ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+          ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "aspect-square max-h-[340px] w-full overflow-hidden rounded-3xl border border-slate-200 bg-slate-200 shadow-2xl dark:border-[#24304A] dark:bg-[#1B253D]", children: currentSong.thumbnailUrl ? /* @__PURE__ */ jsxRuntimeExports.jsx(
             "img",
             {
               src: currentSong.thumbnailUrl,
@@ -63915,30 +68591,82 @@ function FullPlayerModal() {
               className: "h-full w-full object-cover",
               referrerPolicy: "no-referrer"
             }
-          ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center bg-gradient-to-br from-[#7C3AED]/30 to-[#2563EB]/30 text-[#60A5FA]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-20 w-20" }) }) }) : /* @__PURE__ */ jsxRuntimeExports.jsx(
-            Lyrics3DStage,
-            {
-              song: currentSong,
-              lines,
-              hasTiming,
-              activeLineIdx,
-              loading: lyricsLoading,
-              isPlaying,
-              positionSec,
-              durationSec,
-              onSeek: seek,
-              onToggleFullscreen: () => setLyricsFullscreen(true),
-              onRetry: () => loadLyrics(currentSong, true)
-            }
-          ),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-6 w-full text-center", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "font-display text-2xl font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: currentSong.title }),
-            /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "mt-1 text-sm text-slate-500 dark:text-[#94A3B8]", children: [
-              currentSong.artist,
-              playbackSource === "youtube" || playbackSource === "audius" ? " · Full track" : playbackSource === "preview" ? " · 30s preview" : ""
+          ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex h-full w-full items-center justify-center bg-gradient-to-br from-[#7C3AED]/30 to-[#2563EB]/30 text-[#60A5FA]", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-20 w-20" }) }) }) : /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "w-full space-y-2.5", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              Lyrics3DStage,
+              {
+                song: currentSong,
+                lines,
+                hasTiming,
+                activeLineIdx,
+                loading: lyricsLoading,
+                isPlaying,
+                positionSec: Math.max(0, positionSec + offsetMs / 1e3),
+                durationSec,
+                onSeek: seek,
+                onToggleFullscreen: () => setLyricsFullscreen(true),
+                onRetry: () => loadLyrics(currentSong, true)
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 dark:border-[#24304A] dark:bg-[#111827]", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1.5", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => setLyricsOffset(currentSong.id, offsetMs - 100),
+                    className: "flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-[#1B253D] dark:text-[#F8FAFC]",
+                    "aria-label": "Sync earlier",
+                    children: /* @__PURE__ */ jsxRuntimeExports.jsx(Minus, { className: "h-3.5 w-3.5" })
+                  }
+                ),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "min-w-[52px] text-center tabular-nums text-[11px] font-bold text-slate-600 dark:text-[#CBD5E1]", children: [
+                  offsetMs > 0 ? `+${(offsetMs / 1e3).toFixed(1)}` : (offsetMs / 1e3).toFixed(1),
+                  "s"
+                ] }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => setLyricsOffset(currentSong.id, offsetMs + 100),
+                    className: "flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-[#1B253D] dark:text-[#F8FAFC]",
+                    "aria-label": "Sync later",
+                    children: /* @__PURE__ */ jsxRuntimeExports.jsx(Plus, { className: "h-3.5 w-3.5" })
+                  }
+                ),
+                offsetMs !== 0 && /* @__PURE__ */ jsxRuntimeExports.jsx(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => setLyricsOffset(currentSong.id, 0),
+                    className: "p-1 text-slate-400",
+                    "aria-label": "Reset offset",
+                    children: /* @__PURE__ */ jsxRuntimeExports.jsx(RotateCcw, { className: "h-3.5 w-3.5" })
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => setLyricsEditorOpen(true),
+                  className: "inline-flex h-7 items-center gap-1 rounded-lg bg-[#7C3AED]/15 px-2.5 text-[11px] font-bold text-[#7C3AED] dark:text-[#A78BFA]",
+                  children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(PenLine, { className: "h-3 w-3" }),
+                    "Edit Offline"
+                  ]
+                }
+              )
             ] })
           ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-6 w-full", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-5 w-full text-center", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "line-clamp-2 font-display text-xl font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: currentSong.title }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "mt-1 truncate text-sm text-slate-500 dark:text-[#94A3B8]", children: [
+              currentSong.artist,
+              savedInfo ? ` · ${formatBytes(savedInfo.fileSizeBytes)}` : ""
+            ] })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-5 w-full", children: [
             /* @__PURE__ */ jsxRuntimeExports.jsx(
               "input",
               {
@@ -63961,14 +68689,14 @@ function FullPlayerModal() {
               /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: DateFormatter.formatSeconds(durationSec) })
             ] })
           ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-5 flex w-full items-center justify-between", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-4 flex w-full items-center justify-between", children: [
             /* @__PURE__ */ jsxRuntimeExports.jsx(
               "button",
               {
                 type: "button",
                 onClick: () => setShuffle(!shuffleEnabled),
                 "aria-label": "Shuffle",
-                className: `p-2 ${shuffleEnabled ? "text-[#7C3AED]" : "text-slate-500 dark:text-[#94A3B8]"}`,
+                className: `flex h-11 w-11 items-center justify-center rounded-xl ${shuffleEnabled ? "text-[#7C3AED]" : "text-slate-500 dark:text-[#94A3B8]"}`,
                 children: /* @__PURE__ */ jsxRuntimeExports.jsx(Shuffle, { className: "h-5 w-5" })
               }
             ),
@@ -63978,7 +68706,7 @@ function FullPlayerModal() {
                 type: "button",
                 onClick: previous,
                 "aria-label": "Previous",
-                className: "p-2 text-slate-900 dark:text-[#F8FAFC]",
+                className: "flex h-12 w-12 items-center justify-center rounded-xl text-slate-900 active:scale-90 dark:text-[#F8FAFC]",
                 children: /* @__PURE__ */ jsxRuntimeExports.jsx(SkipBack, { className: "h-7 w-7" })
               }
             ),
@@ -63998,7 +68726,7 @@ function FullPlayerModal() {
                 type: "button",
                 onClick: next,
                 "aria-label": "Next",
-                className: "p-2 text-slate-900 dark:text-[#F8FAFC]",
+                className: "flex h-12 w-12 items-center justify-center rounded-xl text-slate-900 active:scale-90 dark:text-[#F8FAFC]",
                 children: /* @__PURE__ */ jsxRuntimeExports.jsx(SkipForward, { className: "h-7 w-7" })
               }
             ),
@@ -64008,54 +68736,88 @@ function FullPlayerModal() {
                 type: "button",
                 onClick: cycleRepeat,
                 "aria-label": "Repeat",
-                className: `p-2 ${repeatMode !== "off" ? "text-[#7C3AED]" : "text-slate-500 dark:text-[#94A3B8]"}`,
+                className: `flex h-11 w-11 items-center justify-center rounded-xl ${repeatMode !== "off" ? "text-[#7C3AED]" : "text-slate-500 dark:text-[#94A3B8]"}`,
                 children: repeatMode === "one" ? /* @__PURE__ */ jsxRuntimeExports.jsx(Repeat1, { className: "h-5 w-5" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Repeat, { className: "h-5 w-5" })
               }
             )
           ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-5 flex w-full items-center justify-around", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-5 grid w-full grid-cols-5 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 dark:border-[#24304A] dark:bg-[#111827]", children: [
             /* @__PURE__ */ jsxRuntimeExports.jsx(
-              "button",
+              PlayerToolButton,
               {
-                type: "button",
-                onClick: () => toggleLike(currentSong),
-                "aria-label": "Like song",
-                className: "flex h-10 w-10 items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-[#151D30]",
-                children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+                icon: /* @__PURE__ */ jsxRuntimeExports.jsx(
                   Heart,
                   {
-                    className: `h-5 w-5 ${liked ? "fill-[#EF4444] text-[#EF4444]" : "text-slate-600 dark:text-[#CBD5E1]"}`
+                    className: `h-4.5 w-4.5 ${liked ? "fill-[#EF4444] text-[#EF4444]" : ""}`
                   }
-                )
+                ),
+                label: "Like",
+                active: liked,
+                onClick: () => toggleLike(currentSong)
               }
             ),
-            /* @__PURE__ */ jsxRuntimeExports.jsx(
-              "button",
+            !currentSong.isLocal ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+              PlayerToolButton,
               {
-                type: "button",
+                icon: saved ? /* @__PURE__ */ jsxRuntimeExports.jsx(BookmarkCheck, { className: "h-4.5 w-4.5 text-[#22C55E]" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Download, { className: "h-4.5 w-4.5" }),
+                label: saved ? "Saved" : "Save",
+                active: saved,
                 onClick: () => {
                   if (saved) {
                     removeSavedSong(currentSong.id);
-                    showToast("Removed from OXMI library", "info");
+                    showToast("Removed offline copy", "info");
                   } else {
                     saveSong(currentSong);
-                    showToast("Saved inside OXMI Music", "success");
+                    showToast("Added to download queue", "success");
                   }
-                },
-                "aria-label": "Save inside OXMI",
-                className: "flex h-10 w-10 items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-[#151D30]",
-                children: saved ? /* @__PURE__ */ jsxRuntimeExports.jsx(BookmarkCheck, { className: "h-5 w-5 text-[#22C55E]" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Download, { className: "h-5 w-5 text-slate-600 dark:text-[#CBD5E1]" })
+                }
+              }
+            ) : /* @__PURE__ */ jsxRuntimeExports.jsx(
+              PlayerToolButton,
+              {
+                icon: /* @__PURE__ */ jsxRuntimeExports.jsx(ListPlus, { className: "h-4.5 w-4.5" }),
+                label: "List",
+                onClick: () => setPlaylistPickOpen(true)
               }
             ),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              PlayerToolButton,
+              {
+                icon: /* @__PURE__ */ jsxRuntimeExports.jsx(SlidersVertical, { className: "h-4.5 w-4.5" }),
+                label: settings.playbackSpeed !== 1 ? `${settings.playbackSpeed}x` : "EQ",
+                active: equalizer.enabled || settings.playbackSpeed !== 1,
+                onClick: () => setEqOpen(true)
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              PlayerToolButton,
+              {
+                icon: /* @__PURE__ */ jsxRuntimeExports.jsx(Moon, { className: "h-4.5 w-4.5" }),
+                label: sleepLabel,
+                active: sleepMode !== "off",
+                onClick: () => setShowSleep(true)
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              PlayerToolButton,
+              {
+                icon: /* @__PURE__ */ jsxRuntimeExports.jsx(ListMusic, { className: "h-4.5 w-4.5" }),
+                label: "Queue",
+                active: showQueue,
+                onClick: () => setShowQueue((q) => !q)
+              }
+            )
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-2.5 flex w-full gap-2", children: [
             /* @__PURE__ */ jsxRuntimeExports.jsxs(
               "button",
               {
                 type: "button",
-                onClick: () => setShowSleep(true),
-                className: `inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-[#151D30] ${sleepMode !== "off" ? "text-[#7C3AED] dark:text-[#60A5FA]" : "text-slate-600 dark:text-[#CBD5E1]"}`,
+                onClick: () => setPlaylistPickOpen(true),
+                className: "inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#CBD5E1]",
                 children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(Moon, { className: "h-4 w-4" }),
-                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: sleepLabel })
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(ListPlus, { className: "h-3.5 w-3.5 text-[#7C3AED]" }),
+                  "Add to Playlist"
                 ]
               }
             ),
@@ -64067,34 +68829,41 @@ function FullPlayerModal() {
                   setShowLyrics(true);
                   setLyricsFullscreen(true);
                 },
-                className: `inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-[#151D30] ${showLyrics || lyricsFullscreen ? "text-[#7C3AED] dark:text-[#60A5FA]" : "text-slate-600 dark:text-[#CBD5E1]"}`,
+                className: "inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#CBD5E1]",
                 children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(MicVocal, { className: "h-4 w-4" }),
-                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "3D Lyrics" })
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(MicVocal, { className: "h-3.5 w-3.5 text-[#2563EB] dark:text-[#60A5FA]" }),
+                  "3D Lyrics"
                 ]
               }
             ),
-            /* @__PURE__ */ jsxRuntimeExports.jsx(
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(
               "button",
               {
                 type: "button",
-                onClick: () => setShowQueue((q) => !q),
-                "aria-label": "Toggle queue",
-                className: `flex h-10 w-10 items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-[#151D30] ${showQueue ? "text-[#7C3AED] dark:text-[#60A5FA]" : "text-slate-600 dark:text-[#CBD5E1]"}`,
-                children: /* @__PURE__ */ jsxRuntimeExports.jsx(ListMusic, { className: "h-5 w-5" })
+                onClick: () => setEqOpen(true),
+                className: "inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#CBD5E1]",
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(Gauge, { className: "h-3.5 w-3.5 text-[#22C55E]" }),
+                  settings.playbackSpeed,
+                  "x"
+                ]
               }
             )
           ] }),
           error2 && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "mt-3 text-center text-xs text-[#EF4444]", children: error2 }),
-          showQueue && queue.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-6 w-full space-y-2", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "font-display text-sm font-bold text-slate-900 dark:text-[#F8FAFC]", children: "Up Next" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#151D30]", children: queue.map((s, idx) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+          showQueue && queue.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-5 w-full space-y-2", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("h3", { className: "font-display text-sm font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: [
+              "Up Next (",
+              queue.length,
+              ")"
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#111827]", children: queue.map((s, idx) => /* @__PURE__ */ jsxRuntimeExports.jsx(
               SongRow,
               {
                 song: s,
                 active: s.id === currentSong.id,
                 playing: s.id === currentSong.id && isPlaying,
-                saved: isSaved(s.id),
+                savedInfo: getSavedSong(s.id),
                 bordered: idx > 0,
                 onPlay: () => seekToIndex(idx)
               },
@@ -64102,46 +68871,40 @@ function FullPlayerModal() {
             )) })
           ] })
         ] }),
-        showSleep && /* @__PURE__ */ jsxRuntimeExports.jsx(
-          "div",
+        /* @__PURE__ */ jsxRuntimeExports.jsx(AndroidSheet, { open: showSleep, onClose: () => setShowSleep(false), title: "Sleep Timer", subtitle: "Music pauses automatically when the timer ends.", children: /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "space-y-1", children: [
+          { mode: "off", label: "Off" },
+          { mode: "minutes", minutes: 15, label: "15 minutes" },
+          { mode: "minutes", minutes: 30, label: "30 minutes" },
+          { mode: "minutes", minutes: 45, label: "45 minutes" },
+          { mode: "minutes", minutes: 60, label: "60 minutes" },
+          { mode: "endOfTrack", label: "End of track" }
+        ].map((opt) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "button",
           {
-            className: "fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4",
-            onClick: () => setShowSleep(false),
-            children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
-              "div",
-              {
-                className: "w-full max-w-sm rounded-t-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-[#24304A] dark:bg-[#111827] sm:rounded-3xl",
-                onClick: (e2) => e2.stopPropagation(),
-                children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "font-display text-base font-bold text-slate-900 dark:text-[#F8FAFC]", children: "Sleep Timer" }),
-                  /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "mt-1 text-xs text-slate-500 dark:text-[#94A3B8]", children: "Music will pause automatically when the timer ends." }),
-                  /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "mt-4 space-y-1", children: [
-                    { mode: "off", label: "Off" },
-                    { mode: "minutes", minutes: 15, label: "15 minutes" },
-                    { mode: "minutes", minutes: 30, label: "30 minutes" },
-                    { mode: "minutes", minutes: 45, label: "45 minutes" },
-                    { mode: "minutes", minutes: 60, label: "60 minutes" },
-                    { mode: "endOfTrack", label: "End of track" }
-                  ].map((opt) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
-                    "button",
-                    {
-                      type: "button",
-                      onClick: () => {
-                        setSleepTimer(opt.mode, opt.minutes);
-                        setShowSleep(false);
-                        showToast(`Sleep timer: ${opt.label}`, "info");
-                      },
-                      className: "flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100 dark:text-[#F8FAFC] dark:hover:bg-[#1B253D]",
-                      children: [
-                        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: opt.label }),
-                        (opt.mode === "off" && sleepMode === "off" || opt.mode === "endOfTrack" && sleepMode === "endOfTrack") && /* @__PURE__ */ jsxRuntimeExports.jsx(Check, { className: "h-4 w-4 text-[#7C3AED]" })
-                      ]
-                    },
-                    opt.label
-                  )) })
-                ]
-              }
-            )
+            type: "button",
+            onClick: () => {
+              setSleepTimer(opt.mode, opt.minutes);
+              setShowSleep(false);
+              showToast(`Sleep timer: ${opt.label}`, "info");
+            },
+            className: "flex min-h-[48px] w-full items-center justify-between rounded-2xl px-4 text-sm font-semibold text-slate-800 active:bg-slate-100 dark:text-[#F8FAFC] dark:active:bg-[#1B253D]",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: opt.label }),
+              (opt.mode === "off" && sleepMode === "off" || opt.mode === "endOfTrack" && sleepMode === "endOfTrack") && /* @__PURE__ */ jsxRuntimeExports.jsx(Check, { className: "h-4 w-4 text-[#7C3AED]" })
+            ]
+          },
+          opt.label
+        )) }) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(EqualizerSpeedSheet, { open: eqOpen, onClose: () => setEqOpen(false) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(PlaylistPickerSheet, { song: playlistPickOpen ? currentSong : null, onClose: () => setPlaylistPickOpen(false) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          LyricsEditorSheet,
+          {
+            song: currentSong,
+            initialLyrics: lyricsRaw ?? "",
+            open: lyricsEditorOpen,
+            onClose: () => setLyricsEditorOpen(false),
+            onSaved: (text) => setLyricsRaw(text)
           }
         ),
         lyricsFullscreen && /* @__PURE__ */ jsxRuntimeExports.jsx(
@@ -64153,7 +68916,7 @@ function FullPlayerModal() {
             activeLineIdx,
             loading: lyricsLoading,
             isPlaying,
-            positionSec,
+            positionSec: Math.max(0, positionSec + offsetMs / 1e3),
             durationSec,
             fullscreen: true,
             onSeek: seek,
@@ -64168,167 +68931,21 @@ function FullPlayerModal() {
     }
   );
 }
-function MusicSettingsView({ onBack }) {
-  const { settings, savedSongs, updateSettings, clearSavedSongs } = useMusic();
-  const { showToast } = useOxmi();
-  const totalBytes = savedSongs.reduce((sum, s) => sum + s.fileSizeBytes, 0);
-  const sizeLabel = `${(totalBytes / (1024 * 1024)).toFixed(1)} MB`;
-  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex h-full flex-col overflow-y-auto bg-[#F8FAFC] dark:bg-[#070A14]", children: [
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("header", { className: "sticky top-0 z-10 flex items-center gap-2.5 border-b border-slate-200 bg-white px-4 py-3 dark:border-[#24304A] dark:bg-[#0B0F1B]", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsx(
-        "button",
-        {
-          type: "button",
-          onClick: onBack,
-          "aria-label": "Back",
-          className: "flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]",
-          children: /* @__PURE__ */ jsxRuntimeExports.jsx(ArrowLeft, { className: "h-5 w-5" })
-        }
-      ),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("h1", { className: "font-display text-lg font-extrabold text-slate-900 dark:text-[#F8FAFC]", children: "Music Settings" })
-    ] }),
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mx-auto w-full max-w-xl space-y-4 px-4 py-6 pb-28", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white dark:divide-[#24304A] dark:border-[#24304A] dark:bg-[#151D30]", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-3 p-4", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(SlidersVertical, { className: "h-5 w-5 text-[#7C3AED]" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]", children: "Audio quality" }),
-              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-slate-500 dark:text-[#94A3B8]", children: "Choose streaming quality preference" })
-            ] })
-          ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs(
-            "select",
-            {
-              value: settings.audioQuality,
-              onChange: (e2) => updateSettings({ audioQuality: e2.target.value }),
-              className: "rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#F8FAFC]",
-              children: [
-                /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "auto", children: "Auto" }),
-                /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "high", children: "High" }),
-                /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "low", children: "Low" })
-              ]
-            }
-          )
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(
-          ToggleRow,
-          {
-            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(Sparkles, { className: "h-5 w-5 text-[#7C3AED]" }),
-            title: "Automatic suggestions",
-            subtitle: "Play similar radio tracks when queue ends",
-            checked: settings.autoRadio,
-            onChange: (v2) => updateSettings({ autoRadio: v2 })
-          }
-        ),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(
-          ToggleRow,
-          {
-            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(MicVocal, { className: "h-5 w-5 text-[#7C3AED]" }),
-            title: "Lyrics",
-            subtitle: "Show lyrics button in player",
-            checked: settings.showLyrics,
-            onChange: (v2) => updateSettings({ showLyrics: v2 })
-          }
-        )
-      ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white dark:divide-[#24304A] dark:border-[#24304A] dark:bg-[#151D30]", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-3 p-4", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(Moon, { className: "h-5 w-5 text-[#7C3AED]" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]", children: "Default sleep timer" }),
-              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-slate-500 dark:text-[#94A3B8]", children: "Preset duration for sleep timer" })
-            ] })
-          ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
-            "select",
-            {
-              value: settings.sleepMinutes,
-              onChange: (e2) => updateSettings({ sleepMinutes: Number(e2.target.value) }),
-              className: "rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#F8FAFC]",
-              children: [15, 30, 45, 60].map((m) => /* @__PURE__ */ jsxRuntimeExports.jsxs("option", { value: m, children: [
-                m,
-                " min"
-              ] }, m))
-            }
-          )
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(
-          ToggleRow,
-          {
-            icon: /* @__PURE__ */ jsxRuntimeExports.jsx(Wifi, { className: "h-5 w-5 text-[#7C3AED]" }),
-            title: "Download on Wi-Fi only",
-            subtitle: "Pause offline saves on cellular data",
-            checked: settings.wifiOnlyDownload,
-            onChange: (v2) => updateSettings({ wifiOnlyDownload: v2 })
-          }
-        ),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3 p-4", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx(Folder, { className: "h-5 w-5 text-[#7C3AED]" }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]", children: "Saved in OXMI" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "tabular-nums text-xs text-slate-500 dark:text-[#94A3B8]", children: [
-              savedSongs.length,
-              " tracks · ",
-              sizeLabel
-            ] })
-          ] })
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs(
-          "button",
-          {
-            type: "button",
-            disabled: savedSongs.length === 0,
-            onClick: () => {
-              clearSavedSongs();
-              showToast("Cleared saved tracks", "info");
-            },
-            className: "flex w-full items-center gap-3 p-4 text-left text-sm font-semibold text-[#EF4444] transition hover:bg-red-500/5 disabled:opacity-40",
-            children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx(Trash2, { className: "h-5 w-5" }),
-              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: "Clear all saved tracks" })
-            ]
-          }
-        )
-      ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "px-1 text-xs leading-relaxed text-slate-500 dark:text-[#64748B]", children: "Saved tracks remain inside OXMI CHAT. Search, suggestions, and full playback are powered directly by YouTube / YouTube Music with Audius fallback, and lyrics load from LRCLIB." })
-    ] })
-  ] });
-}
-function ToggleRow({
+function PlayerToolButton({
   icon,
-  title,
-  subtitle,
-  checked,
-  onChange
+  label,
+  active = false,
+  onClick
 }) {
   return /* @__PURE__ */ jsxRuntimeExports.jsxs(
     "button",
     {
       type: "button",
-      onClick: () => onChange(!checked),
-      className: "flex w-full items-center justify-between gap-3 p-4 text-left",
+      onClick,
+      className: `flex min-h-[50px] flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition active:scale-95 ${active ? "bg-[#7C3AED]/12 text-[#7C3AED] dark:text-[#A78BFA]" : "text-slate-600 dark:text-[#CBD5E1]"}`,
       children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3", children: [
-          icon,
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]", children: title }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-slate-500 dark:text-[#94A3B8]", children: subtitle })
-          ] })
-        ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(
-          "span",
-          {
-            className: `relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? "bg-[#7C3AED]" : "bg-slate-300 dark:bg-[#24304A]"}`,
-            children: /* @__PURE__ */ jsxRuntimeExports.jsx(
-              "span",
-              {
-                className: `inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform mt-0.5 ${checked ? "translate-x-5.5" : "translate-x-0.5"}`
-              }
-            )
-          }
-        )
+        icon,
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "truncate", children: label })
       ]
     }
   );

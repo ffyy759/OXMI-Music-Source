@@ -1,28 +1,83 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import type {
-  AudioQuality,
-  MusicSong,
-  RepeatMode,
-  SavedSong,
-  SleepTimerMode,
+import {
+  EQUALIZER_PRESETS,
+  type AudioQuality,
+  type DownloadQueueItem,
+  type EqualizerPresetId,
+  type EqualizerSettings,
+  type MusicListeningStats,
+  type MusicSong,
+  type OfflinePlaylist,
+  type OfflineSortOption,
+  type RepeatMode,
+  type SavedSong,
+  type SleepTimerMode,
+  type StorageBreakdown,
 } from '../types/models';
 import { fetchLyrics } from '../services/musicApi';
 import { resolveFullTrack, resolveViaAudius, type ResolvedCandidate } from '../services/fullTrackResolver';
+import {
+  cacheArtworkFromUrl,
+  clearAllLocalFiles,
+  clearArtworkCache as idbClearArtworkCache,
+  clearOfflineAudioByCategory,
+  clearOfflineLyrics as idbClearLyricsCache,
+  clearOrphanedCache,
+  deleteLocalFile,
+  deleteOfflineAudio,
+  enforceArtworkCacheLimit,
+  enforceAudioCacheLimit,
+  fetchBlobWithProgress,
+  getAllLyricsRecords,
+  getLocalFile,
+  getOfflineArtworkBlob,
+  getOfflineAudio,
+  getOfflineLyrics,
+  getStorageBreakdown,
+  isWifiConnection,
+  listLocalSongs,
+  probeMediaDuration,
+  putLocalFile,
+  putOfflineAudio,
+  putOfflineLyrics,
+  touchOfflineAudio,
+  updateLocalSongMeta,
+  updateLyricsOffset as idbUpdateLyricsOffset,
+} from '../services/offlineStore';
 
 const MUSIC_KEYS = {
   saved: 'oxmi_music_saved_v1',
   likes: 'oxmi_music_likes_v1',
   recents: 'oxmi_music_recents_v1',
   lyricsCache: 'oxmi_music_lyrics_v1',
+  lyricsOffsets: 'oxmi_music_lyrics_offsets_v1',
   settings: 'oxmi_music_settings_v1',
+  downloadQueue: 'oxmi_music_dl_queue_v1',
+  playlists: 'oxmi_music_playlists_v1',
+  stats: 'oxmi_music_stats_v1',
+  equalizer: 'oxmi_music_eq_v1',
+  backupSnapshot: 'oxmi_music_backup_snap_v1',
+  lastBackupAt: 'oxmi_music_last_backup_v1',
 };
 
-interface MusicSettings {
+export interface MusicSettings {
   audioQuality: AudioQuality;
   autoRadio: boolean;
   sleepMinutes: number;
   wifiOnlyDownload: boolean;
   showLyrics: boolean;
+  // Meld offline features
+  offlineMode: boolean;
+  autoDownloadLiked: boolean;
+  autoCachePlayed: boolean;
+  autoCacheLyrics: boolean;
+  maxSongCacheMb: number; // -1 unlimited
+  maxArtworkCacheMb: number; // -1 unlimited
+  includeLocalVideos: boolean;
+  playbackSpeed: number; // 0.5..2.0
+  preservePitch: boolean;
+  skipSilence: boolean;
+  defaultOfflineSort: OfflineSortOption;
 }
 
 const DEFAULT_SETTINGS: MusicSettings = {
@@ -31,6 +86,44 @@ const DEFAULT_SETTINGS: MusicSettings = {
   sleepMinutes: 30,
   wifiOnlyDownload: false,
   showLyrics: true,
+  offlineMode: false,
+  autoDownloadLiked: false,
+  autoCachePlayed: true,
+  autoCacheLyrics: true,
+  maxSongCacheMb: 500,
+  maxArtworkCacheMb: 100,
+  includeLocalVideos: false,
+  playbackSpeed: 1,
+  preservePitch: true,
+  skipSilence: false,
+  defaultOfflineSort: 'recent',
+};
+
+const DEFAULT_EQ: EqualizerSettings = {
+  enabled: false,
+  preset: 'flat',
+  bands: [0, 0, 0, 0, 0],
+  preampDb: 0,
+  normalizeVolume: false,
+};
+
+const DEFAULT_STATS: MusicListeningStats = {
+  totalPlays: 0,
+  totalSeconds: 0,
+  tracks: {},
+};
+
+const EMPTY_STORAGE: StorageBreakdown = {
+  downloadsCount: 0,
+  downloadsBytes: 0,
+  cacheCount: 0,
+  cacheBytes: 0,
+  localCount: 0,
+  localBytes: 0,
+  artworkCount: 0,
+  artworkBytes: 0,
+  lyricsCount: 0,
+  lyricsBytes: 0,
 };
 
 function readJson<T>(key: string, fallback: T): T {
@@ -42,7 +135,15 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
-export type PlaybackSource = 'youtube' | 'audius' | 'preview' | 'offline' | null;
+export type PlaybackSource =
+  | 'youtube'
+  | 'audius'
+  | 'preview'
+  | 'offline_download'
+  | 'offline_cache'
+  | 'local'
+  | 'offline'
+  | null;
 
 // Minimal YouTube IFrame API typings
 interface YTPlayerInstance {
@@ -52,6 +153,7 @@ interface YTPlayerInstance {
   pauseVideo: () => void;
   stopVideo: () => void;
   seekTo: (seconds: number, allowSeekAhead?: boolean) => void;
+  setPlaybackRate?: (rate: number) => void;
   getCurrentTime: () => number;
   getDuration: () => number;
   getVideoData?: () => { video_id?: string; title?: string };
@@ -132,6 +234,13 @@ export interface YtSlotRegistration {
   header?: HTMLElement | null;
 }
 
+export interface BackupRestoreResult {
+  playlists: number;
+  likes: number;
+  recents: number;
+  lyrics: number;
+}
+
 export interface MusicContextValue {
   queue: MusicSong[];
   currentIndex: number;
@@ -149,14 +258,27 @@ export interface MusicContextValue {
   setPlayerOpen: (open: boolean) => void;
   registerYtSlot: (reg: YtSlotRegistration | null) => void;
 
+  // Network / Offline state
+  isOnline: boolean;
+  effectiveOffline: boolean;
+
   likedSongs: MusicSong[];
   recentSongs: MusicSong[];
   savedSongs: SavedSong[];
+  localSongs: MusicSong[];
+  playlists: OfflinePlaylist[];
+  downloadQueue: DownloadQueueItem[];
+  storageBreakdown: StorageBreakdown;
+  stats: MusicListeningStats;
+  equalizer: EqualizerSettings;
   settings: MusicSettings;
   sleepMode: SleepTimerMode;
   sleepEndsAt: number | null;
+  lastBackupAt: number | null;
 
   playQueue: (songs: MusicSong[], startIndex: number) => void;
+  playNext: (song: MusicSong) => void;
+  addToQueue: (song: MusicSong) => void;
   togglePlay: () => void;
   seek: (seconds: number) => void;
   next: () => void;
@@ -166,16 +288,76 @@ export interface MusicContextValue {
   cycleRepeat: () => void;
   stopAndClear: () => void;
 
+  // Likes & Offline Downloads Queue
   isLiked: (songId: string) => boolean;
   toggleLike: (song: MusicSong) => void;
   isSaved: (songId: string) => boolean;
+  getSavedSong: (songId: string) => SavedSong | undefined;
   saveSong: (song: MusicSong) => void;
+  enqueueManyDownloads: (songs: MusicSong[]) => number;
+  pauseDownload: (songId: string) => void;
+  resumeDownload: (songId: string) => void;
+  retryDownload: (songId: string) => void;
+  removeFromDownloadQueue: (songId: string) => void;
+  pauseAllDownloads: () => void;
+  resumeAllDownloads: () => void;
+  retryFailedDownloads: () => void;
+  clearCompletedDownloads: () => void;
+  clearDownloadQueue: () => void;
   removeSavedSong: (songId: string) => void;
-  clearSavedSongs: () => void;
+  clearSavedSongs: () => Promise<void>;
+
+  // Local device files
+  importLocalFiles: (files: FileList | File[]) => Promise<number>;
+  updateLocalSong: (
+    songId: string,
+    patch: Partial<Pick<MusicSong, 'title' | 'artist' | 'album' | 'thumbnailUrl'>>
+  ) => Promise<void>;
+  removeLocalSong: (songId: string) => Promise<void>;
+  clearLocalSongs: () => Promise<void>;
+
+  // Offline Playlists
+  createPlaylist: (name: string, description?: string) => OfflinePlaylist;
+  renamePlaylist: (id: string, name: string) => void;
+  deletePlaylist: (id: string) => void;
+  addSongToPlaylist: (playlistId: string, song: MusicSong) => void;
+  removeSongFromPlaylist: (playlistId: string, songId: string) => void;
+  togglePinPlaylist: (id: string) => void;
+  downloadPlaylist: (id: string) => number;
+
+  // Equalizer & Audio Controls
+  setEqualizerEnabled: (enabled: boolean) => void;
+  setEqualizerPreset: (preset: EqualizerPresetId) => void;
+  setEqualizerBand: (index: number, gainDb: number) => void;
+  setEqualizerPreamp: (gainDb: number) => void;
+  setNormalizeVolume: (enabled: boolean) => void;
+  setPlaybackSpeed: (speed: number) => void;
+
+  // Storage Maintenance
+  refreshStorageBreakdown: () => Promise<void>;
+  clearAudioCache: () => Promise<void>;
+  clearArtworkCache: () => Promise<void>;
+  clearLyricsCache: () => Promise<void>;
+  clearOrphanedStorage: () => Promise<number>;
+
+  // Lyrics Offline + Offset + Editor
+  getLyricsFor: (song: MusicSong, forceOnline?: boolean) => Promise<string | null>;
+  saveCustomLyrics: (songId: string, text: string) => Promise<void>;
+  getLyricsOffset: (songId: string) => number;
+  setLyricsOffset: (songId: string, offsetMs: number) => void;
+
+  // Offline Artwork helper
+  getCachedArtworkUrl: (songId: string) => Promise<string | null>;
+
+  // Backup / Restore & Stats
+  exportBackupJson: () => Promise<string>;
+  importBackupJson: (raw: string, mode: 'merge' | 'replace') => Promise<BackupRestoreResult>;
+  saveBackupSnapshot: () => Promise<void>;
+  restoreBackupSnapshot: () => Promise<BackupRestoreResult | null>;
+  resetStats: () => void;
 
   setSleepTimer: (mode: SleepTimerMode, minutes?: number) => void;
   updateSettings: (partial: Partial<MusicSettings>) => void;
-  getLyricsFor: (song: MusicSong) => Promise<string | null>;
 }
 
 const MusicContext = createContext<MusicContextValue | null>(null);
@@ -207,8 +389,24 @@ function getOrCreateYtHost(): HTMLDivElement {
   return host;
 }
 
+const EQ_FREQS = [60, 230, 910, 3600, 14000];
+
 export function MusicProvider({ children }: { children: React.ReactNode }) {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  // Plain HTML5 audio for non-CORS preview streams (never silenced by Web Audio!)
+  const plainAudioRef = useRef<HTMLAudioElement | null>(null);
+  // CORS-safe / Blob HTML5 audio routed through 5-band Web Audio EQ + GainNode
+  const eqAudioRef = useRef<HTMLAudioElement | null>(null);
+  const usingEqAudioRef = useRef(false);
+  const activeObjectUrlRef = useRef<string | null>(null);
+
+  // Web Audio graph refs
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const eqFiltersRef = useRef<BiquadFilterNode[]>([]);
+  const preampGainRef = useRef<GainNode | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const silenceSkipTickRef = useRef<number | null>(null);
+  const silenceFramesRef = useRef(0);
+
   const ytHostRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
   const ytReadyRef = useRef(false);
@@ -216,18 +414,26 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const ytPollRef = useRef<number | null>(null);
   const sleepTimerRef = useRef<number | null>(null);
   const fallbackTimerRef = useRef<number | null>(null);
+  const statsTimerRef = useRef<number | null>(null);
 
   const resolveSeqRef = useRef(0);
   const handleTrackEndedRef = useRef<() => void>(() => {});
   const currentSongRef = useRef<MusicSong | null>(null);
   const playbackSourceRef = useRef<PlaybackSource>(null);
 
-  // Strict tracking of which videoId SHOULD be playing so a stale iframe can never leak
   const desiredYtVideoIdRef = useRef<string | null>(null);
   const ytCandidatesRef = useRef<ResolvedCandidate[]>([]);
   const ytCandidateIdxRef = useRef(0);
   const shouldPlayRef = useRef(false);
   const ytMismatchFixCountRef = useRef(0);
+
+  // Download worker refs
+  const dlWorkerActiveRef = useRef(false);
+  const dlAbortRef = useRef<{ songId: string; controller: AbortController } | null>(null);
+
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
 
   const [queue, setQueue] = useState<MusicSong[]>([]);
   const [currentIndex, setCurrentIndex] = useState(-1);
@@ -247,6 +453,31 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const [likedSongs, setLikedSongs] = useState<MusicSong[]>(() => readJson(MUSIC_KEYS.likes, []));
   const [recentSongs, setRecentSongs] = useState<MusicSong[]>(() => readJson(MUSIC_KEYS.recents, []));
   const [savedSongs, setSavedSongs] = useState<SavedSong[]>(() => readJson(MUSIC_KEYS.saved, []));
+  const [localSongs, setLocalSongs] = useState<MusicSong[]>([]);
+  const [playlists, setPlaylists] = useState<OfflinePlaylist[]>(() =>
+    readJson(MUSIC_KEYS.playlists, [])
+  );
+  const [downloadQueue, setDownloadQueue] = useState<DownloadQueueItem[]>(() => {
+    const raw = readJson<DownloadQueueItem[]>(MUSIC_KEYS.downloadQueue, []);
+    // Reset interrupted running tasks cleanly back to queued on boot
+    return raw.map((it) => (it.state === 'running' ? { ...it, state: 'queued' } : it));
+  });
+  const [storageBreakdown, setStorageBreakdown] = useState<StorageBreakdown>(EMPTY_STORAGE);
+  const [stats, setStats] = useState<MusicListeningStats>(() =>
+    readJson(MUSIC_KEYS.stats, DEFAULT_STATS)
+  );
+  const [equalizer, setEqualizer] = useState<EqualizerSettings>(() => ({
+    ...DEFAULT_EQ,
+    ...readJson<Partial<EqualizerSettings>>(MUSIC_KEYS.equalizer, {}),
+  }));
+  const [lyricsOffsets, setLyricsOffsets] = useState<Record<string, number>>(() =>
+    readJson(MUSIC_KEYS.lyricsOffsets, {})
+  );
+  const [lastBackupAt, setLastBackupAt] = useState<number | null>(() => {
+    const v = Number(localStorage.getItem(MUSIC_KEYS.lastBackupAt) || 0);
+    return v > 0 ? v : null;
+  });
+
   const [settings, setSettings] = useState<MusicSettings>(() => ({
     ...DEFAULT_SETTINGS,
     ...readJson<Partial<MusicSettings>>(MUSIC_KEYS.settings, {}),
@@ -254,9 +485,46 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const [sleepMode, setSleepMode] = useState<SleepTimerMode>('off');
   const [sleepEndsAt, setSleepEndsAt] = useState<number | null>(null);
 
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const equalizerRef = useRef(equalizer);
+  equalizerRef.current = equalizer;
+  const isOnlineRef = useRef(isOnline);
+  isOnlineRef.current = isOnline;
+  const dlQueueRef = useRef(downloadQueue);
+  dlQueueRef.current = downloadQueue;
+
+  const effectiveOffline = settings.offlineMode || !isOnline;
+  const effectiveOfflineRef = useRef(effectiveOffline);
+  effectiveOfflineRef.current = effectiveOffline;
+
   const currentSong = currentIndex >= 0 && currentIndex < queue.length ? queue[currentIndex] : null;
   currentSongRef.current = currentSong;
 
+  const getActiveAudio = useCallback((): HTMLAudioElement | null => {
+    return usingEqAudioRef.current ? eqAudioRef.current : plainAudioRef.current;
+  }, []);
+
+  const revokeObjectUrl = useCallback(() => {
+    if (activeObjectUrlRef.current) {
+      URL.revokeObjectURL(activeObjectUrlRef.current);
+      activeObjectUrlRef.current = null;
+    }
+  }, []);
+
+  // Online / Offline event listeners
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  // Persist states
   useEffect(() => {
     localStorage.setItem(MUSIC_KEYS.likes, JSON.stringify(likedSongs));
   }, [likedSongs]);
@@ -270,14 +538,206 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   }, [savedSongs]);
 
   useEffect(() => {
+    localStorage.setItem(MUSIC_KEYS.playlists, JSON.stringify(playlists));
+  }, [playlists]);
+
+  useEffect(() => {
+    localStorage.setItem(MUSIC_KEYS.downloadQueue, JSON.stringify(downloadQueue));
+  }, [downloadQueue]);
+
+  useEffect(() => {
+    localStorage.setItem(MUSIC_KEYS.stats, JSON.stringify(stats));
+  }, [stats]);
+
+  useEffect(() => {
+    localStorage.setItem(MUSIC_KEYS.equalizer, JSON.stringify(equalizer));
+  }, [equalizer]);
+
+  useEffect(() => {
+    localStorage.setItem(MUSIC_KEYS.lyricsOffsets, JSON.stringify(lyricsOffsets));
+  }, [lyricsOffsets]);
+
+  useEffect(() => {
     localStorage.setItem(MUSIC_KEYS.settings, JSON.stringify(settings));
   }, [settings]);
 
-  // Position the persistent YouTube iframe OVER the FullPlayerModal slot purely with CSS.
-  // CRITICAL: NEVER call appendChild() to re-parent an iframe, because moving an iframe in the
-  // DOM destroys its bridge and reloads it back to its original initial src URL!
+  const refreshStorageBreakdown = useCallback(async () => {
+    const b = await getStorageBreakdown();
+    setStorageBreakdown(b);
+  }, []);
+
+  // Load local device files & storage stats on boot
   useEffect(() => {
-    const host = ytHostRef.current ?? (document.getElementById('oxmi-yt-player-host') as HTMLDivElement | null);
+    void listLocalSongs().then(setLocalSongs);
+    void refreshStorageBreakdown();
+  }, [refreshStorageBreakdown]);
+
+  // Apply Web Audio EQ filters & preamp whenever equalizer settings change
+  const applyEqNodes = useCallback((eq: EqualizerSettings) => {
+    const filters = eqFiltersRef.current;
+    const preamp = preampGainRef.current;
+    if (filters.length === 5) {
+      filters.forEach((f, idx) => {
+        const val = eq.enabled ? eq.bands[idx] ?? 0 : 0;
+        f.gain.value = Math.max(-12, Math.min(12, val));
+      });
+    }
+    if (preamp) {
+      const db = eq.enabled ? eq.preampDb : 0;
+      const normBoost = eq.normalizeVolume ? 1.5 : 0;
+      preamp.gain.value = Math.pow(10, (db + normBoost) / 20);
+    }
+  }, []);
+
+  const ensureEqAudioGraph = useCallback(() => {
+    const audio = eqAudioRef.current;
+    if (!audio || audioCtxRef.current) return;
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const source = ctx.createMediaElementSource(audio);
+      const preamp = ctx.createGain();
+      const filters: BiquadFilterNode[] = EQ_FREQS.map((freq, idx) => {
+        const f = ctx.createBiquadFilter();
+        f.type = idx === 0 ? 'lowshelf' : idx === 4 ? 'highshelf' : 'peaking';
+        f.frequency.value = freq;
+        if (f.type === 'peaking') f.Q.value = 1.1;
+        f.gain.value = 0;
+        return f;
+      });
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+
+      let node: AudioNode = source;
+      node.connect(preamp);
+      node = preamp;
+      for (const f of filters) {
+        node.connect(f);
+        node = f;
+      }
+      node.connect(analyser);
+      analyser.connect(ctx.destination);
+
+      audioCtxRef.current = ctx;
+      eqFiltersRef.current = filters;
+      preampGainRef.current = preamp;
+      analyserRef.current = analyser;
+      applyEqNodes(equalizerRef.current);
+    } catch {
+      // gracefully ignore Web Audio init issues
+    }
+  }, [applyEqNodes]);
+
+  useEffect(() => {
+    applyEqNodes(equalizer);
+  }, [equalizer, applyEqNodes]);
+
+  // Apply playback speed + preserve pitch across active HTML5 audio & YouTube
+  useEffect(() => {
+    const applyRate = (el: HTMLAudioElement | null) => {
+      if (!el) return;
+      el.playbackRate = settings.playbackSpeed;
+      const withPitch = el as HTMLAudioElement & {
+        preservesPitch?: boolean;
+        webkitPreservesPitch?: boolean;
+      };
+      if ('preservesPitch' in withPitch) withPitch.preservesPitch = settings.preservePitch;
+      if ('webkitPreservesPitch' in withPitch) withPitch.webkitPreservesPitch = settings.preservePitch;
+    };
+    applyRate(plainAudioRef.current);
+    applyRate(eqAudioRef.current);
+    if (ytReadyRef.current) {
+      try {
+        ytPlayerRef.current?.setPlaybackRate?.(settings.playbackSpeed);
+      } catch {
+        // ignore
+      }
+    }
+  }, [settings.playbackSpeed, settings.preservePitch]);
+
+  // Smart Skip Silence loop for EQ-graph audio (local files, downloads, cached & Audius)
+  useEffect(() => {
+    if (silenceSkipTickRef.current) {
+      window.clearInterval(silenceSkipTickRef.current);
+      silenceSkipTickRef.current = null;
+    }
+    if (!settings.skipSilence || !isPlaying) return;
+
+    silenceSkipTickRef.current = window.setInterval(() => {
+      if (!usingEqAudioRef.current || !analyserRef.current || !eqAudioRef.current) return;
+      if (eqAudioRef.current.paused || eqAudioRef.current.ended) return;
+      const buf = new Uint8Array(analyserRef.current.frequencyBinCount);
+      analyserRef.current.getByteTimeDomainData(buf);
+      let sumSq = 0;
+      for (let i = 0; i < buf.length; i++) {
+        const v = (buf[i] - 128) / 128;
+        sumSq += v * v;
+      }
+      const rms = Math.sqrt(sumSq / buf.length);
+      if (rms < 0.008) {
+        silenceFramesRef.current += 1;
+        if (silenceFramesRef.current >= 4) {
+          eqAudioRef.current.currentTime = Math.min(
+            (eqAudioRef.current.duration || 0) - 0.1,
+            eqAudioRef.current.currentTime + 0.55
+          );
+          silenceFramesRef.current = 0;
+        }
+      } else {
+        silenceFramesRef.current = 0;
+      }
+    }, 180);
+
+    return () => {
+      if (silenceSkipTickRef.current) {
+        window.clearInterval(silenceSkipTickRef.current);
+        silenceSkipTickRef.current = null;
+      }
+    };
+  }, [settings.skipSilence, isPlaying]);
+
+  // Track offline listening stats every 5 seconds while playing
+  useEffect(() => {
+    if (statsTimerRef.current) {
+      window.clearInterval(statsTimerRef.current);
+      statsTimerRef.current = null;
+    }
+    if (!isPlaying || !currentSong) return;
+
+    statsTimerRef.current = window.setInterval(() => {
+      const s = currentSongRef.current;
+      if (!s) return;
+      setStats((prev) => {
+        const existing = prev.tracks[s.id];
+        return {
+          totalPlays: prev.totalPlays,
+          totalSeconds: prev.totalSeconds + 5,
+          tracks: {
+            ...prev.tracks,
+            [s.id]: {
+              song: s,
+              playCount: existing?.playCount ?? 1,
+              totalSeconds: (existing?.totalSeconds ?? 0) + 5,
+              lastPlayedAt: Date.now(),
+            },
+          },
+        };
+      });
+    }, 5000);
+
+    return () => {
+      if (statsTimerRef.current) {
+        window.clearInterval(statsTimerRef.current);
+        statsTimerRef.current = null;
+      }
+    };
+  }, [isPlaying, currentSong?.id]);
+
+  // Position YouTube iframe over FullPlayerModal slot purely with CSS
+  useEffect(() => {
+    const host =
+      ytHostRef.current ?? (document.getElementById('oxmi-yt-player-host') as HTMLDivElement | null);
     if (!host) return;
     ytHostRef.current = host;
 
@@ -310,7 +770,6 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       const clipTop = Math.max(0, containerTop - rect.top);
       const clipBottom = Math.max(0, rect.bottom - containerBottom);
 
-      // If scrolled out of visible view, park cleanly so it stays alive without covering UI
       if (clipTop + clipBottom >= rect.height - 6) {
         parkHostElement(host);
         return;
@@ -330,7 +789,6 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         clipTop > 0 || clipBottom > 0
           ? `inset(${clipTop}px 0px ${clipBottom}px 0px round 24px)`
           : 'none';
-      // Keep invisible while buffering/switching to a new video so the old thumbnail never flashes
       host.style.opacity = ytVideoConfirmed ? '1' : '0.001';
       host.style.pointerEvents = ytVideoConfirmed ? 'auto' : 'none';
     };
@@ -366,7 +824,8 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
 
   const pauseAllEngines = useCallback(() => {
     shouldPlayRef.current = false;
-    audioRef.current?.pause();
+    plainAudioRef.current?.pause();
+    eqAudioRef.current?.pause();
     if (ytReadyRef.current) {
       try {
         ytPlayerRef.current?.pauseVideo();
@@ -378,21 +837,38 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     setIsPlaying(false);
   }, []);
 
-  const addRecent = useCallback((song: MusicSong) => {
-    setRecentSongs((prev) => [song, ...prev.filter((s) => s.id !== song.id)].slice(0, 30));
+  const addRecentAndStat = useCallback((song: MusicSong) => {
+    setRecentSongs((prev) => [song, ...prev.filter((s) => s.id !== song.id)].slice(0, 40));
+    setStats((prev) => {
+      const existing = prev.tracks[song.id];
+      return {
+        totalPlays: prev.totalPlays + 1,
+        totalSeconds: prev.totalSeconds,
+        tracks: {
+          ...prev.tracks,
+          [song.id]: {
+            song,
+            playCount: (existing?.playCount ?? 0) + 1,
+            totalSeconds: existing?.totalSeconds ?? 0,
+            lastPlayedAt: Date.now(),
+          },
+        },
+      };
+    });
   }, []);
 
   const playHtmlAudio = useCallback(
-    (url: string, source: 'audius' | 'preview', fallbackDuration?: number) => {
-      const audio = audioRef.current;
-      if (!audio) return;
-
+    (
+      url: string,
+      source: 'audius' | 'preview' | 'offline_download' | 'offline_cache' | 'local',
+      fallbackDuration?: number,
+      isObjectUrl = false
+    ) => {
+      // Stop the other audio engine & YouTube cleanly
       desiredYtVideoIdRef.current = null;
       ytCandidatesRef.current = [];
       ytCandidateIdxRef.current = 0;
       setYtVideoConfirmed(false);
-      playbackSourceRef.current = source;
-      setPlaybackSource(source);
       setYoutubeVideoId(null);
 
       if (ytReadyRef.current) {
@@ -404,13 +880,52 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
+      const useEqEngine = source !== 'preview';
+      usingEqAudioRef.current = useEqEngine;
+      const activeAudio = useEqEngine ? eqAudioRef.current : plainAudioRef.current;
+      const inactiveAudio = useEqEngine ? plainAudioRef.current : eqAudioRef.current;
+
+      if (inactiveAudio) {
+        inactiveAudio.pause();
+        inactiveAudio.removeAttribute('src');
+      }
+
+      if (!activeAudio) return;
+
+      if (isObjectUrl) {
+        if (activeObjectUrlRef.current && activeObjectUrlRef.current !== url) {
+          URL.revokeObjectURL(activeObjectUrlRef.current);
+        }
+        activeObjectUrlRef.current = url;
+      } else {
+        revokeObjectUrl();
+      }
+
+      if (useEqEngine) {
+        ensureEqAudioGraph();
+        if (audioCtxRef.current?.state === 'suspended') {
+          void audioCtxRef.current.resume().catch(() => {});
+        }
+        activeAudio.crossOrigin = isObjectUrl ? null : 'anonymous';
+      }
+
+      playbackSourceRef.current = source;
+      setPlaybackSource(source);
+
       stopTimers();
       shouldPlayRef.current = true;
       setDurationSec(fallbackDuration ?? 180);
       setIsBuffering(true);
-      audio.src = url;
-      audio.load();
-      audio
+      activeAudio.src = url;
+      activeAudio.playbackRate = settingsRef.current.playbackSpeed;
+      const withPitch = activeAudio as HTMLAudioElement & {
+        preservesPitch?: boolean;
+        webkitPreservesPitch?: boolean;
+      };
+      if ('preservesPitch' in withPitch) withPitch.preservesPitch = settingsRef.current.preservePitch;
+      if ('webkitPreservesPitch' in withPitch) withPitch.webkitPreservesPitch = settingsRef.current.preservePitch;
+      activeAudio.load();
+      activeAudio
         .play()
         .then(() => {
           if (playbackSourceRef.current !== source) return;
@@ -421,10 +936,10 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           if (playbackSourceRef.current !== source) return;
           setIsBuffering(false);
           setIsPlaying(false);
-          setError('Tap play again to start audio in your browser.');
+          setError('Tap play again to start audio.');
         });
     },
-    []
+    [ensureEqAudioGraph, revokeObjectUrl]
   );
 
   const loadSpecificVideoId = useCallback((player: YTPlayerInstance, videoId: string) => {
@@ -435,11 +950,9 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     setIsBuffering(true);
     try {
       player.loadVideoById({ videoId, startSeconds: 0 });
-      if (shouldPlayRef.current) {
-        player.playVideo();
-      }
+      if (shouldPlayRef.current) player.playVideo();
     } catch {
-      // ignore transient errors; onError handler handles unplayable IDs
+      // ignore transient errors
     }
   }, []);
 
@@ -475,7 +988,6 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     const candidates = ytCandidatesRef.current;
     const desiredNow = desiredYtVideoIdRef.current;
 
-    // Try next candidate videoId for the EXACT SAME song before falling back
     if (desiredNow && nextIdx < candidates.length && ytPlayerRef.current && ytReadyRef.current) {
       ytCandidateIdxRef.current = nextIdx;
       const nextCand = candidates[nextIdx];
@@ -498,7 +1010,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         if (audius?.source === 'audius' && audius.streamUrl) {
           playHtmlAudio(audius.streamUrl, 'audius', audius.durationSeconds ?? s.durationSeconds);
         } else if (s.previewUrl) {
-          setError('Full embed unavailable for this song — playing 30s preview.');
+          setError('Full embed unavailable — playing 30s preview.');
           playHtmlAudio(s.previewUrl, 'preview', 30);
         } else {
           desiredYtVideoIdRef.current = null;
@@ -527,11 +1039,15 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       const firstId = candidates[0]?.videoId;
       if (!firstId) return;
 
-      // Stop HTML5 audio immediately so two tracks can never overlap
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.removeAttribute('src');
+      if (plainAudioRef.current) {
+        plainAudioRef.current.pause();
+        plainAudioRef.current.removeAttribute('src');
       }
+      if (eqAudioRef.current) {
+        eqAudioRef.current.pause();
+        eqAudioRef.current.removeAttribute('src');
+      }
+      revokeObjectUrl();
       stopTimers();
 
       ytCandidatesRef.current = candidates;
@@ -556,7 +1072,6 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // Abort if user switched songs or stopped while script was loading
       if (
         (seq !== undefined && seq !== resolveSeqRef.current) ||
         desiredYtVideoIdRef.current !== firstId ||
@@ -568,17 +1083,13 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       const host = getOrCreateYtHost();
       ytHostRef.current = host;
 
-      // Player already ready — reuse the SAME iframe (never recreate or move it!)
       if (ytPlayerRef.current && ytReadyRef.current) {
         loadSpecificVideoId(ytPlayerRef.current, firstId);
         startYtPolling();
         return;
       }
 
-      // Player is currently initializing — onReady will pick up desiredYtVideoIdRef.current!
-      if (ytCreatingRef.current) {
-        return;
-      }
+      if (ytCreatingRef.current) return;
 
       ytCreatingRef.current = true;
       const mountTarget = document.createElement('div');
@@ -618,6 +1129,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
               loadSpecificVideoId(e.target, desired);
             } else {
               setYtVideoConfirmed(true);
+              e.target.setPlaybackRate?.(settingsRef.current.playbackSpeed);
               if (shouldPlayRef.current) e.target.playVideo();
               else e.target.pauseVideo();
             }
@@ -658,6 +1170,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
               setIsBuffering(false);
               setIsPlaying(true);
               setError(null);
+              e.target.setPlaybackRate?.(settingsRef.current.playbackSpeed);
               const d = e.target.getDuration();
               if (Number.isFinite(d) && d > 0) setDurationSec(d);
               startYtPolling();
@@ -680,7 +1193,42 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         },
       });
     },
-    [loadSpecificVideoId, startYtPolling]
+    [loadSpecificVideoId, revokeObjectUrl, startYtPolling]
+  );
+
+  // Background auto-cache helper when streaming direct audio online
+  const backgroundCacheAudio = useCallback(
+    async (song: MusicSong, streamUrl: string, kind: 'full_audio' | 'preview_audio') => {
+      if (!settingsRef.current.autoCachePlayed) return;
+      if (settingsRef.current.wifiOnlyDownload && !isWifiConnection()) return;
+      const existing = await getOfflineAudio(song.id);
+      if (existing) return;
+      try {
+        const blob = await fetchBlobWithProgress(streamUrl);
+        if (blob.size < 10_000 || blob.size > 35 * 1024 * 1024) return;
+        await putOfflineAudio({
+          id: song.id,
+          blob,
+          mimeType: blob.type || 'audio/mpeg',
+          sizeBytes: blob.size,
+          category: 'cache',
+          kind,
+          title: song.title,
+          artist: song.artist,
+          savedAt: Date.now(),
+          lastPlayedAt: Date.now(),
+        });
+        await enforceAudioCacheLimit(settingsRef.current.maxSongCacheMb);
+        if (song.thumbnailUrl) {
+          await cacheArtworkFromUrl(song.id, song.thumbnailUrl);
+          await enforceArtworkCacheLimit(settingsRef.current.maxArtworkCacheMb);
+        }
+        await refreshStorageBreakdown();
+      } catch {
+        // silent background cache failure
+      }
+    },
+    [refreshStorageBreakdown]
   );
 
   const loadAndPlay = useCallback(
@@ -699,8 +1247,46 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       setPlaybackSource(null);
       setYoutubeVideoId(null);
       setYtVideoConfirmed(false);
-      addRecent(song);
+      addRecentAndStat(song);
 
+      // 1) Local device file stored in IndexedDB (100% offline, full EQ + tempo!)
+      if (song.isLocal || song.id.startsWith('local_file_')) {
+        const rec = await getLocalFile(song.id);
+        if (seq !== resolveSeqRef.current) return;
+        if (rec?.blob) {
+          const url = URL.createObjectURL(rec.blob);
+          playHtmlAudio(url, 'local', song.durationSeconds, true);
+          return;
+        }
+        setIsBuffering(false);
+        setError('Local file not found on device.');
+        return;
+      }
+
+      // 2) Explicitly downloaded or auto-cached audio blob in IndexedDB (100% offline!)
+      const offlineRec = await getOfflineAudio(song.id);
+      if (seq !== resolveSeqRef.current) return;
+      if (offlineRec?.blob) {
+        void touchOfflineAudio(song.id);
+        const url = URL.createObjectURL(offlineRec.blob);
+        playHtmlAudio(
+          url,
+          offlineRec.category === 'download' ? 'offline_download' : 'offline_cache',
+          song.durationSeconds,
+          true
+        );
+        return;
+      }
+
+      // 3) Respect Offline Mode / No Internet — never hang trying to reach YouTube
+      if (effectiveOfflineRef.current) {
+        setIsBuffering(false);
+        setPlaybackSource('offline');
+        setError('You are offline. Download this song or play from Downloads / Local Files.');
+        return;
+      }
+
+      // 4) Online resolution (YouTube / Audius / Preview fallback)
       const resolved = await resolveFullTrack(song);
       if (seq !== resolveSeqRef.current) return;
 
@@ -710,23 +1296,27 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
             ? resolved.candidates
             : [{ videoId: resolved.videoId, durationSeconds: resolved.durationSeconds }];
         await ensureYouTubeAndPlay(candidates, resolved.durationSeconds ?? song.durationSeconds, seq);
+        if (settingsRef.current.autoCachePlayed && song.thumbnailUrl) {
+          void cacheArtworkFromUrl(song.id, song.thumbnailUrl).then(() =>
+            enforceArtworkCacheLimit(settingsRef.current.maxArtworkCacheMb)
+          );
+        }
       } else if (resolved.source === 'audius' && resolved.streamUrl) {
         playHtmlAudio(resolved.streamUrl, 'audius', resolved.durationSeconds ?? song.durationSeconds);
+        void backgroundCacheAudio(song, resolved.streamUrl, 'full_audio');
       } else if (song.previewUrl) {
         setError('Full stream unavailable — playing 30s preview.');
         playHtmlAudio(song.previewUrl, 'preview', 30);
+        void backgroundCacheAudio(song, song.previewUrl, 'preview_audio');
       } else {
         playbackSourceRef.current = 'offline';
         setPlaybackSource('offline');
         setIsBuffering(false);
-        setIsPlaying(true);
-        setError('Offline track — playback timer simulated');
-        fallbackTimerRef.current = window.setInterval(() => {
-          setPositionSec((p) => p + 1);
-        }, 1000);
+        setIsPlaying(false);
+        setError('Audio stream unavailable for this track.');
       }
     },
-    [addRecent, ensureYouTubeAndPlay, pauseAllEngines, playHtmlAudio]
+    [addRecentAndStat, backgroundCacheAudio, ensureYouTubeAndPlay, pauseAllEngines, playHtmlAudio]
   );
 
   const handleTrackEnded = useCallback(() => {
@@ -766,85 +1356,92 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     } else {
       pauseAllEngines();
     }
-  }, [
-    sleepMode,
-    repeatMode,
-    currentSong,
-    queue,
-    shuffleEnabled,
-    currentIndex,
-    loadAndPlay,
-    pauseAllEngines,
-  ]);
+  }, [sleepMode, repeatMode, currentSong, queue, shuffleEnabled, currentIndex, loadAndPlay, pauseAllEngines]);
 
   useEffect(() => {
     handleTrackEndedRef.current = handleTrackEnded;
   }, [handleTrackEnded]);
 
-  // Initialize HTMLAudioElement (used for Audius full tracks & preview fallback)
+  // Initialize both HTML5 audio elements (EQ-safe + non-CORS fallback)
   useEffect(() => {
-    const audio = new Audio();
-    audio.preload = 'metadata';
-    audioRef.current = audio;
+    const plain = new Audio();
+    plain.preload = 'metadata';
+    plainAudioRef.current = plain;
 
-    const onTimeUpdate = () => {
-      if (playbackSourceRef.current !== 'youtube') setPositionSec(audio.currentTime || 0);
-    };
-    const onLoadedMeta = () => {
-      if (
-        playbackSourceRef.current !== 'youtube' &&
-        Number.isFinite(audio.duration) &&
-        audio.duration > 0
-      ) {
-        setDurationSec(audio.duration);
-      }
-    };
-    const onWaiting = () => {
-      if (playbackSourceRef.current !== 'youtube') setIsBuffering(true);
-    };
-    const onPlaying = () => {
-      if (playbackSourceRef.current !== 'youtube') {
-        setIsBuffering(false);
-        setIsPlaying(true);
-      }
-    };
-    const onPause = () => {
-      if (playbackSourceRef.current !== 'youtube') setIsPlaying(false);
-    };
-    const onError = () => {
-      if (playbackSourceRef.current === 'audius' && currentSongRef.current?.previewUrl) {
-        setError('Playing 30s preview fallback.');
-        playHtmlAudio(currentSongRef.current.previewUrl, 'preview', 30);
-      } else if (playbackSourceRef.current !== 'youtube' && playbackSourceRef.current !== null) {
-        setIsBuffering(false);
-        setIsPlaying(false);
-        setError('Could not load audio stream for this track.');
-      }
-    };
-    const onEnded = () => {
-      if (playbackSourceRef.current !== 'youtube' && playbackSourceRef.current !== null) {
-        handleTrackEndedRef.current();
-      }
+    const eqEl = new Audio();
+    eqEl.preload = 'metadata';
+    eqAudioRef.current = eqEl;
+
+    const wireEvents = (el: HTMLAudioElement, isEqEl: boolean) => {
+      const isActive = () =>
+        playbackSourceRef.current !== 'youtube' && usingEqAudioRef.current === isEqEl;
+
+      const onTimeUpdate = () => {
+        if (isActive()) setPositionSec(el.currentTime || 0);
+      };
+      const onLoadedMeta = () => {
+        if (isActive() && Number.isFinite(el.duration) && el.duration > 0) {
+          setDurationSec(el.duration);
+        }
+      };
+      const onWaiting = () => {
+        if (isActive()) setIsBuffering(true);
+      };
+      const onPlaying = () => {
+        if (isActive()) {
+          setIsBuffering(false);
+          setIsPlaying(true);
+        }
+      };
+      const onPause = () => {
+        if (isActive()) setIsPlaying(false);
+      };
+      const onError = () => {
+        if (!isActive()) return;
+        if (playbackSourceRef.current === 'audius' && currentSongRef.current?.previewUrl) {
+          setError('Playing 30s preview fallback.');
+          playHtmlAudio(currentSongRef.current.previewUrl, 'preview', 30);
+        } else if (playbackSourceRef.current !== null) {
+          setIsBuffering(false);
+          setIsPlaying(false);
+          setError('Could not load audio stream for this track.');
+        }
+      };
+      const onEnded = () => {
+        if (isActive() && playbackSourceRef.current !== null) {
+          handleTrackEndedRef.current();
+        }
+      };
+
+      el.addEventListener('timeupdate', onTimeUpdate);
+      el.addEventListener('loadedmetadata', onLoadedMeta);
+      el.addEventListener('waiting', onWaiting);
+      el.addEventListener('playing', onPlaying);
+      el.addEventListener('pause', onPause);
+      el.addEventListener('error', onError);
+      el.addEventListener('ended', onEnded);
+
+      return () => {
+        el.removeEventListener('timeupdate', onTimeUpdate);
+        el.removeEventListener('loadedmetadata', onLoadedMeta);
+        el.removeEventListener('waiting', onWaiting);
+        el.removeEventListener('playing', onPlaying);
+        el.removeEventListener('pause', onPause);
+        el.removeEventListener('error', onError);
+        el.removeEventListener('ended', onEnded);
+      };
     };
 
-    audio.addEventListener('timeupdate', onTimeUpdate);
-    audio.addEventListener('loadedmetadata', onLoadedMeta);
-    audio.addEventListener('waiting', onWaiting);
-    audio.addEventListener('playing', onPlaying);
-    audio.addEventListener('pause', onPause);
-    audio.addEventListener('error', onError);
-    audio.addEventListener('ended', onEnded);
+    const unwirePlain = wireEvents(plain, false);
+    const unwireEq = wireEvents(eqEl, true);
 
     return () => {
       stopTimers();
-      audio.pause();
-      audio.removeEventListener('timeupdate', onTimeUpdate);
-      audio.removeEventListener('loadedmetadata', onLoadedMeta);
-      audio.removeEventListener('waiting', onWaiting);
-      audio.removeEventListener('playing', onPlaying);
-      audio.removeEventListener('pause', onPause);
-      audio.removeEventListener('error', onError);
-      audio.removeEventListener('ended', onEnded);
+      plain.pause();
+      eqEl.pause();
+      unwirePlain();
+      unwireEq();
+      revokeObjectUrl();
       try {
         ytPlayerRef.current?.destroy();
       } catch {
@@ -853,11 +1450,18 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       ytPlayerRef.current = null;
       ytReadyRef.current = false;
       ytCreatingRef.current = false;
+      try {
+        void audioCtxRef.current?.close();
+      } catch {
+        // ignore
+      }
+      audioCtxRef.current = null;
       const host = document.getElementById('oxmi-yt-player-host');
       if (host?.parentElement) host.parentElement.removeChild(host);
     };
-  }, [playHtmlAudio]);
+  }, [playHtmlAudio, revokeObjectUrl]);
 
+  // Sleep timer
   useEffect(() => {
     if (sleepTimerRef.current) {
       window.clearTimeout(sleepTimerRef.current);
@@ -879,6 +1483,211 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     };
   }, [sleepMode, sleepEndsAt, pauseAllEngines]);
 
+  // Real Offline Download Worker (sequential, abortable, Wi-Fi aware)
+  const runDownloadWorker = useCallback(async () => {
+    if (dlWorkerActiveRef.current) return;
+    dlWorkerActiveRef.current = true;
+
+    try {
+      while (true) {
+        if (!isOnlineRef.current) break;
+        if (settingsRef.current.wifiOnlyDownload && !isWifiConnection()) {
+          // Pause queued items gently while on cellular data
+          break;
+        }
+
+        const nextItem = dlQueueRef.current.find((i) => i.state === 'queued');
+        if (!nextItem) break;
+
+        const song = nextItem.song;
+        const controller = new AbortController();
+        dlAbortRef.current = { songId: song.id, controller };
+
+        setDownloadQueue((prev) =>
+          prev.map((it) =>
+            it.song.id === song.id
+              ? { ...it, state: 'running', progress: 4, error: undefined, updatedAt: Date.now() }
+              : it
+          )
+        );
+
+        try {
+          let audioBlob: Blob | null = null;
+          let assetKind: SavedSong['assetKind'] = 'metadata_only';
+          let audioSource: SavedSong['audioSource'] = 'metadata';
+
+          // 1) Try Audius full-track downloadable stream (real full MP3/AAC!)
+          const audius = await resolveViaAudius(song);
+          if (controller.signal.aborted) throw new Error('PAUSED');
+
+          if (audius?.source === 'audius' && audius.streamUrl) {
+            try {
+              audioBlob = await fetchBlobWithProgress(
+                audius.streamUrl,
+                (pct, loaded, total) => {
+                  setDownloadQueue((prev) =>
+                    prev.map((it) =>
+                      it.song.id === song.id && it.state === 'running'
+                        ? { ...it, progress: Math.max(8, Math.min(92, pct)), downloadedBytes: loaded, totalBytes: total }
+                        : it
+                    )
+                  );
+                },
+                controller.signal
+              );
+              if (audioBlob.size > 15_000) {
+                assetKind = 'full_audio';
+                audioSource = 'audius';
+              } else {
+                audioBlob = null;
+              }
+            } catch (e) {
+              if (controller.signal.aborted) throw e;
+              audioBlob = null;
+            }
+          }
+
+          // 2) Fallback: preview URL real audio blob
+          if (!audioBlob && song.previewUrl) {
+            try {
+              audioBlob = await fetchBlobWithProgress(
+                song.previewUrl,
+                (pct, loaded, total) => {
+                  setDownloadQueue((prev) =>
+                    prev.map((it) =>
+                      it.song.id === song.id && it.state === 'running'
+                        ? { ...it, progress: Math.max(12, Math.min(92, pct)), downloadedBytes: loaded, totalBytes: total }
+                        : it
+                    )
+                  );
+                },
+                controller.signal
+              );
+              if (audioBlob.size > 5_000) {
+                assetKind = 'preview_audio';
+                audioSource = 'preview';
+              } else {
+                audioBlob = null;
+              }
+            } catch (e) {
+              if (controller.signal.aborted) throw e;
+              audioBlob = null;
+            }
+          }
+
+          let totalSavedBytes = 0;
+          if (audioBlob) {
+            await putOfflineAudio({
+              id: song.id,
+              blob: audioBlob,
+              mimeType: audioBlob.type || 'audio/mpeg',
+              sizeBytes: audioBlob.size,
+              category: 'download',
+              kind: assetKind === 'full_audio' ? 'full_audio' : 'preview_audio',
+              title: song.title,
+              artist: song.artist,
+              savedAt: Date.now(),
+              lastPlayedAt: Date.now(),
+            });
+            totalSavedBytes += audioBlob.size;
+          }
+
+          // 3) Always cache cover artwork offline
+          let artBytes = 0;
+          if (song.thumbnailUrl) {
+            artBytes = await cacheArtworkFromUrl(song.id, song.thumbnailUrl);
+            totalSavedBytes += artBytes;
+          }
+
+          // 4) Always cache synced lyrics offline
+          let hasLyrics = false;
+          try {
+            const existingLyr = await getOfflineLyrics(song.id);
+            if (existingLyr?.text) {
+              hasLyrics = true;
+              totalSavedBytes += existingLyr.sizeBytes || 0;
+            } else {
+              const lyr = await fetchLyrics(song);
+              if (lyr) {
+                await putOfflineLyrics(song.id, lyr, 0, false);
+                hasLyrics = true;
+                totalSavedBytes += new Blob([lyr]).size;
+              }
+            }
+          } catch {
+            // non-fatal
+          }
+
+          if (controller.signal.aborted) throw new Error('PAUSED');
+
+          const savedRecord: SavedSong = {
+            song,
+            savedAt: new Date().toISOString(),
+            fileSizeBytes: totalSavedBytes,
+            assetKind,
+            hasAudioBlob: Boolean(audioBlob),
+            hasArtworkBlob: artBytes > 0,
+            hasLyrics,
+            audioSource,
+            lastPlayedAt: Date.now(),
+          };
+
+          setSavedSongs((prev) => [savedRecord, ...prev.filter((s) => s.song.id !== song.id)]);
+          setDownloadQueue((prev) =>
+            prev.map((it) =>
+              it.song.id === song.id
+                ? {
+                    ...it,
+                    state: 'completed',
+                    progress: 100,
+                    downloadedBytes: totalSavedBytes,
+                    totalBytes: totalSavedBytes,
+                    updatedAt: Date.now(),
+                  }
+                : it
+            )
+          );
+          await refreshStorageBreakdown();
+        } catch (err) {
+          const aborted = controller.signal.aborted;
+          if (aborted) {
+            // paused or removed — keep state managed by caller
+          } else {
+            const msg = err instanceof Error ? err.message : 'Download failed';
+            setDownloadQueue((prev) =>
+              prev.map((it) =>
+                it.song.id === song.id
+                  ? {
+                      ...it,
+                      state: 'failed',
+                      error: msg,
+                      attempts: it.attempts + 1,
+                      updatedAt: Date.now(),
+                    }
+                  : it
+              )
+            );
+          }
+        } finally {
+          if (dlAbortRef.current?.songId === song.id) {
+            dlAbortRef.current = null;
+          }
+        }
+      }
+    } finally {
+      dlWorkerActiveRef.current = false;
+    }
+  }, [refreshStorageBreakdown]);
+
+  // Kick download worker when queue / connectivity / wifi rule changes
+  useEffect(() => {
+    const hasQueued = downloadQueue.some((i) => i.state === 'queued');
+    if (hasQueued && isOnline && (!settings.wifiOnlyDownload || isWifiConnection())) {
+      void runDownloadWorker();
+    }
+  }, [downloadQueue, isOnline, settings.wifiOnlyDownload, runDownloadWorker]);
+
+  // Playback Queue Controls
   const playQueue = useCallback(
     (songs: MusicSong[], startIndex: number) => {
       if (songs.length === 0) return;
@@ -886,6 +1695,36 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       setQueue(songs);
       setCurrentIndex(idx);
       void loadAndPlay(songs[idx]);
+    },
+    [loadAndPlay]
+  );
+
+  const playNext = useCallback(
+    (song: MusicSong) => {
+      setQueue((prev) => {
+        if (prev.length === 0) {
+          setCurrentIndex(0);
+          void loadAndPlay(song);
+          return [song];
+        }
+        const copy = [...prev];
+        copy.splice(Math.max(0, currentIndex + 1), 0, song);
+        return copy;
+      });
+    },
+    [currentIndex, loadAndPlay]
+  );
+
+  const addToQueue = useCallback(
+    (song: MusicSong) => {
+      setQueue((prev) => {
+        if (prev.length === 0) {
+          setCurrentIndex(0);
+          void loadAndPlay(song);
+          return [song];
+        }
+        return [...prev, song];
+      });
     },
     [loadAndPlay]
   );
@@ -909,16 +1748,22 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       }
       setIsPlaying(true);
       startYtPolling();
-    } else if (audioRef.current && audioRef.current.src) {
-      shouldPlayRef.current = true;
-      audioRef.current
-        .play()
-        .then(() => setIsPlaying(true))
-        .catch(() => void loadAndPlay(currentSong));
     } else {
-      void loadAndPlay(currentSong);
+      const audio = getActiveAudio();
+      if (audio && audio.src) {
+        shouldPlayRef.current = true;
+        if (usingEqAudioRef.current && audioCtxRef.current?.state === 'suspended') {
+          void audioCtxRef.current.resume().catch(() => {});
+        }
+        audio
+          .play()
+          .then(() => setIsPlaying(true))
+          .catch(() => void loadAndPlay(currentSong));
+      } else {
+        void loadAndPlay(currentSong);
+      }
     }
-  }, [currentSong, isPlaying, pauseAllEngines, loadSpecificVideoId, startYtPolling, loadAndPlay]);
+  }, [currentSong, isPlaying, pauseAllEngines, loadSpecificVideoId, startYtPolling, getActiveAudio, loadAndPlay]);
 
   const seek = useCallback(
     (seconds: number) => {
@@ -927,11 +1772,12 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       setPositionSec(clamped);
       if (playbackSourceRef.current === 'youtube' && ytPlayerRef.current && ytReadyRef.current) {
         ytPlayerRef.current.seekTo(clamped, true);
-      } else if (audioRef.current && audioRef.current.src) {
-        audioRef.current.currentTime = clamped;
+      } else {
+        const audio = getActiveAudio();
+        if (audio && audio.src) audio.currentTime = clamped;
       }
     },
-    [durationSec]
+    [durationSec, getActiveAudio]
   );
 
   const next = useCallback(() => {
@@ -977,7 +1823,9 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     ytCandidateIdxRef.current = 0;
     playbackSourceRef.current = null;
     pauseAllEngines();
-    if (audioRef.current) audioRef.current.removeAttribute('src');
+    plainAudioRef.current?.removeAttribute('src');
+    eqAudioRef.current?.removeAttribute('src');
+    revokeObjectUrl();
     if (ytReadyRef.current) {
       try {
         ytPlayerRef.current?.stopVideo();
@@ -994,41 +1842,585 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     setDurationSec(0);
     setPlayerOpen(false);
     setError(null);
-  }, [pauseAllEngines]);
+  }, [pauseAllEngines, revokeObjectUrl]);
 
-  const isLiked = useCallback(
-    (songId: string) => likedSongs.some((s) => s.id === songId),
-    [likedSongs]
-  );
-
-  const toggleLike = useCallback((song: MusicSong) => {
-    setLikedSongs((prev) =>
-      prev.some((s) => s.id === song.id)
-        ? prev.filter((s) => s.id !== song.id)
-        : [song, ...prev]
-    );
-  }, []);
-
+  // Downloads & Queue API
   const isSaved = useCallback(
     (songId: string) => savedSongs.some((s) => s.song.id === songId),
     [savedSongs]
   );
 
+  const getSavedSong = useCallback(
+    (songId: string) => savedSongs.find((s) => s.song.id === songId),
+    [savedSongs]
+  );
+
   const saveSong = useCallback((song: MusicSong) => {
-    setSavedSongs((prev) => {
-      const filtered = prev.filter((s) => s.song.id !== song.id);
-      return [
-        { song, savedAt: new Date().toISOString(), fileSizeBytes: Math.round(3.8 * 1024 * 1024) },
-        ...filtered,
-      ];
+    if (song.isLocal) return;
+    const now = Date.now();
+    setDownloadQueue((prev) => {
+      const existing = prev.find((it) => it.song.id === song.id);
+      if (existing && (existing.state === 'queued' || existing.state === 'running')) {
+        return prev;
+      }
+      const nextItem: DownloadQueueItem = {
+        song,
+        state: 'queued',
+        progress: 0,
+        downloadedBytes: 0,
+        totalBytes: 0,
+        enqueuedAt: now,
+        updatedAt: now,
+        attempts: existing?.attempts ?? 0,
+      };
+      return [nextItem, ...prev.filter((it) => it.song.id !== song.id)];
     });
   }, []);
 
-  const removeSavedSong = useCallback((songId: string) => {
-    setSavedSongs((prev) => prev.filter((s) => s.song.id !== songId));
+  const enqueueManyDownloads = useCallback(
+    (songs: MusicSong[]): number => {
+      const eligible = songs.filter(
+        (s) => !s.isLocal && !savedSongs.some((sv) => sv.song.id === s.id)
+      );
+      if (eligible.length === 0) return 0;
+      const now = Date.now();
+      let added = 0;
+      setDownloadQueue((prev) => {
+        const existingIds = new Set(
+          prev
+            .filter((i) => i.state === 'queued' || i.state === 'running' || i.state === 'paused')
+            .map((i) => i.song.id)
+        );
+        const newItems: DownloadQueueItem[] = [];
+        for (const s of eligible) {
+          if (existingIds.has(s.id)) continue;
+          existingIds.add(s.id);
+          added += 1;
+          newItems.push({
+            song: s,
+            state: 'queued',
+            progress: 0,
+            downloadedBytes: 0,
+            totalBytes: 0,
+            enqueuedAt: now,
+            updatedAt: now,
+            attempts: 0,
+          });
+        }
+        return [...prev, ...newItems];
+      });
+      return added;
+    },
+    [savedSongs]
+  );
+
+  const pauseDownload = useCallback((songId: string) => {
+    if (dlAbortRef.current?.songId === songId) {
+      dlAbortRef.current.controller.abort();
+    }
+    setDownloadQueue((prev) =>
+      prev.map((it) =>
+        it.song.id === songId && (it.state === 'queued' || it.state === 'running')
+          ? { ...it, state: 'paused', updatedAt: Date.now() }
+          : it
+      )
+    );
   }, []);
 
-  const clearSavedSongs = useCallback(() => setSavedSongs([]), []);
+  const resumeDownload = useCallback((songId: string) => {
+    setDownloadQueue((prev) =>
+      prev.map((it) =>
+        it.song.id === songId && (it.state === 'paused' || it.state === 'failed')
+          ? { ...it, state: 'queued', error: undefined, updatedAt: Date.now() }
+          : it
+      )
+    );
+  }, []);
+
+  const retryDownload = useCallback((songId: string) => {
+    setDownloadQueue((prev) =>
+      prev.map((it) =>
+        it.song.id === songId
+          ? { ...it, state: 'queued', progress: 0, error: undefined, updatedAt: Date.now() }
+          : it
+      )
+    );
+  }, []);
+
+  const removeFromDownloadQueue = useCallback((songId: string) => {
+    if (dlAbortRef.current?.songId === songId) {
+      dlAbortRef.current.controller.abort();
+    }
+    setDownloadQueue((prev) => prev.filter((it) => it.song.id !== songId));
+  }, []);
+
+  const pauseAllDownloads = useCallback(() => {
+    if (dlAbortRef.current) dlAbortRef.current.controller.abort();
+    setDownloadQueue((prev) =>
+      prev.map((it) =>
+        it.state === 'queued' || it.state === 'running'
+          ? { ...it, state: 'paused', updatedAt: Date.now() }
+          : it
+      )
+    );
+  }, []);
+
+  const resumeAllDownloads = useCallback(() => {
+    setDownloadQueue((prev) =>
+      prev.map((it) =>
+        it.state === 'paused' ? { ...it, state: 'queued', updatedAt: Date.now() } : it
+      )
+    );
+  }, []);
+
+  const retryFailedDownloads = useCallback(() => {
+    setDownloadQueue((prev) =>
+      prev.map((it) =>
+        it.state === 'failed'
+          ? { ...it, state: 'queued', progress: 0, error: undefined, updatedAt: Date.now() }
+          : it
+      )
+    );
+  }, []);
+
+  const clearCompletedDownloads = useCallback(() => {
+    setDownloadQueue((prev) => prev.filter((it) => it.state !== 'completed'));
+  }, []);
+
+  const clearDownloadQueue = useCallback(() => {
+    if (dlAbortRef.current) dlAbortRef.current.controller.abort();
+    setDownloadQueue([]);
+  }, []);
+
+  const removeSavedSong = useCallback(
+    (songId: string) => {
+      setSavedSongs((prev) => prev.filter((s) => s.song.id !== songId));
+      void deleteOfflineAudio(songId).then(refreshStorageBreakdown);
+    },
+    [refreshStorageBreakdown]
+  );
+
+  const clearSavedSongs = useCallback(async () => {
+    setSavedSongs([]);
+    await clearOfflineAudioByCategory('download');
+    await refreshStorageBreakdown();
+  }, [refreshStorageBreakdown]);
+
+  // Likes (+ optional auto-download like Meld)
+  const isLiked = useCallback(
+    (songId: string) => likedSongs.some((s) => s.id === songId),
+    [likedSongs]
+  );
+
+  const toggleLike = useCallback(
+    (song: MusicSong) => {
+      setLikedSongs((prev) => {
+        const exists = prev.some((s) => s.id === song.id);
+        if (!exists && settingsRef.current.autoDownloadLiked && !song.isLocal) {
+          saveSong(song);
+        }
+        return exists ? prev.filter((s) => s.id !== song.id) : [song, ...prev];
+      });
+    },
+    [saveSong]
+  );
+
+  // Local device audio/video import (Meld Android Local Files)
+  const importLocalFiles = useCallback(
+    async (files: FileList | File[]): Promise<number> => {
+      const list = Array.from(files);
+      let imported = 0;
+
+      for (const file of list) {
+        const isVideo = file.type.startsWith('video/') || /\.(mp4|mkv|webm|mov)$/i.test(file.name);
+        const isAudio =
+          file.type.startsWith('audio/') ||
+          /\.(mp3|m4a|wav|flac|ogg|opus|aac|wma)$/i.test(file.name);
+        if (!isAudio && !(isVideo && settingsRef.current.includeLocalVideos)) {
+          continue;
+        }
+
+        const baseName = file.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim();
+        const dashParts = baseName.split(/\s+-\s+/);
+        const artist = dashParts.length >= 2 ? dashParts[0].trim() : 'Local Device';
+        const title = dashParts.length >= 2 ? dashParts.slice(1).join(' - ').trim() : baseName;
+        const duration = await probeMediaDuration(file);
+        const id = `local_file_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+        const song: MusicSong = {
+          id,
+          title: title || file.name,
+          artist,
+          album: isVideo ? 'Local Video' : 'Local Storage',
+          durationSeconds: duration,
+          isLocal: true,
+          isVideo,
+          mimeType: file.type || (isVideo ? 'video/mp4' : 'audio/mpeg'),
+          localFileName: file.name,
+          fileSizeBytes: file.size,
+          addedAt: Date.now(),
+        };
+
+        try {
+          await putLocalFile({
+            id,
+            blob: file,
+            mimeType: song.mimeType || 'audio/mpeg',
+            fileName: file.name,
+            sizeBytes: file.size,
+            song,
+            addedAt: Date.now(),
+            lastPlayedAt: Date.now(),
+          });
+          imported += 1;
+        } catch {
+          // ignore individual file quota errors
+        }
+      }
+
+      if (imported > 0) {
+        const refreshed = await listLocalSongs();
+        setLocalSongs(refreshed);
+        await refreshStorageBreakdown();
+      }
+      return imported;
+    },
+    [refreshStorageBreakdown]
+  );
+
+  const updateLocalSong = useCallback(
+    async (
+      songId: string,
+      patch: Partial<Pick<MusicSong, 'title' | 'artist' | 'album' | 'thumbnailUrl'>>
+    ) => {
+      const updated = await updateLocalSongMeta(songId, patch);
+      if (!updated) return;
+      setLocalSongs((prev) => prev.map((s) => (s.id === songId ? { ...s, ...patch } : s)));
+      setQueue((prev) => prev.map((s) => (s.id === songId ? { ...s, ...patch } : s)));
+      setPlaylists((prev) =>
+        prev.map((pl) => ({
+          ...pl,
+          songs: pl.songs.map((s) => (s.id === songId ? { ...s, ...patch } : s)),
+        }))
+      );
+    },
+    []
+  );
+
+  const removeLocalSong = useCallback(
+    async (songId: string) => {
+      await deleteLocalFile(songId);
+      setLocalSongs((prev) => prev.filter((s) => s.id !== songId));
+      await refreshStorageBreakdown();
+    },
+    [refreshStorageBreakdown]
+  );
+
+  const clearLocalSongs = useCallback(async () => {
+    await clearAllLocalFiles();
+    setLocalSongs([]);
+    await refreshStorageBreakdown();
+  }, [refreshStorageBreakdown]);
+
+  // Offline Playlists
+  const createPlaylist = useCallback((name: string, description?: string): OfflinePlaylist => {
+    const clean = name.trim() || 'My Playlist';
+    const pl: OfflinePlaylist = {
+      id: `pl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: clean,
+      description: description?.trim() || undefined,
+      songs: [],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      pinned: false,
+    };
+    setPlaylists((prev) => [pl, ...prev]);
+    return pl;
+  }, []);
+
+  const renamePlaylist = useCallback((id: string, name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    setPlaylists((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, name: clean, updatedAt: Date.now() } : p))
+    );
+  }, []);
+
+  const deletePlaylist = useCallback((id: string) => {
+    setPlaylists((prev) => prev.filter((p) => p.id !== id));
+  }, []);
+
+  const addSongToPlaylist = useCallback((playlistId: string, song: MusicSong) => {
+    setPlaylists((prev) =>
+      prev.map((p) => {
+        if (p.id !== playlistId) return p;
+        if (p.songs.some((s) => s.id === song.id)) return p;
+        return { ...p, songs: [...p.songs, song], updatedAt: Date.now() };
+      })
+    );
+  }, []);
+
+  const removeSongFromPlaylist = useCallback((playlistId: string, songId: string) => {
+    setPlaylists((prev) =>
+      prev.map((p) =>
+        p.id === playlistId
+          ? { ...p, songs: p.songs.filter((s) => s.id !== songId), updatedAt: Date.now() }
+          : p
+      )
+    );
+  }, []);
+
+  const togglePinPlaylist = useCallback((id: string) => {
+    setPlaylists((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, pinned: !p.pinned, updatedAt: Date.now() } : p))
+    );
+  }, []);
+
+  const downloadPlaylist = useCallback(
+    (id: string): number => {
+      const pl = playlists.find((p) => p.id === id);
+      if (!pl) return 0;
+      return enqueueManyDownloads(pl.songs);
+    },
+    [playlists, enqueueManyDownloads]
+  );
+
+  // Equalizer & Speed API
+  const setEqualizerEnabled = useCallback((enabled: boolean) => {
+    setEqualizer((prev) => ({ ...prev, enabled }));
+  }, []);
+
+  const setEqualizerPreset = useCallback((preset: EqualizerPresetId) => {
+    const p = EQUALIZER_PRESETS[preset];
+    setEqualizer((prev) => ({
+      ...prev,
+      enabled: true,
+      preset,
+      bands: [...p.bands] as [number, number, number, number, number],
+    }));
+  }, []);
+
+  const setEqualizerBand = useCallback((index: number, gainDb: number) => {
+    setEqualizer((prev) => {
+      const nextBands = [...prev.bands] as [number, number, number, number, number];
+      nextBands[index] = Math.max(-12, Math.min(12, gainDb));
+      return { ...prev, enabled: true, preset: 'custom', bands: nextBands };
+    });
+  }, []);
+
+  const setEqualizerPreamp = useCallback((gainDb: number) => {
+    setEqualizer((prev) => ({ ...prev, preampDb: Math.max(-6, Math.min(6, gainDb)) }));
+  }, []);
+
+  const setNormalizeVolume = useCallback((normalizeVolume: boolean) => {
+    setEqualizer((prev) => ({ ...prev, normalizeVolume }));
+  }, []);
+
+  const setPlaybackSpeed = useCallback((speed: number) => {
+    const clamped = Math.max(0.5, Math.min(2, Math.round(speed * 20) / 20));
+    setSettings((prev) => ({ ...prev, playbackSpeed: clamped }));
+  }, []);
+
+  // Storage maintenance
+  const clearAudioCache = useCallback(async () => {
+    await clearOfflineAudioByCategory('cache');
+    await refreshStorageBreakdown();
+  }, [refreshStorageBreakdown]);
+
+  const clearArtworkCache = useCallback(async () => {
+    await idbClearArtworkCache();
+    await refreshStorageBreakdown();
+  }, [refreshStorageBreakdown]);
+
+  const clearLyricsCache = useCallback(async () => {
+    localStorage.removeItem(MUSIC_KEYS.lyricsCache);
+    await idbClearLyricsCache();
+    await refreshStorageBreakdown();
+  }, [refreshStorageBreakdown]);
+
+  const clearOrphanedStorage = useCallback(async (): Promise<number> => {
+    const keepIds = new Set(savedSongs.map((s) => s.song.id));
+    const freed = await clearOrphanedCache(keepIds);
+    await refreshStorageBreakdown();
+    return freed;
+  }, [savedSongs, refreshStorageBreakdown]);
+
+  // Offline-first Lyrics + Offset + Custom Editor
+  const getLyricsFor = useCallback(async (song: MusicSong, forceOnline = false) => {
+    if (!forceOnline) {
+      const idbRec = await getOfflineLyrics(song.id);
+      if (idbRec?.text) return idbRec.text;
+      const legacyCache = readJson<Record<string, string>>(MUSIC_KEYS.lyricsCache, {});
+      if (legacyCache[song.id]) return legacyCache[song.id];
+    }
+
+    if (effectiveOfflineRef.current) return null;
+
+    const lyrics = await fetchLyrics(song);
+    if (lyrics) {
+      if (settingsRef.current.autoCacheLyrics) {
+        await putOfflineLyrics(song.id, lyrics, lyricsOffsets[song.id] ?? 0, false);
+        void refreshStorageBreakdown();
+      }
+      const cache = readJson<Record<string, string>>(MUSIC_KEYS.lyricsCache, {});
+      cache[song.id] = lyrics;
+      try {
+        localStorage.setItem(MUSIC_KEYS.lyricsCache, JSON.stringify(cache));
+      } catch {
+        // ignore quota
+      }
+    }
+    return lyrics;
+  }, [lyricsOffsets, refreshStorageBreakdown]);
+
+  const saveCustomLyrics = useCallback(
+    async (songId: string, text: string) => {
+      await putOfflineLyrics(songId, text, lyricsOffsets[songId] ?? 0, true);
+      const cache = readJson<Record<string, string>>(MUSIC_KEYS.lyricsCache, {});
+      cache[songId] = text;
+      try {
+        localStorage.setItem(MUSIC_KEYS.lyricsCache, JSON.stringify(cache));
+      } catch {
+        // ignore
+      }
+      await refreshStorageBreakdown();
+    },
+    [lyricsOffsets, refreshStorageBreakdown]
+  );
+
+  const getLyricsOffset = useCallback(
+    (songId: string) => lyricsOffsets[songId] ?? 0,
+    [lyricsOffsets]
+  );
+
+  const setLyricsOffset = useCallback((songId: string, offsetMs: number) => {
+    const clamped = Math.max(-10000, Math.min(10000, Math.round(offsetMs / 100) * 100));
+    setLyricsOffsets((prev) => ({ ...prev, [songId]: clamped }));
+    void idbUpdateLyricsOffset(songId, clamped);
+  }, []);
+
+  const getCachedArtworkUrl = useCallback(async (songId: string): Promise<string | null> => {
+    const blob = await getOfflineArtworkBlob(songId);
+    if (!blob) return null;
+    return URL.createObjectURL(blob);
+  }, []);
+
+  // Backup & Restore (Meld BackupRestoreScreen)
+  const buildBackupObject = useCallback(async () => {
+    const lyricsRecords = await getAllLyricsRecords();
+    return {
+      schemaVersion: 1,
+      app: 'OXMI_CHAT_MUSIC_OFFLINE',
+      exportedAt: Date.now(),
+      settings,
+      equalizer,
+      likedSongs,
+      recentSongs,
+      playlists,
+      savedSongs,
+      stats,
+      lyricsOffsets,
+      lyricsEntries: lyricsRecords.filter((l) => Boolean(l.text)).map((l) => ({
+        id: l.id,
+        text: l.text,
+        offsetMs: l.offsetMs,
+        isCustom: Boolean(l.isCustom),
+      })),
+    };
+  }, [settings, equalizer, likedSongs, recentSongs, playlists, savedSongs, stats, lyricsOffsets]);
+
+  const exportBackupJson = useCallback(async (): Promise<string> => {
+    const payload = await buildBackupObject();
+    const now = Date.now();
+    setLastBackupAt(now);
+    localStorage.setItem(MUSIC_KEYS.lastBackupAt, String(now));
+    return JSON.stringify(payload, null, 2);
+  }, [buildBackupObject]);
+
+  const applyBackupObject = useCallback(
+    async (
+      parsed: Partial<Awaited<ReturnType<typeof buildBackupObject>>>,
+      mode: 'merge' | 'replace'
+    ): Promise<BackupRestoreResult> => {
+      if (!parsed || typeof parsed !== 'object') {
+        throw new Error('Invalid backup file format.');
+      }
+      const nextPlaylists = Array.isArray(parsed.playlists) ? parsed.playlists : [];
+      const nextLikes = Array.isArray(parsed.likedSongs) ? parsed.likedSongs : [];
+      const nextRecents = Array.isArray(parsed.recentSongs) ? parsed.recentSongs : [];
+      const nextLyrics = Array.isArray(parsed.lyricsEntries) ? parsed.lyricsEntries : [];
+
+      if (mode === 'replace') {
+        setPlaylists(nextPlaylists);
+        setLikedSongs(nextLikes);
+        setRecentSongs(nextRecents);
+        if (parsed.settings) setSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
+        if (parsed.equalizer) setEqualizer({ ...DEFAULT_EQ, ...parsed.equalizer });
+        if (parsed.stats) setStats(parsed.stats);
+        if (parsed.lyricsOffsets) setLyricsOffsets(parsed.lyricsOffsets);
+      } else {
+        setPlaylists((prev) => {
+          const map = new Map(prev.map((p) => [p.id, p]));
+          for (const p of nextPlaylists) map.set(p.id, p);
+          return Array.from(map.values());
+        });
+        setLikedSongs((prev) => {
+          const map = new Map(prev.map((s) => [s.id, s]));
+          for (const s of nextLikes) map.set(s.id, s);
+          return Array.from(map.values());
+        });
+        setRecentSongs((prev) => {
+          const map = new Map(prev.map((s) => [s.id, s]));
+          for (const s of nextRecents) map.set(s.id, s);
+          return Array.from(map.values()).slice(0, 40);
+        });
+        if (parsed.lyricsOffsets) {
+          setLyricsOffsets((prev) => ({ ...prev, ...parsed.lyricsOffsets }));
+        }
+      }
+
+      for (const l of nextLyrics) {
+        if (l.id && l.text) {
+          await putOfflineLyrics(l.id, l.text, l.offsetMs ?? 0, Boolean(l.isCustom));
+        }
+      }
+      await refreshStorageBreakdown();
+
+      return {
+        playlists: nextPlaylists.length,
+        likes: nextLikes.length,
+        recents: nextRecents.length,
+        lyrics: nextLyrics.length,
+      };
+    },
+    [refreshStorageBreakdown]
+  );
+
+  const importBackupJson = useCallback(
+    async (raw: string, mode: 'merge' | 'replace'): Promise<BackupRestoreResult> => {
+      const parsed = JSON.parse(raw);
+      return applyBackupObject(parsed, mode);
+    },
+    [applyBackupObject]
+  );
+
+  const saveBackupSnapshot = useCallback(async () => {
+    const payload = await buildBackupObject();
+    localStorage.setItem(MUSIC_KEYS.backupSnapshot, JSON.stringify(payload));
+    const now = Date.now();
+    setLastBackupAt(now);
+    localStorage.setItem(MUSIC_KEYS.lastBackupAt, String(now));
+  }, [buildBackupObject]);
+
+  const restoreBackupSnapshot = useCallback(async (): Promise<BackupRestoreResult | null> => {
+    const raw = localStorage.getItem(MUSIC_KEYS.backupSnapshot);
+    if (!raw) return null;
+    return importBackupJson(raw, 'merge');
+  }, [importBackupJson]);
+
+  const resetStats = useCallback(() => {
+    setStats(DEFAULT_STATS);
+  }, []);
 
   const setSleepTimer = useCallback((mode: SleepTimerMode, minutes = 30) => {
     setSleepMode(mode);
@@ -1040,23 +2432,17 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const updateSettings = useCallback((partial: Partial<MusicSettings>) => {
-    setSettings((prev) => ({ ...prev, ...partial }));
-  }, []);
-
-  const getLyricsFor = useCallback(async (song: MusicSong) => {
-    const cache = readJson<Record<string, string>>(MUSIC_KEYS.lyricsCache, {});
-    if (cache[song.id]) return cache[song.id];
-    const lyrics = await fetchLyrics(song);
-    if (lyrics) {
-      cache[song.id] = lyrics;
-      try {
-        localStorage.setItem(MUSIC_KEYS.lyricsCache, JSON.stringify(cache));
-      } catch {
-        // ignore quota
+    setSettings((prev) => {
+      const next = { ...prev, ...partial };
+      if (partial.maxSongCacheMb !== undefined) {
+        void enforceAudioCacheLimit(partial.maxSongCacheMb).then(refreshStorageBreakdown);
       }
-    }
-    return lyrics;
-  }, []);
+      if (partial.maxArtworkCacheMb !== undefined) {
+        void enforceArtworkCacheLimit(partial.maxArtworkCacheMb).then(refreshStorageBreakdown);
+      }
+      return next;
+    });
+  }, [refreshStorageBreakdown]);
 
   const registerYtSlot = useCallback((reg: YtSlotRegistration | null) => {
     setYtSlotReg(reg);
@@ -1080,13 +2466,24 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         playerOpen,
         setPlayerOpen,
         registerYtSlot,
+        isOnline,
+        effectiveOffline,
         likedSongs,
         recentSongs,
         savedSongs,
+        localSongs,
+        playlists,
+        downloadQueue,
+        storageBreakdown,
+        stats,
+        equalizer,
         settings,
         sleepMode,
         sleepEndsAt,
+        lastBackupAt,
         playQueue,
+        playNext,
+        addToQueue,
         togglePlay,
         seek,
         next,
@@ -1098,12 +2495,54 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         isLiked,
         toggleLike,
         isSaved,
+        getSavedSong,
         saveSong,
+        enqueueManyDownloads,
+        pauseDownload,
+        resumeDownload,
+        retryDownload,
+        removeFromDownloadQueue,
+        pauseAllDownloads,
+        resumeAllDownloads,
+        retryFailedDownloads,
+        clearCompletedDownloads,
+        clearDownloadQueue,
         removeSavedSong,
         clearSavedSongs,
+        importLocalFiles,
+        updateLocalSong,
+        removeLocalSong,
+        clearLocalSongs,
+        createPlaylist,
+        renamePlaylist,
+        deletePlaylist,
+        addSongToPlaylist,
+        removeSongFromPlaylist,
+        togglePinPlaylist,
+        downloadPlaylist,
+        setEqualizerEnabled,
+        setEqualizerPreset,
+        setEqualizerBand,
+        setEqualizerPreamp,
+        setNormalizeVolume,
+        setPlaybackSpeed,
+        refreshStorageBreakdown,
+        clearAudioCache,
+        clearArtworkCache,
+        clearLyricsCache,
+        clearOrphanedStorage,
+        getLyricsFor,
+        saveCustomLyrics,
+        getLyricsOffset,
+        setLyricsOffset,
+        getCachedArtworkUrl,
+        exportBackupJson,
+        importBackupJson,
+        saveBackupSnapshot,
+        restoreBackupSnapshot,
+        resetStats,
         setSleepTimer,
         updateSettings,
-        getLyricsFor,
       }}
     >
       {children}

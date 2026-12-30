@@ -150,6 +150,8 @@ export interface AppNotification {
 }
 
 // Music models
+export type OfflineAssetKind = 'full_audio' | 'preview_audio' | 'local_file' | 'metadata_only';
+
 export interface MusicSong {
   id: string;
   title: string;
@@ -160,13 +162,96 @@ export interface MusicSong {
   previewUrl?: string;
   explicit?: boolean;
   youtubeVideoId?: string;
+  isLocal?: boolean;
+  isVideo?: boolean;
+  mimeType?: string;
+  localFileName?: string;
+  fileSizeBytes?: number;
+  addedAt?: number;
 }
 
 export interface SavedSong {
   song: MusicSong;
   savedAt: string;
   fileSizeBytes: number;
+  assetKind?: OfflineAssetKind;
+  hasAudioBlob?: boolean;
+  hasArtworkBlob?: boolean;
+  hasLyrics?: boolean;
+  audioSource?: 'audius' | 'preview' | 'local' | 'youtube' | 'metadata';
+  lastPlayedAt?: number;
 }
+
+export type DownloadQueueState = 'queued' | 'running' | 'paused' | 'failed' | 'completed';
+
+export interface DownloadQueueItem {
+  song: MusicSong;
+  state: DownloadQueueState;
+  progress: number; // 0..100
+  downloadedBytes: number;
+  totalBytes: number;
+  enqueuedAt: number;
+  updatedAt: number;
+  error?: string;
+  attempts: number;
+}
+
+export interface OfflinePlaylist {
+  id: string;
+  name: string;
+  description?: string;
+  songs: MusicSong[];
+  createdAt: number;
+  updatedAt: number;
+  pinned?: boolean;
+}
+
+export type EqualizerPresetId =
+  | 'flat'
+  | 'bass_boost'
+  | 'vocal'
+  | 'rock'
+  | 'electronic'
+  | 'pop'
+  | 'classical'
+  | 'podcast'
+  | 'custom';
+
+export interface EqualizerSettings {
+  enabled: boolean;
+  preset: EqualizerPresetId;
+  bands: [number, number, number, number, number]; // dB for 60Hz, 230Hz, 910Hz, 3.6kHz, 14kHz
+  preampDb: number;
+  normalizeVolume: boolean;
+}
+
+export interface ListeningStatEntry {
+  song: MusicSong;
+  playCount: number;
+  totalSeconds: number;
+  lastPlayedAt: number;
+}
+
+export interface MusicListeningStats {
+  totalPlays: number;
+  totalSeconds: number;
+  tracks: Record<string, ListeningStatEntry>;
+}
+
+export interface StorageBreakdown {
+  downloadsCount: number;
+  downloadsBytes: number;
+  cacheCount: number;
+  cacheBytes: number;
+  localCount: number;
+  localBytes: number;
+  artworkCount: number;
+  artworkBytes: number;
+  lyricsCount: number;
+  lyricsBytes: number;
+}
+
+export type OfflineSortOption = 'recent' | 'title' | 'artist' | 'duration' | 'size';
 
 export interface MusicSection {
   title: string;
@@ -181,6 +266,24 @@ export interface LyricLine {
   timeMs: number | null;
   text: string;
 }
+
+export const SONG_CACHE_LIMITS_MB = [100, 250, 500, 1024, 2048, -1] as const; // -1 = unlimited
+export const ARTWORK_CACHE_LIMITS_MB = [50, 100, 250, 500, -1] as const;
+
+export const EQUALIZER_PRESETS: Record<
+  EqualizerPresetId,
+  { label: string; bands: [number, number, number, number, number] }
+> = {
+  flat: { label: 'Flat', bands: [0, 0, 0, 0, 0] },
+  bass_boost: { label: 'Bass', bands: [7, 5, 1, 0, 1] },
+  vocal: { label: 'Vocal', bands: [-2, 1, 5, 4, 1] },
+  rock: { label: 'Rock', bands: [5, 2, -1, 3, 5] },
+  electronic: { label: 'EDM', bands: [6, 3, -1, 2, 5] },
+  pop: { label: 'Pop', bands: [-1, 2, 4, 2, -1] },
+  classical: { label: 'Classic', bands: [3, 1, -1, 2, 4] },
+  podcast: { label: 'Speech', bands: [-4, 0, 5, 4, -1] },
+  custom: { label: 'Custom', bands: [0, 0, 0, 0, 0] },
+};
 
 export const APP_CONSTANTS = {
   appName: 'OXMI CHAT',
