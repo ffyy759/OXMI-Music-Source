@@ -65,7 +65,40 @@ import {
 
 const THEME_KEY = 'oxmi_chat_theme_v1';
 const LEGACY_MOCK_DB_KEY = 'oxmi_chat_db_v1';
+const LAST_UID_KEY = 'oxmi_last_uid_v1';
+const LAST_USER_KEY = 'oxmi_last_user_v1';
+const LAST_CHATS_KEY = 'oxmi_last_chats_v1';
+const LAST_PRIVACY_KEY = 'oxmi_last_privacy_v1';
 const MESSAGES_PAGE_SIZE = 20;
+
+function readCachedJson<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedJson(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function clearCachedSession(): void {
+  try {
+    localStorage.removeItem(LAST_UID_KEY);
+    localStorage.removeItem(LAST_USER_KEY);
+    localStorage.removeItem(LAST_CHATS_KEY);
+    localStorage.removeItem(LAST_PRIVACY_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 export interface OxmiDatabase {
   currentUid: string | null;
@@ -405,23 +438,46 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   const dismissToast = useCallback(() => setToast(null), []);
   const toggleTheme = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), []);
 
-  // Auth state listener (real Firebase Authentication + instant offline boot fallback)
+  // Auth state listener (real Firebase Authentication + persistent offline session)
   useEffect(() => {
-    const LAST_UID_KEY = 'oxmi_last_uid_v1';
     let settled = false;
+
+    const hydrateCachedSession = (uid: string) => {
+      const cachedUser = readCachedJson<AppUser>(LAST_USER_KEY);
+      const cachedChats = readCachedJson<Record<string, ChatConversation>>(LAST_CHATS_KEY);
+      const cachedPrivacy = readCachedJson<ChatPrivacySettings>(LAST_PRIVACY_KEY);
+      setDb((prev) => ({
+        ...prev,
+        currentUid: uid,
+        users:
+          cachedUser && cachedUser.uid === uid
+            ? { ...prev.users, [uid]: cachedUser }
+            : prev.users,
+        chats:
+          cachedChats && Object.keys(prev.chats).length === 0 ? cachedChats : prev.chats,
+        privacySettings:
+          cachedPrivacy && !prev.privacySettings[uid]
+            ? { ...prev.privacySettings, [uid]: cachedPrivacy }
+            : prev.privacySettings,
+      }));
+    };
+
+    // If launching without internet with a previously logged-in account, open immediately
+    const initialLastUid = localStorage.getItem(LAST_UID_KEY);
+    if (initialLastUid && typeof navigator !== 'undefined' && !navigator.onLine) {
+      hydrateCachedSession(initialLastUid);
+      setAuthReady(true);
+    }
 
     const fallbackTimer = window.setTimeout(() => {
       if (settled) return;
       settled = true;
       const lastUid = localStorage.getItem(LAST_UID_KEY);
       if (lastUid && !navigator.onLine) {
-        setDb((prev) => ({
-          ...prev,
-          currentUid: lastUid,
-        }));
+        hydrateCachedSession(lastUid);
       }
       setAuthReady(true);
-    }, navigator.onLine ? 3000 : 350);
+    }, navigator.onLine ? 3000 : 200);
 
     const unsub = onAuthStateChanged(auth, (fbUser) => {
       settled = true;
@@ -429,11 +485,12 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
       if (!fbUser) {
         const lastUid = localStorage.getItem(LAST_UID_KEY);
         if (!navigator.onLine && lastUid) {
-          // Offline boot: keep local session alive so user can access downloaded music
-          setDb((prev) => ({ ...prev, currentUid: lastUid }));
+          // Offline boot: keep the logged-in user inside the app until explicit logout
+          hydrateCachedSession(lastUid);
           setAuthReady(true);
           return;
         }
+        clearCachedSession();
         pendingMessagesRef.current = {};
         olderMessagesRef.current = {};
         oldestCursorRef.current = {};
@@ -449,10 +506,28 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
         } catch {
           // ignore
         }
+        const cachedUser = readCachedJson<AppUser>(LAST_USER_KEY);
+        const cachedChats = readCachedJson<Record<string, ChatConversation>>(LAST_CHATS_KEY);
+        const cachedPrivacy = readCachedJson<ChatPrivacySettings>(LAST_PRIVACY_KEY);
         setDb((prev) => ({
           ...EMPTY_DB,
           currentUid: fbUser.uid,
-          users: prev.currentUid === fbUser.uid ? prev.users : {},
+          users:
+            prev.currentUid === fbUser.uid
+              ? prev.users
+              : cachedUser && cachedUser.uid === fbUser.uid
+                ? { [fbUser.uid]: cachedUser }
+                : {},
+          chats:
+            prev.currentUid === fbUser.uid
+              ? prev.chats
+              : cachedChats ?? {},
+          privacySettings:
+            prev.currentUid === fbUser.uid
+              ? prev.privacySettings
+              : cachedPrivacy
+                ? { [fbUser.uid]: cachedPrivacy }
+                : {},
         }));
       }
       setAuthReady(true);
@@ -484,6 +559,9 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
             nextUsers[d.id] = mapUserDoc(d.id, d.data() as Record<string, unknown>);
           });
           setDb((prev) => ({ ...prev, users: nextUsers }));
+          if (nextUsers[currentUid]) {
+            writeCachedJson(LAST_USER_KEY, nextUsers[currentUid]);
+          }
         },
         (err) => {
           try {
@@ -533,17 +611,19 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
         doc(firestore, 'users', currentUid, 'privacy', 'settings'),
         (snap) => {
           const data = snap.exists() ? (snap.data() as Partial<ChatPrivacySettings>) : {};
+          const nextPriv: ChatPrivacySettings = {
+            lockedChats: (data.lockedChats ?? {}) as Record<string, string>,
+            hiddenChats: (data.hiddenChats ?? {}) as Record<string, string>,
+            hiddenUsers: (data.hiddenUsers ?? {}) as Record<string, string>,
+            blockedUsers: (data.blockedUsers ?? {}) as Record<string, boolean>,
+            clearedChats: (data.clearedChats ?? {}) as Record<string, number>,
+          };
+          writeCachedJson(LAST_PRIVACY_KEY, nextPriv);
           setDb((prev) => ({
             ...prev,
             privacySettings: {
               ...prev.privacySettings,
-              [currentUid]: {
-                lockedChats: (data.lockedChats ?? {}) as Record<string, string>,
-                hiddenChats: (data.hiddenChats ?? {}) as Record<string, string>,
-                hiddenUsers: (data.hiddenUsers ?? {}) as Record<string, string>,
-                blockedUsers: (data.blockedUsers ?? {}) as Record<string, boolean>,
-                clearedChats: (data.clearedChats ?? {}) as Record<string, number>,
-              },
+              [currentUid]: nextPriv,
             },
           }));
         },
@@ -597,6 +677,7 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
           snap.forEach((d) => {
             nextChats[d.id] = mapChatDoc(d.id, d.data() as Record<string, unknown>);
           });
+          writeCachedJson(LAST_CHATS_KEY, nextChats);
           setDb((prev) => ({ ...prev, chats: nextChats }));
         },
         (err) => {
@@ -880,11 +961,7 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    try {
-      localStorage.removeItem('oxmi_last_uid_v1');
-    } catch {
-      // ignore
-    }
+    clearCachedSession();
     const uid = auth.currentUser?.uid;
     if (uid) {
       try {

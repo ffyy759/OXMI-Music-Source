@@ -10,11 +10,9 @@ import {
   Lock,
   Mail,
   MapPin,
-  Music2,
   Phone,
   ShieldCheck,
   User,
-  WifiOff,
 } from 'lucide-react';
 import { useOxmi } from '../context/OxmiContext';
 import { Validators } from '../utils/helpers';
@@ -22,7 +20,7 @@ import { OxmiBrandLogo } from '../components/Common';
 
 type AuthView = 'login' | 'register' | 'forgot';
 
-export function AuthScreen({ onOpenOfflineMusic }: { onOpenOfflineMusic?: () => void }) {
+export function AuthScreen() {
   const [view, setView] = useState<AuthView>('login');
   if (view === 'register') return <RegisterForm onBack={() => setView('login')} />;
   if (view === 'forgot') return <ForgotForm onBack={() => setView('login')} />;
@@ -30,7 +28,6 @@ export function AuthScreen({ onOpenOfflineMusic }: { onOpenOfflineMusic?: () => 
     <LoginForm
       onGoRegister={() => setView('register')}
       onGoForgot={() => setView('forgot')}
-      onOpenOfflineMusic={onOpenOfflineMusic}
     />
   );
 }
@@ -38,27 +35,11 @@ export function AuthScreen({ onOpenOfflineMusic }: { onOpenOfflineMusic?: () => 
 function LoginForm({
   onGoRegister,
   onGoForgot,
-  onOpenOfflineMusic,
 }: {
   onGoRegister: () => void;
   onGoForgot: () => void;
-  onOpenOfflineMusic?: () => void;
 }) {
   const { login, showToast } = useOxmi();
-  const [isOffline, setIsOffline] = useState(() =>
-    typeof navigator !== 'undefined' ? !navigator.onLine : false
-  );
-
-  useEffect(() => {
-    const onOnline = () => setIsOffline(false);
-    const onOffline = () => setIsOffline(true);
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
-    return () => {
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
-    };
-  }, []);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
@@ -172,29 +153,6 @@ function LoginForm({
             Create Account
           </button>
         </p>
-
-        {onOpenOfflineMusic && (
-          <div className="mt-5 border-t border-slate-200 pt-5 dark:border-[#24304A]">
-            {isOffline && (
-              <p className="mb-2.5 flex items-center justify-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-300">
-                <WifiOff className="h-3.5 w-3.5" />
-                No internet detected — play your saved songs offline
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={onOpenOfflineMusic}
-              className={`inline-flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl text-sm font-bold transition active:scale-[0.99] ${
-                isOffline
-                  ? 'oxmi-brand-gradient text-white shadow-lg shadow-[#7C3AED]/25'
-                  : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1]'
-              }`}
-            >
-              <Music2 className="h-4 w-4" />
-              <span>{isOffline ? 'Open Offline Music (No Internet)' : 'Open Offline Music'}</span>
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );

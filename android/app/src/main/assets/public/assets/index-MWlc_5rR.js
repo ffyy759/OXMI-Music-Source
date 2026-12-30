@@ -60267,7 +60267,35 @@ function friendlyAuthError(error2) {
 }
 const THEME_KEY = "oxmi_chat_theme_v1";
 const LEGACY_MOCK_DB_KEY = "oxmi_chat_db_v1";
+const LAST_UID_KEY = "oxmi_last_uid_v1";
+const LAST_USER_KEY = "oxmi_last_user_v1";
+const LAST_CHATS_KEY = "oxmi_last_chats_v1";
+const LAST_PRIVACY_KEY = "oxmi_last_privacy_v1";
 const MESSAGES_PAGE_SIZE = 20;
+function readCachedJson(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+function writeCachedJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+  }
+}
+function clearCachedSession() {
+  try {
+    localStorage.removeItem(LAST_UID_KEY);
+    localStorage.removeItem(LAST_USER_KEY);
+    localStorage.removeItem(LAST_CHATS_KEY);
+    localStorage.removeItem(LAST_PRIVACY_KEY);
+  } catch {
+  }
+}
 const EMPTY_PRIVACY = {
   lockedChats: {},
   hiddenChats: {},
@@ -60469,30 +60497,44 @@ function OxmiProvider({ children }) {
   const dismissToast = reactExports.useCallback(() => setToast(null), []);
   const toggleTheme = reactExports.useCallback(() => setTheme((t) => t === "dark" ? "light" : "dark"), []);
   reactExports.useEffect(() => {
-    const LAST_UID_KEY = "oxmi_last_uid_v1";
     let settled = false;
+    const hydrateCachedSession = (uid) => {
+      const cachedUser = readCachedJson(LAST_USER_KEY);
+      const cachedChats = readCachedJson(LAST_CHATS_KEY);
+      const cachedPrivacy = readCachedJson(LAST_PRIVACY_KEY);
+      setDb((prev) => ({
+        ...prev,
+        currentUid: uid,
+        users: cachedUser && cachedUser.uid === uid ? { ...prev.users, [uid]: cachedUser } : prev.users,
+        chats: cachedChats && Object.keys(prev.chats).length === 0 ? cachedChats : prev.chats,
+        privacySettings: cachedPrivacy && !prev.privacySettings[uid] ? { ...prev.privacySettings, [uid]: cachedPrivacy } : prev.privacySettings
+      }));
+    };
+    const initialLastUid = localStorage.getItem(LAST_UID_KEY);
+    if (initialLastUid && typeof navigator !== "undefined" && !navigator.onLine) {
+      hydrateCachedSession(initialLastUid);
+      setAuthReady(true);
+    }
     const fallbackTimer = window.setTimeout(() => {
       if (settled) return;
       settled = true;
       const lastUid = localStorage.getItem(LAST_UID_KEY);
       if (lastUid && !navigator.onLine) {
-        setDb((prev) => ({
-          ...prev,
-          currentUid: lastUid
-        }));
+        hydrateCachedSession(lastUid);
       }
       setAuthReady(true);
-    }, navigator.onLine ? 3e3 : 350);
+    }, navigator.onLine ? 3e3 : 200);
     const unsub = onAuthStateChanged(auth, (fbUser) => {
       settled = true;
       window.clearTimeout(fallbackTimer);
       if (!fbUser) {
         const lastUid = localStorage.getItem(LAST_UID_KEY);
         if (!navigator.onLine && lastUid) {
-          setDb((prev) => ({ ...prev, currentUid: lastUid }));
+          hydrateCachedSession(lastUid);
           setAuthReady(true);
           return;
         }
+        clearCachedSession();
         pendingMessagesRef.current = {};
         olderMessagesRef.current = {};
         oldestCursorRef.current = {};
@@ -60507,10 +60549,15 @@ function OxmiProvider({ children }) {
           localStorage.setItem(LAST_UID_KEY, fbUser.uid);
         } catch {
         }
+        const cachedUser = readCachedJson(LAST_USER_KEY);
+        const cachedChats = readCachedJson(LAST_CHATS_KEY);
+        const cachedPrivacy = readCachedJson(LAST_PRIVACY_KEY);
         setDb((prev) => ({
           ...EMPTY_DB,
           currentUid: fbUser.uid,
-          users: prev.currentUid === fbUser.uid ? prev.users : {}
+          users: prev.currentUid === fbUser.uid ? prev.users : cachedUser && cachedUser.uid === fbUser.uid ? { [fbUser.uid]: cachedUser } : {},
+          chats: prev.currentUid === fbUser.uid ? prev.chats : cachedChats ?? {},
+          privacySettings: prev.currentUid === fbUser.uid ? prev.privacySettings : cachedPrivacy ? { [fbUser.uid]: cachedPrivacy } : {}
         }));
       }
       setAuthReady(true);
@@ -60536,6 +60583,9 @@ function OxmiProvider({ children }) {
             nextUsers[d.id] = mapUserDoc(d.id, d.data());
           });
           setDb((prev) => ({ ...prev, users: nextUsers }));
+          if (nextUsers[currentUid]) {
+            writeCachedJson(LAST_USER_KEY, nextUsers[currentUid]);
+          }
         },
         (err) => {
           try {
@@ -60582,17 +60632,19 @@ function OxmiProvider({ children }) {
         Ye(db, "users", currentUid, "privacy", "settings"),
         (snap) => {
           const data = snap.exists() ? snap.data() : {};
+          const nextPriv = {
+            lockedChats: data.lockedChats ?? {},
+            hiddenChats: data.hiddenChats ?? {},
+            hiddenUsers: data.hiddenUsers ?? {},
+            blockedUsers: data.blockedUsers ?? {},
+            clearedChats: data.clearedChats ?? {}
+          };
+          writeCachedJson(LAST_PRIVACY_KEY, nextPriv);
           setDb((prev) => ({
             ...prev,
             privacySettings: {
               ...prev.privacySettings,
-              [currentUid]: {
-                lockedChats: data.lockedChats ?? {},
-                hiddenChats: data.hiddenChats ?? {},
-                hiddenUsers: data.hiddenUsers ?? {},
-                blockedUsers: data.blockedUsers ?? {},
-                clearedChats: data.clearedChats ?? {}
-              }
+              [currentUid]: nextPriv
             }
           }));
         },
@@ -60639,6 +60691,7 @@ function OxmiProvider({ children }) {
           snap.forEach((d) => {
             nextChats[d.id] = mapChatDoc(d.id, d.data());
           });
+          writeCachedJson(LAST_CHATS_KEY, nextChats);
           setDb((prev) => ({ ...prev, chats: nextChats }));
         },
         (err) => {
@@ -60883,10 +60936,7 @@ function OxmiProvider({ children }) {
   );
   const logout = reactExports.useCallback(async () => {
     var _a2;
-    try {
-      localStorage.removeItem("oxmi_last_uid_v1");
-    } catch {
-    }
+    clearCachedSession();
     const uid = (_a2 = auth.currentUser) == null ? void 0 : _a2.uid;
     if (uid) {
       try {
@@ -62279,7 +62329,7 @@ function EmptyState({
     )
   ] });
 }
-function AuthScreen({ onOpenOfflineMusic }) {
+function AuthScreen() {
   const [view, setView] = reactExports.useState("login");
   if (view === "register") return /* @__PURE__ */ jsxRuntimeExports.jsx(RegisterForm, { onBack: () => setView("login") });
   if (view === "forgot") return /* @__PURE__ */ jsxRuntimeExports.jsx(ForgotForm, { onBack: () => setView("login") });
@@ -62287,30 +62337,15 @@ function AuthScreen({ onOpenOfflineMusic }) {
     LoginForm,
     {
       onGoRegister: () => setView("register"),
-      onGoForgot: () => setView("forgot"),
-      onOpenOfflineMusic
+      onGoForgot: () => setView("forgot")
     }
   );
 }
 function LoginForm({
   onGoRegister,
-  onGoForgot,
-  onOpenOfflineMusic
+  onGoForgot
 }) {
   const { login, showToast } = useOxmi();
-  const [isOffline, setIsOffline] = reactExports.useState(
-    () => typeof navigator !== "undefined" ? !navigator.onLine : false
-  );
-  reactExports.useEffect(() => {
-    const onOnline = () => setIsOffline(false);
-    const onOffline = () => setIsOffline(true);
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
-    return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
-    };
-  }, []);
   const [email, setEmail] = reactExports.useState("");
   const [password, setPassword] = reactExports.useState("");
   const [showPw, setShowPw] = reactExports.useState(false);
@@ -62421,24 +62456,6 @@ function LoginForm({
           disabled: loading,
           className: "font-bold text-[#2563EB] hover:underline disabled:opacity-60 dark:text-[#60A5FA]",
           children: "Create Account"
-        }
-      )
-    ] }),
-    onOpenOfflineMusic && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "mt-5 border-t border-slate-200 pt-5 dark:border-[#24304A]", children: [
-      isOffline && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "mb-2.5 flex items-center justify-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-300", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx(WifiOff, { className: "h-3.5 w-3.5" }),
-        "No internet detected — play your saved songs offline"
-      ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs(
-        "button",
-        {
-          type: "button",
-          onClick: onOpenOfflineMusic,
-          className: `inline-flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl text-sm font-bold transition active:scale-[0.99] ${isOffline ? "oxmi-brand-gradient text-white shadow-lg shadow-[#7C3AED]/25" : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#CBD5E1]"}`,
-          children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-4 w-4" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: isOffline ? "Open Offline Music (No Internet)" : "Open Offline Music" })
-          ]
         }
       )
     ] })
@@ -69402,52 +69419,17 @@ function AppShell() {
   const [tab, setTab] = reactExports.useState(
     () => typeof navigator !== "undefined" && !navigator.onLine ? "music" : "home"
   );
-  const [offlineMusicOnly, setOfflineMusicOnly] = reactExports.useState(
-    () => typeof navigator !== "undefined" && !navigator.onLine
-  );
   const [overlay, setOverlay] = reactExports.useState(null);
   const [activeChat, setActiveChat] = reactExports.useState(null);
   if (!authReady) {
     return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex min-h-dvh flex-col items-center justify-center gap-5 bg-[#F8FAFC] px-6 dark:bg-[#070A14]", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsx(OxmiBrandLogo, { size: 72, showWordmark: true, axis: "vertical" }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx(LoaderCircle, { className: "h-5 w-5 animate-spin text-[#7C3AED] dark:text-[#60A5FA]" }),
-      typeof navigator !== "undefined" && !navigator.onLine && /* @__PURE__ */ jsxRuntimeExports.jsxs(
-        "button",
-        {
-          type: "button",
-          onClick: () => setOfflineMusicOnly(true),
-          className: "mt-2 inline-flex min-h-[44px] items-center gap-2 rounded-2xl oxmi-brand-gradient px-5 text-sm font-bold text-white shadow-lg",
-          children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(Music2, { className: "h-4 w-4" }),
-            "Open Offline Music"
-          ]
-        }
-      )
-    ] });
-  }
-  if (!currentUid && offlineMusicOnly) {
-    return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex h-dvh w-full flex-col overflow-hidden bg-[#F8FAFC] dark:bg-[#070A14]", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pt-safe flex shrink-0 items-center justify-between border-b border-slate-200 bg-white/95 px-3.5 py-2 dark:border-[#24304A] dark:bg-[#0B0F1B]", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-bold text-amber-600 dark:text-amber-300", children: "Offline Music Mode" }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(
-          "button",
-          {
-            type: "button",
-            onClick: () => setOfflineMusicOnly(false),
-            className: "rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 dark:bg-[#151D30] dark:text-[#CBD5E1]",
-            children: "Sign In"
-          }
-        )
-      ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("main", { className: "min-h-0 flex-1 overflow-hidden", children: /* @__PURE__ */ jsxRuntimeExports.jsx(MusicScreen, {}) }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx(MusicMiniPlayer, {}),
-      /* @__PURE__ */ jsxRuntimeExports.jsx(FullPlayerModal, {}),
-      /* @__PURE__ */ jsxRuntimeExports.jsx(ToastBanner, { toast, onDismiss: dismissToast })
+      /* @__PURE__ */ jsxRuntimeExports.jsx(LoaderCircle, { className: "h-5 w-5 animate-spin text-[#7C3AED] dark:text-[#60A5FA]" })
     ] });
   }
   if (!currentUid) {
     return /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsx(AuthScreen, { onOpenOfflineMusic: () => setOfflineMusicOnly(true) }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(AuthScreen, {}),
       /* @__PURE__ */ jsxRuntimeExports.jsx(ToastBanner, { toast, onDismiss: dismissToast })
     ] });
   }
