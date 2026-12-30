@@ -14,7 +14,18 @@ import {
   type SleepTimerMode,
   type StorageBreakdown,
 } from '../types/models';
-import { fetchLyrics } from '../services/musicApi';
+import { fetchLyrics, searchMusicSongs } from '../services/musicApi';
+import {
+  buildRecommendationQueries,
+  exportTasteProfileJson as serializeTasteProfile,
+  loadTasteProfile,
+  recordTasteSignal,
+  resetTasteProfile as clearTasteProfileStorage,
+  scoreAndRankSongs,
+  type RankedRecommendation,
+  type TasteAction,
+  type TasteProfile,
+} from '../services/recommendationEngine';
 import {
   getAudioDownloadProxyUrl,
   resolveDownloadableAudioCandidates,
@@ -332,13 +343,23 @@ export interface MusicContextValue {
   clearLocalSongs: () => Promise<void>;
 
   // Offline Playlists
-  createPlaylist: (name: string, description?: string) => OfflinePlaylist;
+  createPlaylist: (name: string, description?: string, initialSongs?: MusicSong[]) => OfflinePlaylist;
   renamePlaylist: (id: string, name: string) => void;
   deletePlaylist: (id: string) => void;
   addSongToPlaylist: (playlistId: string, song: MusicSong) => void;
+  addSongsToPlaylist: (playlistId: string, songs: MusicSong[]) => number;
   removeSongFromPlaylist: (playlistId: string, songId: string) => void;
   togglePinPlaylist: (id: string) => void;
   downloadPlaylist: (id: string) => number;
+
+  // On-device YouTube/Instagram-style Recommendations
+  tasteProfile: TasteProfile;
+  forYouSongs: RankedRecommendation[];
+  forYouLoading: boolean;
+  refreshForYou: (seedSong?: MusicSong | null) => Promise<void>;
+  markNotInterested: (song: MusicSong) => void;
+  exportTasteProfileJson: () => string;
+  resetTasteProfile: () => void;
 
   // Equalizer & Audio Controls
   setEqualizerEnabled: (enabled: boolean) => void;
@@ -503,6 +524,11 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const [sleepMode, setSleepMode] = useState<SleepTimerMode>('off');
   const [sleepEndsAt, setSleepEndsAt] = useState<number | null>(null);
 
+  const [tasteProfile, setTasteProfile] = useState<TasteProfile>(() => loadTasteProfile());
+  const [forYouPool, setForYouPool] = useState<MusicSong[]>([]);
+  const [forYouSongs, setForYouSongs] = useState<RankedRecommendation[]>([]);
+  const [forYouLoading, setForYouLoading] = useState(false);
+
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const equalizerRef = useRef(equalizer);
@@ -511,8 +537,123 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   isOnlineRef.current = isOnline;
   const dlQueueRef = useRef(downloadQueue);
   dlQueueRef.current = downloadQueue;
+  const tasteProfileRef = useRef(tasteProfile);
+  tasteProfileRef.current = tasteProfile;
+  const forYouSongsRef = useRef(forYouSongs);
+  forYouSongsRef.current = forYouSongs;
+  const positionSecRef = useRef(positionSec);
+  positionSecRef.current = positionSec;
+  const durationSecRef = useRef(durationSec);
+  durationSecRef.current = durationSec;
+  const autoRadioBusyRef = useRef(false);
+  const forYouLoadedOnceRef = useRef(false);
 
   const effectiveOffline = settings.offlineMode || !isOnline;
+
+  const trackTaste = useCallback((song: MusicSong, action: TasteAction) => {
+    setTasteProfile((prev) => {
+      const next = recordTasteSignal(prev, song, action);
+      tasteProfileRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const rebuildForYouRanking = useCallback(
+    (pool: MusicSong[], profile: TasteProfile, exclude?: Set<string>) => {
+      const excludeIds = new Set<string>(exclude);
+      if (currentSongRef.current?.id) excludeIds.add(currentSongRef.current.id);
+      const ranked = scoreAndRankSongs(pool, profile, excludeIds, Date.now(), 2).slice(0, 14);
+      setForYouSongs(ranked);
+      forYouSongsRef.current = ranked;
+    },
+    []
+  );
+
+  // Re-rank existing pool immediately whenever taste changes (e.g., Not interested / Like / Skip)
+  useEffect(() => {
+    if (forYouPool.length > 0) {
+      rebuildForYouRanking(forYouPool, tasteProfile);
+    }
+  }, [forYouPool, tasteProfile, rebuildForYouRanking]);
+
+  const refreshForYou = useCallback(
+    async (seedSong?: MusicSong | null) => {
+      if (!isOnlineRef.current || settingsRef.current.offlineMode) {
+        // Offline fallback: rank saved, local, liked & recent songs using the local taste file
+        const offlinePool: MusicSong[] = [];
+        const seen = new Set<string>();
+        for (const s of [...likedSongs, ...savedSongs.map((x) => x.song), ...localSongs, ...recentSongs]) {
+          if (!seen.has(s.id)) {
+            seen.add(s.id);
+            offlinePool.push(s);
+          }
+        }
+        setForYouPool(offlinePool);
+        rebuildForYouRanking(offlinePool, tasteProfileRef.current);
+        return;
+      }
+
+      setForYouLoading(true);
+      try {
+        const queries = buildRecommendationQueries(
+          tasteProfileRef.current,
+          seedSong ?? currentSongRef.current ?? recentSongs[0] ?? null
+        );
+        const settled = await Promise.allSettled(queries.map((q) => searchMusicSongs(q, 10)));
+        const merged: MusicSong[] = [];
+        const seen = new Set<string>();
+        for (const res of settled) {
+          if (res.status !== 'fulfilled') continue;
+          for (const song of res.value) {
+            if (!song?.id || seen.has(song.id)) continue;
+            seen.add(song.id);
+            merged.push(song);
+          }
+        }
+        if (merged.length > 0) {
+          setForYouPool(merged);
+          rebuildForYouRanking(merged, tasteProfileRef.current);
+        } else {
+          // Fallback to offline pool if search returns empty
+          const fallbackPool = [...likedSongs, ...savedSongs.map((x) => x.song), ...recentSongs];
+          if (fallbackPool.length > 0) {
+            setForYouPool(fallbackPool);
+            rebuildForYouRanking(fallbackPool, tasteProfileRef.current);
+          }
+        }
+      } finally {
+        setForYouLoading(false);
+      }
+    },
+    [likedSongs, localSongs, recentSongs, savedSongs, rebuildForYouRanking]
+  );
+
+  useEffect(() => {
+    if (forYouLoadedOnceRef.current) return;
+    forYouLoadedOnceRef.current = true;
+    void refreshForYou();
+  }, [refreshForYou]);
+
+  const markNotInterested = useCallback(
+    (song: MusicSong) => {
+      trackTaste(song, 'not_interested');
+      setForYouSongs((prev) => prev.filter((item) => item.song.id !== song.id));
+    },
+    [trackTaste]
+  );
+
+  const exportTasteProfileJson = useCallback(
+    () => serializeTasteProfile(tasteProfileRef.current),
+    []
+  );
+
+  const resetTasteProfile = useCallback(() => {
+    const empty = clearTasteProfileStorage();
+    tasteProfileRef.current = empty;
+    setTasteProfile(empty);
+    setForYouSongs([]);
+    void refreshForYou(null);
+  }, [refreshForYou]);
   const effectiveOfflineRef = useRef(effectiveOffline);
   effectiveOfflineRef.current = effectiveOffline;
 
@@ -1391,6 +1532,9 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   );
 
   const handleTrackEnded = useCallback(() => {
+    if (currentSong) {
+      trackTaste(currentSong, repeatMode === 'one' ? 'replay' : 'complete');
+    }
     if (sleepMode === 'endOfTrack') {
       pauseAllEngines();
       setSleepMode('off');
@@ -1424,10 +1568,47 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     } else if (repeatMode === 'all') {
       setCurrentIndex(0);
       void loadAndPlay(queue[0]);
+    } else if (settingsRef.current.autoRadio && isOnlineRef.current && !settingsRef.current.offlineMode) {
+      // Auto Radio: seamlessly continue with a taste-matched recommendation
+      const queueIds = new Set(queue.map((s) => s.id));
+      const cachedPick = forYouSongsRef.current.find((r) => !queueIds.has(r.song.id))?.song;
+      if (cachedPick) {
+        const nextIdx = queue.length;
+        setQueue((prev) => [...prev, cachedPick]);
+        setCurrentIndex(nextIdx);
+        void loadAndPlay(cachedPick);
+      } else if (!autoRadioBusyRef.current) {
+        autoRadioBusyRef.current = true;
+        const queries = buildRecommendationQueries(tasteProfileRef.current, currentSong);
+        void Promise.allSettled(queries.slice(0, 2).map((q) => searchMusicSongs(q, 8)))
+          .then((settled) => {
+            const cands: MusicSong[] = [];
+            for (const s of settled) {
+              if (s.status === 'fulfilled') cands.push(...s.value);
+            }
+            const ranked = scoreAndRankSongs(cands, tasteProfileRef.current, queueIds, Date.now(), 2);
+            const pick = ranked[0]?.song;
+            if (pick) {
+              setQueue((prev) => {
+                const idx = prev.length;
+                setCurrentIndex(idx);
+                return [...prev, pick];
+              });
+              void loadAndPlay(pick);
+            } else {
+              pauseAllEngines();
+            }
+          })
+          .finally(() => {
+            autoRadioBusyRef.current = false;
+          });
+      } else {
+        pauseAllEngines();
+      }
     } else {
       pauseAllEngines();
     }
-  }, [sleepMode, repeatMode, currentSong, queue, shuffleEnabled, currentIndex, loadAndPlay, pauseAllEngines]);
+  }, [sleepMode, repeatMode, currentSong, queue, shuffleEnabled, currentIndex, loadAndPlay, pauseAllEngines, trackTaste]);
 
   useEffect(() => {
     handleTrackEndedRef.current = handleTrackEnded;
@@ -1727,6 +1908,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           };
 
           setSavedSongs((prev) => [savedRecord, ...prev.filter((s) => s.song.id !== finalSong.id)]);
+          trackTaste(finalSong, 'download');
           updateQueueSync((prev) =>
             prev.map((it) =>
               it.song.id === finalSong.id
@@ -1892,6 +2074,17 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
 
   const next = useCallback(() => {
     if (queue.length === 0) return;
+    const leavingSong = currentSongRef.current;
+    if (leavingSong) {
+      const pos = positionSecRef.current;
+      const dur = durationSecRef.current || leavingSong.durationSeconds || 0;
+      const ratio = dur > 0 ? pos / dur : 0;
+      if (pos >= 1 && pos < 20 && (dur <= 0 || ratio < 0.2)) {
+        trackTaste(leavingSong, 'skip_fast');
+      } else if (pos >= 45 || (dur > 30 && ratio >= 0.5)) {
+        trackTaste(leavingSong, 'play_long');
+      }
+    }
     let nextIdx = (currentIndex + 1) % queue.length;
     if (shuffleEnabled && queue.length > 1) {
       while (nextIdx === currentIndex) {
@@ -1900,7 +2093,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     }
     setCurrentIndex(nextIdx);
     void loadAndPlay(queue[nextIdx]);
-  }, [queue, shuffleEnabled, currentIndex, loadAndPlay]);
+  }, [queue, shuffleEnabled, currentIndex, loadAndPlay, trackTaste]);
 
   const previous = useCallback(() => {
     if (queue.length === 0) return;
@@ -2154,11 +2347,12 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           ? prev.filter((s) => s.id !== song.id)
           : [song, ...prev]
       );
+      trackTaste(song, exists ? 'unlike' : 'like');
       if (!exists && settingsRef.current.autoDownloadLiked && !song.isLocal) {
         saveSong(song);
       }
     },
-    [likedSongs, saveSong]
+    [likedSongs, saveSong, trackTaste]
   );
 
   // Local device audio/video import (Meld Android Local Files)
@@ -2259,20 +2453,31 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   }, [refreshStorageBreakdown]);
 
   // Offline Playlists
-  const createPlaylist = useCallback((name: string, description?: string): OfflinePlaylist => {
-    const clean = name.trim() || 'My Playlist';
-    const pl: OfflinePlaylist = {
-      id: `pl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      name: clean,
-      description: description?.trim() || undefined,
-      songs: [],
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      pinned: false,
-    };
-    setPlaylists((prev) => [pl, ...prev]);
-    return pl;
-  }, []);
+  const createPlaylist = useCallback(
+    (name: string, description?: string, initialSongs: MusicSong[] = []): OfflinePlaylist => {
+      const clean = name.trim() || 'My Playlist';
+      const uniqueSongs: MusicSong[] = [];
+      const seen = new Set<string>();
+      for (const s of initialSongs) {
+        if (!s?.id || seen.has(s.id)) continue;
+        seen.add(s.id);
+        uniqueSongs.push(s);
+      }
+      const pl: OfflinePlaylist = {
+        id: `pl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: clean,
+        description: description?.trim() || undefined,
+        songs: uniqueSongs,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        pinned: false,
+      };
+      setPlaylists((prev) => [pl, ...prev]);
+      uniqueSongs.slice(0, 6).forEach((s) => trackTaste(s, 'playlist_add'));
+      return pl;
+    },
+    [trackTaste]
+  );
 
   const renamePlaylist = useCallback((id: string, name: string) => {
     const clean = name.trim();
@@ -2286,15 +2491,46 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     setPlaylists((prev) => prev.filter((p) => p.id !== id));
   }, []);
 
-  const addSongToPlaylist = useCallback((playlistId: string, song: MusicSong) => {
-    setPlaylists((prev) =>
-      prev.map((p) => {
-        if (p.id !== playlistId) return p;
-        if (p.songs.some((s) => s.id === song.id)) return p;
-        return { ...p, songs: [...p.songs, song], updatedAt: Date.now() };
-      })
-    );
-  }, []);
+  const addSongToPlaylist = useCallback(
+    (playlistId: string, song: MusicSong) => {
+      setPlaylists((prev) =>
+        prev.map((p) => {
+          if (p.id !== playlistId) return p;
+          if (p.songs.some((s) => s.id === song.id)) return p;
+          return { ...p, songs: [...p.songs, song], updatedAt: Date.now() };
+        })
+      );
+      trackTaste(song, 'playlist_add');
+    },
+    [trackTaste]
+  );
+
+  const addSongsToPlaylist = useCallback(
+    (playlistId: string, songs: MusicSong[]): number => {
+      if (songs.length === 0) return 0;
+      let addedCount = 0;
+      const addedList: MusicSong[] = [];
+      setPlaylists((prev) =>
+        prev.map((p) => {
+          if (p.id !== playlistId) return p;
+          const existing = new Set(p.songs.map((s) => s.id));
+          const fresh: MusicSong[] = [];
+          for (const s of songs) {
+            if (!s?.id || existing.has(s.id)) continue;
+            existing.add(s.id);
+            fresh.push(s);
+          }
+          addedCount = fresh.length;
+          addedList.push(...fresh);
+          if (fresh.length === 0) return p;
+          return { ...p, songs: [...p.songs, ...fresh], updatedAt: Date.now() };
+        })
+      );
+      addedList.slice(0, 6).forEach((s) => trackTaste(s, 'playlist_add'));
+      return addedCount;
+    },
+    [trackTaste]
+  );
 
   const removeSongFromPlaylist = useCallback((playlistId: string, songId: string) => {
     setPlaylists((prev) =>
@@ -2660,9 +2896,17 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         renamePlaylist,
         deletePlaylist,
         addSongToPlaylist,
+        addSongsToPlaylist,
         removeSongFromPlaylist,
         togglePinPlaylist,
         downloadPlaylist,
+        tasteProfile,
+        forYouSongs,
+        forYouLoading,
+        refreshForYou,
+        markNotInterested,
+        exportTasteProfileJson,
+        resetTasteProfile,
         setEqualizerEnabled,
         setEqualizerPreset,
         setEqualizerBand,

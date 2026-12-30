@@ -325,50 +325,83 @@ export async function resolveViaAudius(song: MusicSong): Promise<ResolvedTrack |
     const coreTitle = coreTitleOf(song.title);
     const artists = splitArtists(song.artist).filter((a) => !isLikelyLabelChannel(a));
     const primaryArtist = artists[0] ?? '';
-    const q = `${coreTitle} ${primaryArtist}`.trim();
-    if (!q) return null;
-
-    const res = await fetch(
-      `https://api.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&limit=10`
+    const queries = Array.from(
+      new Set(
+        [
+          `${coreTitle} ${primaryArtist}`.trim(),
+          coreTitle.length >= 4 ? coreTitle : '',
+        ].filter(Boolean)
+      )
     );
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      data?: Array<{
-        id: string;
-        title?: string;
-        duration?: number;
-        user?: { name?: string };
-      }>;
-    };
+    if (queries.length === 0) return null;
 
     const req = normalize(song.title);
-    const match = (data.data ?? []).find((item) => {
-      if (!item.id || !item.duration || item.duration < 60) return false;
-      const it = normalize(item.title ?? '');
-      const ia = normalize(item.user?.name ?? '');
+    const banned = [
+      'remix',
+      'slowed',
+      'reverb',
+      'cover',
+      'mashup',
+      '8d',
+      'sped up',
+      'karaoke',
+      'nightcore',
+      'techno',
+      'dubstep',
+      'trance',
+      'tribute',
+      'ringtone',
+    ];
 
-      for (const kw of ['remix', 'slowed', 'reverb', 'cover', 'mashup', '8d', 'sped up', 'karaoke', 'nightcore']) {
-        if (it.includes(kw) && !req.includes(kw)) return false;
+    for (let qi = 0; qi < queries.length; qi++) {
+      const q = queries[qi];
+      const res = await fetch(
+        `https://api.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&limit=12`
+      );
+      if (!res.ok) continue;
+      const data = (await res.json()) as {
+        data?: Array<{
+          id: string;
+          title?: string;
+          duration?: number;
+          user?: { name?: string };
+        }>;
+      };
+
+      const strictArtist = qi === 0 && artists.length > 0;
+      const match = (data.data ?? []).find((item) => {
+        if (!item.id || !item.duration || item.duration < 60) return false;
+        const it = normalize(item.title ?? '');
+        const ia = normalize(item.user?.name ?? '');
+
+        for (const kw of banned) {
+          if (it.includes(kw) && !req.includes(kw)) return false;
+        }
+
+        const titleHit =
+          coreTitle.length >= 3 &&
+          (qi === 0 ? it.includes(coreTitle) : it === coreTitle || it.startsWith(`${coreTitle} `) || it.includes(coreTitle));
+        const artistHit =
+          !strictArtist ||
+          artists.some((a) => a.length >= 3 && (it.includes(a) || ia.includes(a)));
+        const durTolerance = qi === 0 ? 30 : 20;
+        const durationOk =
+          !song.durationSeconds ||
+          song.durationSeconds <= 30 ||
+          Math.abs(item.duration - song.durationSeconds) <= durTolerance;
+
+        return titleHit && artistHit && durationOk;
+      });
+
+      if (match) {
+        return {
+          source: 'audius',
+          streamUrl: `https://api.audius.co/v1/tracks/${encodeURIComponent(match.id)}/stream`,
+          durationSeconds: match.duration,
+        };
       }
-
-      const titleHit = coreTitle.length >= 3 && it.includes(coreTitle);
-      const artistHit =
-        artists.length === 0 ||
-        artists.some((a) => a.length >= 3 && (it.includes(a) || ia.includes(a)));
-      const durationOk =
-        !song.durationSeconds ||
-        song.durationSeconds <= 30 ||
-        Math.abs(item.duration - song.durationSeconds) <= 30;
-
-      return titleHit && artistHit && durationOk;
-    });
-
-    if (!match) return null;
-    return {
-      source: 'audius',
-      streamUrl: `https://api.audius.co/v1/tracks/${encodeURIComponent(match.id)}/stream`,
-      durationSeconds: match.duration,
-    };
+    }
+    return null;
   } catch {
     return null;
   }

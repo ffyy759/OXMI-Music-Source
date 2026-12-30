@@ -37,6 +37,8 @@ import {
   SkipBack,
   SkipForward,
   Sliders,
+  Sparkles,
+  ThumbsDown,
   Trash2,
   Video,
   WifiOff,
@@ -72,6 +74,7 @@ import {
   SongActionSheet,
 } from '../components/MusicOfflineModals';
 import { MusicSettingsView } from '../components/MusicSettingsView';
+import { PlaylistSongPickerSheet } from '../components/PlaylistSongPickerSheet';
 
 type MusicTab = 'discover' | 'downloads' | 'local' | 'playlists' | 'liked' | 'stats';
 
@@ -228,9 +231,14 @@ export function MusicScreen() {
     createPlaylist,
     renamePlaylist,
     deletePlaylist,
+    addSongsToPlaylist,
     removeSongFromPlaylist,
     togglePinPlaylist,
     downloadPlaylist,
+    forYouSongs,
+    forYouLoading,
+    refreshForYou,
+    markNotInterested,
     updateSettings,
   } = useMusic();
   const { showToast } = useOxmi();
@@ -248,7 +256,7 @@ export function MusicScreen() {
   const [sortMode, setSortMode] = useState<OfflineSortOption>(settings.defaultOfflineSort);
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
   const [newPlaylistOpen, setNewPlaylistOpen] = useState(false);
-  const [newPlaylistName, setNewPlaylistName] = useState('');
+  const [addSongsPlaylist, setAddSongsPlaylist] = useState<OfflinePlaylist | null>(null);
   const [renameTarget, setRenameTarget] = useState<OfflinePlaylist | null>(null);
   const [renameText, setRenameText] = useState('');
   const [deletePlaylistTarget, setDeletePlaylistTarget] = useState<OfflinePlaylist | null>(null);
@@ -887,6 +895,142 @@ export function MusicScreen() {
             {/* TAB 1: DISCOVER */}
             {tab === 'discover' && (
               <div className="space-y-5">
+                {/* Personalized "For You" Shelf (YouTube/Instagram-style local taste algorithm) */}
+                {(forYouSongs.length > 0 || forYouLoading) && (
+                  <section>
+                    <div className="mb-2.5 flex items-center justify-between gap-2 px-0.5">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <Sparkles className="h-4 w-4 shrink-0 text-[#7C3AED]" />
+                        <h2 className="truncate font-display text-sm font-extrabold text-slate-900 dark:text-[#F8FAFC]">
+                          Picked For Your Vibe
+                        </h2>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void refreshForYou()}
+                        disabled={forYouLoading}
+                        className="inline-flex min-h-[28px] shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 text-[10.5px] font-bold text-slate-700 active:scale-95 disabled:opacity-50 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#CBD5E1]"
+                      >
+                        <RefreshCw className={`h-3 w-3 ${forYouLoading ? 'animate-spin' : ''}`} />
+                        Refresh
+                      </button>
+                    </div>
+                    {forYouLoading && forYouSongs.length === 0 ? (
+                      <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-8 dark:border-[#24304A] dark:bg-[#111827]">
+                        <Loader2 className="h-5 w-5 animate-spin text-[#7C3AED]" />
+                      </div>
+                    ) : (
+                      <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
+                        {forYouSongs.map((item, idx) => {
+                          const song = item.song;
+                          const active = currentSong?.id === song.id;
+                          const saved = isSaved(song.id);
+                          return (
+                            <div
+                              key={song.id}
+                              className="w-[154px] shrink-0 rounded-2xl border border-slate-200 bg-white p-2 dark:border-[#24304A] dark:bg-[#111827]"
+                            >
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  playQueue(
+                                    forYouSongs.map((r) => r.song),
+                                    idx
+                                  )
+                                }
+                                className="group block w-full text-left"
+                              >
+                                <div className="relative aspect-square overflow-hidden rounded-xl bg-slate-200 dark:bg-[#1B253D]">
+                                  {song.thumbnailUrl ? (
+                                    <img
+                                      src={song.thumbnailUrl}
+                                      alt={song.title}
+                                      className="h-full w-full object-cover"
+                                      referrerPolicy="no-referrer"
+                                    />
+                                  ) : (
+                                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#7C3AED]/30 to-[#2563EB]/30 text-[#60A5FA]">
+                                      <Music2 className="h-8 w-8" />
+                                    </div>
+                                  )}
+                                  <span className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full oxmi-brand-gradient text-white shadow-lg">
+                                    {active && isPlaying ? (
+                                      <Pause className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <Play className="ml-0.5 h-3.5 w-3.5" />
+                                    )}
+                                  </span>
+                                  {saved && (
+                                    <span className="absolute left-1.5 top-1.5 flex h-5.5 w-5.5 items-center justify-center rounded-full bg-black/65 text-[#22C55E]">
+                                      <BookmarkCheck className="h-3 w-3" />
+                                    </span>
+                                  )}
+                                </div>
+                              </button>
+                              <div className="mt-2">
+                                <p
+                                  className={`truncate text-xs font-bold ${
+                                    active
+                                      ? 'text-[#2563EB] dark:text-[#60A5FA]'
+                                      : 'text-slate-900 dark:text-[#F8FAFC]'
+                                  }`}
+                                >
+                                  {song.title}
+                                </p>
+                                <p className="truncate text-[10.5px] text-slate-500 dark:text-[#94A3B8]">
+                                  {song.artist}
+                                </p>
+                                <p className="mt-1 truncate text-[10px] font-semibold text-[#7C3AED] dark:text-[#A78BFA]">
+                                  {item.reason}
+                                </p>
+                                <div className="mt-1.5 flex items-center justify-between gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      markNotInterested(song);
+                                      showToast('Got it — showing fewer songs like this', 'info');
+                                    }}
+                                    title="Not interested"
+                                    aria-label="Not interested"
+                                    className="inline-flex h-7 items-center gap-1 rounded-lg bg-slate-100 px-2 text-[10px] font-bold text-slate-600 active:scale-95 dark:bg-[#1B253D] dark:text-[#CBD5E1]"
+                                  >
+                                    <ThumbsDown className="h-3 w-3" />
+                                    Hide
+                                  </button>
+                                  <div className="flex items-center gap-1">
+                                    {!song.isLocal && !saved && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const res = saveSong(song);
+                                          const t = getSaveToast(res);
+                                          showToast(t.msg, t.type);
+                                        }}
+                                        aria-label="Download song"
+                                        className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#22C55E]/15 text-[#22C55E] active:scale-95"
+                                      >
+                                        <Download className="h-3.5 w-3.5" />
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => setActionSong({ song })}
+                                      aria-label="More options"
+                                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1B253D]"
+                                    >
+                                      <MoreVertical className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                )}
+
                 {/* Pinned Offline Playlists (Meld Speed Dial) */}
                 {pinnedPlaylists.length > 0 && (
                   <section>
@@ -1254,6 +1398,14 @@ export function MusicScreen() {
                       <div className="mt-2.5 flex flex-wrap gap-1.5">
                         <button
                           type="button"
+                          onClick={() => setAddSongsPlaylist(activePlaylist)}
+                          className="inline-flex min-h-[32px] items-center gap-1 rounded-xl oxmi-brand-gradient px-2.5 text-[11px] font-bold text-white active:scale-95"
+                        >
+                          <Plus className="h-3 w-3" />
+                          Add Songs
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => {
                             togglePinPlaylist(activePlaylist.id);
                             showToast(
@@ -1336,7 +1488,9 @@ export function MusicScreen() {
                     <EmptyOfflineCard
                       icon={<ListPlus className="h-7 w-7 text-[#2563EB] dark:text-[#60A5FA]" />}
                       title="Playlist is empty"
-                      subtitle="Tap the 3-dot menu on any song to add it here."
+                      subtitle="Add songs from Downloads, Liked, Local files, or search online."
+                      actionLabel="Add Songs"
+                      onAction={() => setAddSongsPlaylist(activePlaylist)}
                     />
                   ) : (
                     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#111827]">
@@ -1485,42 +1639,40 @@ export function MusicScreen() {
         )}
       </div>
 
-      {/* Create Playlist Sheet */}
-      <AndroidSheet
+      {/* Create Playlist Sheet with multi-select song picker */}
+      <PlaylistSongPickerSheet
         open={newPlaylistOpen}
+        mode="create"
         onClose={() => setNewPlaylistOpen(false)}
-        title="New Offline Playlist"
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!newPlaylistName.trim()) return;
-            const created = createPlaylist(newPlaylistName);
-            setNewPlaylistName('');
-            setNewPlaylistOpen(false);
-            setActivePlaylistId(created.id);
-            setTab('playlists');
-            showToast(`Created "${created.name}"`, 'success');
-          }}
-          className="space-y-4"
-        >
-          <input
-            type="text"
-            value={newPlaylistName}
-            onChange={(e) => setNewPlaylistName(e.target.value)}
-            placeholder="e.g., Gym Offline, Night Drive"
-            autoFocus
-            className="min-h-[48px] w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-900 outline-none focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
-          />
-          <button
-            type="submit"
-            disabled={!newPlaylistName.trim()}
-            className="min-h-[48px] w-full rounded-2xl oxmi-brand-gradient text-sm font-bold text-white disabled:opacity-40"
-          >
-            Create Playlist
-          </button>
-        </form>
-      </AndroidSheet>
+        onCreate={(name, desc, songs) => {
+          const created = createPlaylist(name, desc, songs);
+          setActivePlaylistId(created.id);
+          setTab('playlists');
+          showToast(
+            songs.length > 0
+              ? `Created "${created.name}" with ${songs.length} ${songs.length === 1 ? 'song' : 'songs'}`
+              : `Created "${created.name}"`,
+            'success'
+          );
+        }}
+      />
+
+      {/* Bulk Add Songs to existing playlist */}
+      <PlaylistSongPickerSheet
+        open={Boolean(addSongsPlaylist)}
+        mode="add"
+        targetPlaylist={addSongsPlaylist}
+        onClose={() => setAddSongsPlaylist(null)}
+        onAddSongs={(playlistId, songs) => {
+          const added = addSongsToPlaylist(playlistId, songs);
+          showToast(
+            added > 0
+              ? `Added ${added} ${added === 1 ? 'song' : 'songs'} to playlist`
+              : 'Selected songs are already in this playlist',
+            'success'
+          );
+        }}
+      />
 
       {/* Rename Playlist Sheet */}
       <AndroidSheet

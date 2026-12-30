@@ -941,39 +941,72 @@ async function startServer() {
           ...parts.titleArtists,
         ])
       );
-      const q = `${parts.coreTitle} ${artists[0] ?? ''}`.trim();
-      if (!q) return null;
+      const queries = Array.from(
+        new Set(
+          [
+            `${parts.coreTitle} ${artists[0] ?? ''}`.trim(),
+            parts.coreTitle.length >= 4 ? parts.coreTitle : '',
+          ].filter(Boolean)
+        )
+      );
+      if (queries.length === 0) return null;
 
-      const res = await fetch(`https://api.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&limit=10`);
-      if (!res.ok) return null;
-      const data = (await res.json()) as {
-        data?: Array<{ id?: string; title?: string; duration?: number; user?: { name?: string } }>;
-      };
       const req = normalize(rawTitle);
-      const match = (data.data ?? []).find((item) => {
-        if (!item.id || !item.duration || item.duration < 60) return false;
-        const it = normalize(item.title ?? '');
-        const ia = normalize(item.user?.name ?? '');
-        for (const kw of ['remix', 'slowed', 'reverb', 'cover', 'mashup', '8d', 'sped up', 'nightcore', 'karaoke']) {
-          if (it.includes(kw) && !req.includes(kw)) return false;
+      const banned = [
+        'remix',
+        'slowed',
+        'reverb',
+        'cover',
+        'mashup',
+        '8d',
+        'sped up',
+        'nightcore',
+        'karaoke',
+        'techno',
+        'dubstep',
+        'trance',
+        'tribute',
+        'ringtone',
+      ];
+
+      for (let qi = 0; qi < queries.length; qi++) {
+        const q = queries[qi];
+        const res = await fetch(`https://api.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&limit=12`);
+        if (!res.ok) continue;
+        const data = (await res.json()) as {
+          data?: Array<{ id?: string; title?: string; duration?: number; user?: { name?: string } }>;
+        };
+        const strictArtist = qi === 0 && artists.length > 0;
+        const match = (data.data ?? []).find((item) => {
+          if (!item.id || !item.duration || item.duration < 60) return false;
+          const it = normalize(item.title ?? '');
+          const ia = normalize(item.user?.name ?? '');
+          for (const kw of banned) {
+            if (it.includes(kw) && !req.includes(kw)) return false;
+          }
+          const titleHit =
+            parts.coreTitle.length >= 3 &&
+            (qi === 0 ? it.includes(parts.coreTitle) : it === parts.coreTitle || it.startsWith(`${parts.coreTitle} `) || it.includes(parts.coreTitle));
+          const artistHit =
+            !strictArtist ||
+            artists.some((a) => a.length >= 3 && (it.includes(a) || ia.includes(a)));
+          const durTolerance = qi === 0 ? 30 : 20;
+          const durOk = !expectedDuration || expectedDuration <= 30 || Math.abs(item.duration - expectedDuration) <= durTolerance;
+          return titleHit && artistHit && durOk;
+        });
+        if (match?.id) {
+          return {
+            source: 'audius',
+            streamUrl: `https://api.audius.co/v1/tracks/${encodeURIComponent(match.id)}/stream`,
+            mimeType: 'audio/mpeg',
+            bitrate: 128,
+            title: String(match.title ?? rawTitle),
+            artist: String(match.user?.name ?? rawArtist),
+            durationSeconds: match.duration,
+          };
         }
-        const titleHit = parts.coreTitle.length >= 3 && it.includes(parts.coreTitle);
-        const artistHit =
-          artists.length === 0 ||
-          artists.some((a) => a.length >= 3 && (it.includes(a) || ia.includes(a)));
-        const durOk = !expectedDuration || expectedDuration <= 30 || Math.abs(item.duration - expectedDuration) <= 30;
-        return titleHit && artistHit && durOk;
-      });
-      if (!match?.id) return null;
-      return {
-        source: 'audius',
-        streamUrl: `https://api.audius.co/v1/tracks/${encodeURIComponent(match.id)}/stream`,
-        mimeType: 'audio/mpeg',
-        bitrate: 128,
-        title: String(match.title ?? rawTitle),
-        artist: String(match.user?.name ?? rawArtist),
-        durationSeconds: match.duration,
-      };
+      }
+      return null;
     } catch {
       return null;
     }

@@ -31,6 +31,7 @@ import {
 import { useMusic } from '../context/MusicContext';
 import { useOxmi } from '../context/OxmiContext';
 import { formatBytes } from '../services/offlineStore';
+import { getTasteSummary, TASTE_PROFILE_STORAGE_KEY } from '../services/recommendationEngine';
 import { ConfirmSheet, EqualizerSpeedSheet } from './MusicOfflineModals';
 
 function limitLabel(mb: number): string {
@@ -70,15 +71,19 @@ export function MusicSettingsView({
     saveBackupSnapshot,
     restoreBackupSnapshot,
     resetStats,
+    tasteProfile,
+    exportTasteProfileJson,
+    resetTasteProfile,
   } = useMusic();
   const { showToast } = useOxmi();
 
   const [eqOpen, setEqOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<
-    null | 'downloads' | 'cache' | 'artwork' | 'lyrics' | 'local' | 'stats'
+    null | 'downloads' | 'cache' | 'artwork' | 'lyrics' | 'local' | 'stats' | 'taste'
   >(null);
   const [restoreMode, setRestoreMode] = useState<'merge' | 'replace'>('merge');
   const importRef = useRef<HTMLInputElement | null>(null);
+  const tasteSummary = getTasteSummary(tasteProfile);
 
   const totalUsed =
     storageBreakdown.downloadsBytes +
@@ -574,8 +579,120 @@ export function MusicSettingsView({
           />
         </SettingsGroup>
 
+        {/* TASTE & RECOMMENDATIONS ALGORITHM (Single localStorage JSON file) */}
+        <SettingsGroup title="Taste & Recommendations">
+          <div className="space-y-3 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#7C3AED]/15 text-[#7C3AED]">
+                  <Sparkles className="h-4.5 w-4.5" />
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">
+                    Personal Music Algorithm
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                    Learns from plays, likes, downloads & fast skips ({tasteSummary.currentBucketLabel} vibe)
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl bg-slate-50 p-2 dark:bg-[#151D30]">
+                <p className="tabular-nums text-sm font-extrabold text-slate-900 dark:text-[#F8FAFC]">
+                  {tasteSummary.totalPlays}
+                </p>
+                <p className="text-[10px] font-semibold text-slate-500 dark:text-[#94A3B8]">Plays</p>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-2 dark:bg-[#151D30]">
+                <p className="tabular-nums text-sm font-extrabold text-[#22C55E]">
+                  {tasteSummary.totalLikes}
+                </p>
+                <p className="text-[10px] font-semibold text-slate-500 dark:text-[#94A3B8]">Likes</p>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-2 dark:bg-[#151D30]">
+                <p className="tabular-nums text-sm font-extrabold text-amber-500">
+                  {tasteSummary.totalSkips}
+                </p>
+                <p className="text-[10px] font-semibold text-slate-500 dark:text-[#94A3B8]">Skips</p>
+              </div>
+            </div>
+
+            {tasteSummary.topArtists.length > 0 && (
+              <div>
+                <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
+                  Top Artists
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {tasteSummary.topArtists.map((a) => (
+                    <span
+                      key={a.name}
+                      className="rounded-lg bg-[#7C3AED]/12 px-2.5 py-1 text-[11px] font-bold text-[#7C3AED] dark:text-[#A78BFA]"
+                    >
+                      {a.name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {tasteSummary.topTags.length > 0 && (
+              <div>
+                <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
+                  Top Moods & Genres
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {tasteSummary.topTags.map((t) => (
+                    <span
+                      key={t.tag}
+                      className="rounded-lg bg-[#2563EB]/12 px-2.5 py-1 text-[11px] font-bold capitalize text-[#2563EB] dark:text-[#60A5FA]"
+                    >
+                      {t.tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  const json = exportTasteProfileJson();
+                  const blob = new Blob([json], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `oxmi-taste-profile-${new Date().toISOString().slice(0, 10)}.json`;
+                  document.body.appendChild(a);
+                  a.click();
+                  a.remove();
+                  URL.revokeObjectURL(url);
+                  showToast('Taste profile JSON exported', 'success');
+                } catch {
+                  showToast('Failed to export taste file', 'error');
+                }
+              }}
+              className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-800 active:scale-[0.99] dark:border-[#24304A] dark:bg-[#1B253D] dark:text-[#F8FAFC]"
+            >
+              <FileDown className="h-4 w-4 text-[#7C3AED]" />
+              Export Taste File (JSON)
+            </button>
+
+            <p className="text-[10.5px] leading-relaxed text-slate-500 dark:text-[#64748B]">
+              Saved privately on this device in one local file (<code className="font-mono">{TASTE_PROFILE_STORAGE_KEY}</code>). Hidden tracks: {tasteSummary.dismissedCount}.
+            </p>
+          </div>
+          <ClearRow
+            label="Reset recommendations"
+            disabled={tasteSummary.totalInteractions === 0 && tasteSummary.dismissedCount === 0}
+            onClick={() => setConfirmAction('taste')}
+          />
+        </SettingsGroup>
+
         <p className="px-1 text-center text-[11px] leading-relaxed text-slate-500 dark:text-[#64748B]">
-          All downloads, cached audio, local files, playlists, lyrics, EQ presets and stats are stored privately inside OXMI CHAT on your device.
+          All downloads, cached audio, local files, playlists, lyrics, EQ presets, taste profile and stats are stored privately inside OXMI CHAT on your device.
         </p>
       </div>
 
@@ -594,7 +711,9 @@ export function MusicSettingsView({
                   ? 'Clear offline lyrics?'
                   : confirmAction === 'local'
                     ? 'Remove all local files?'
-                    : 'Reset listening stats?'
+                    : confirmAction === 'taste'
+                      ? 'Reset music recommendations?'
+                      : 'Reset listening stats?'
         }
         message={
           confirmAction === 'downloads'
@@ -607,7 +726,9 @@ export function MusicSettingsView({
                   ? 'Saved offline lyrics (including custom edits) will be cleared.'
                   : confirmAction === 'local'
                     ? 'Imported local files will be removed from OXMI (your original phone files are never deleted).'
-                    : 'Your total play count and listening time history will be reset.'
+                    : confirmAction === 'taste'
+                      ? 'Your local taste profile file will be cleared and recommendations will start fresh.'
+                      : 'Your total play count and listening time history will be reset.'
         }
         confirmLabel="Clear"
         danger
@@ -628,6 +749,9 @@ export function MusicSettingsView({
           } else if (confirmAction === 'local') {
             void clearLocalSongs();
             showToast('Local files removed from OXMI', 'info');
+          } else if (confirmAction === 'taste') {
+            resetTasteProfile();
+            showToast('Music recommendations reset', 'info');
           } else if (confirmAction === 'stats') {
             resetStats();
             showToast('Listening stats reset', 'info');
