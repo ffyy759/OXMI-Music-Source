@@ -231,6 +231,51 @@ public class OxmiMusicPlugin extends Plugin {
         });
     }
 
+    private JSArray searchSaavnSongs(String query, int limit) {
+        JSArray out = new JSArray();
+        try {
+            String encodedQ = URLEncoder.encode(query, "UTF-8");
+            int n = Math.min(25, Math.max(8, limit));
+            String jsonStr = httpGetText(
+                "https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=web6dot0&q=" + encodedQ + "&n=" + n,
+                8000
+            );
+            if (jsonStr == null || jsonStr.isEmpty()) return out;
+            JSONObject root = new JSONObject(jsonStr);
+            JSONArray results = root.optJSONArray("results");
+            if (results == null) return out;
+            for (int i = 0; i < results.length() && out.length() < limit; i++) {
+                JSONObject item = results.optJSONObject(i);
+                if (item == null) continue;
+                JSONObject more = item.optJSONObject("more_info");
+                if (more == null) continue;
+                String sid = item.optString("id", "").trim();
+                String encUrl = more.optString("encrypted_media_url", "").trim();
+                String title = decodeHtml(item.optString("title", ""));
+                int dur = more.optInt("duration", 0);
+                if (sid.isEmpty() || encUrl.isEmpty() || title.isEmpty()) continue;
+                if (dur > 0 && (dur < 45 || dur > 1500)) continue;
+                String artist = extractSaavnArtist(item, more);
+                if (artist.isEmpty()) artist = "Unknown Artist";
+                String album = decodeHtml(more.optString("album", ""));
+                String image = item.optString("image", "").replace("150x150", "500x500").replace("50x50", "500x500");
+
+                JSObject obj = new JSObject();
+                obj.put("id", "saavn_" + sid);
+                obj.put("title", title);
+                obj.put("artist", artist);
+                if (!album.isEmpty()) obj.put("album", album);
+                if (dur > 0) obj.put("durationSeconds", dur);
+                if (!image.isEmpty()) obj.put("thumbnailUrl", image);
+                obj.put("source", "jiosaavn");
+                out.put(obj);
+            }
+        } catch (Exception ignored) {
+            // fall through to YouTube
+        }
+        return out;
+    }
+
     @PluginMethod
     public void searchSongs(PluginCall call) {
         final String q = call.getString("query", "").trim();
@@ -244,29 +289,62 @@ public class OxmiMusicPlugin extends Plugin {
 
         EXECUTOR.execute(() -> {
             try {
-                List<Candidate> fetched = fetchCandidates(q);
-                JSArray songsArr = new JSArray();
-                for (Candidate c : fetched) {
-                    if (c.videoId == null || c.videoId.isEmpty() || c.title == null || c.title.isEmpty()) continue;
-                    if (c.seconds > 0 && (c.seconds < 35 || c.seconds > 1500)) continue;
-                    String artist = c.owner == null ? "YouTube Music" : c.owner.replaceAll("(?i)\\s*-\\s*Topic$", "").trim();
-                    if (artist.isEmpty()) artist = "YouTube Music";
+                JSArray merged = new JSArray();
+                Set<String> seenKeys = new HashSet<>();
 
-                    JSObject obj = new JSObject();
-                    obj.put("id", "yt_" + c.videoId);
-                    obj.put("youtubeVideoId", c.videoId);
-                    obj.put("title", c.title);
-                    obj.put("artist", artist);
-                    if (c.seconds > 0) obj.put("durationSeconds", c.seconds);
-                    obj.put("thumbnailUrl", "https://i.ytimg.com/vi/" + c.videoId + "/hqdefault.jpg");
-                    songsArr.put(obj);
-                    if (songsArr.length() >= limit) break;
+                // 1) JioSaavn full-length studio songs FIRST (real artists, guaranteed full duration, zero Error 150)
+                JSArray saavnArr = searchSaavnSongs(q, Math.min(limit, 14));
+                for (int i = 0; i < saavnArr.length() && merged.length() < limit; i++) {
+                    JSONObject item = saavnArr.optJSONObject(i);
+                    if (item == null) continue;
+                    String id = item.optString("id", "");
+                    String core = extractTitleParts(item.optString("title", ""))[0];
+                    String artist = normalize(item.optString("artist", ""));
+                    String key = core + "|" + (artist.length() > 18 ? artist.substring(0, 18) : artist);
+                    if (seenKeys.contains(id) || (key.length() > 3 && seenKeys.contains(key))) continue;
+                    seenKeys.add(id);
+                    if (key.length() > 3) seenKeys.add(key);
+                    merged.put(item);
                 }
+
+                // 2) Supplement with unique YouTube results (for covers/remixes/YouTube-only tracks)
+                if (merged.length() < limit) {
+                    try {
+                        List<Candidate> fetched = fetchCandidates(q);
+                        for (Candidate c : fetched) {
+                            if (merged.length() >= limit) break;
+                            if (c.videoId == null || c.videoId.isEmpty() || c.title == null || c.title.isEmpty()) continue;
+                            if (c.seconds > 0 && (c.seconds < 45 || c.seconds > 1500)) continue;
+                            String artist = c.owner == null ? "YouTube Music" : c.owner.replaceAll("(?i)\\s*-\\s*Topic$", "").trim();
+                            if (artist.isEmpty()) artist = "YouTube Music";
+                            String id = "yt_" + c.videoId;
+                            String core = extractTitleParts(c.title)[0];
+                            String normArtist = normalize(artist);
+                            String key = core + "|" + (normArtist.length() > 18 ? normArtist.substring(0, 18) : normArtist);
+                            if (seenKeys.contains(id) || (key.length() > 3 && seenKeys.contains(key))) continue;
+                            seenKeys.add(id);
+                            if (key.length() > 3) seenKeys.add(key);
+
+                            JSObject obj = new JSObject();
+                            obj.put("id", id);
+                            obj.put("youtubeVideoId", c.videoId);
+                            obj.put("title", c.title);
+                            obj.put("artist", artist);
+                            if (c.seconds > 0) obj.put("durationSeconds", c.seconds);
+                            obj.put("thumbnailUrl", "https://i.ytimg.com/vi/" + c.videoId + "/hqdefault.jpg");
+                            obj.put("source", "youtube");
+                            merged.put(obj);
+                        }
+                    } catch (Exception ignored) {
+                        // keep JioSaavn results
+                    }
+                }
+
                 JSObject out = new JSObject();
-                out.put("songs", songsArr);
+                out.put("songs", merged);
                 call.resolve(out);
             } catch (Exception e) {
-                call.reject("YouTube search failed: " + e.getMessage());
+                call.reject("Song search failed: " + e.getMessage());
             }
         });
     }
@@ -276,21 +354,135 @@ public class OxmiMusicPlugin extends Plugin {
      * JioSaavn's public web API (rewriting web.saavncdn.com -> aac.saavncdn.com) so
      * standalone APKs can download real offline audio without any backend server.
      */
+    private JSObject resolveBestSaavnStream(
+        String encUrl, int[] bitrateOrder, String title, String artist, int duration, String image
+    ) {
+        Set<String> tried = new HashSet<>();
+        for (int br : bitrateOrder) {
+            try {
+                String authApi = "https://www.jiosaavn.com/api.php?__call=song.generateAuthToken&url="
+                    + URLEncoder.encode(encUrl, "UTF-8")
+                    + "&bitrate=" + br + "&api_version=4&_format=json&ctx=web6dot0&_marker=0";
+                String authJsonStr = httpGetText(authApi, 7000);
+                if (authJsonStr == null || authJsonStr.isEmpty()) continue;
+                JSONObject authObj = new JSONObject(authJsonStr);
+                String authUrl = authObj.optString("auth_url", "");
+                if (authUrl.isEmpty()) continue;
+
+                String cleanUrl = authUrl.split("\\?")[0]
+                    .replaceFirst("(?i)^https?://web\\.saavncdn\\.com", "https://aac.saavncdn.com");
+                if (!cleanUrl.startsWith("https://") || !cleanUrl.contains(".saavncdn.com/")) {
+                    continue;
+                }
+
+                // Upgrade _96.mp4 to _160.mp4 / _320.mp4 when available on CDN
+                List<String> candidateUrls = new ArrayList<>();
+                List<Integer> candidateBitrates = new ArrayList<>();
+                Pattern brPat = Pattern.compile("_(96|160|320)(\\.mp4|\\.m4a)$", Pattern.CASE_INSENSITIVE);
+                Matcher brMat = brPat.matcher(cleanUrl);
+                if (brMat.find()) {
+                    String ext = brMat.group(2);
+                    for (int tryBr : bitrateOrder) {
+                        candidateUrls.add(cleanUrl.replaceFirst("(?i)_(96|160|320)(\\.mp4|\\.m4a)$", "_" + tryBr + ext));
+                        candidateBitrates.add(tryBr);
+                    }
+                }
+                candidateUrls.add(cleanUrl);
+                candidateBitrates.add(br);
+
+                for (int ci = 0; ci < candidateUrls.size(); ci++) {
+                    String candUrl = candidateUrls.get(ci);
+                    if (tried.contains(candUrl)) continue;
+                    tried.add(candUrl);
+                    if (probeAudioStream(candUrl)) {
+                        JSObject out = new JSObject();
+                        out.put("source", "jiosaavn");
+                        out.put("streamUrl", candUrl);
+                        out.put("mimeType", "audio/mp4");
+                        out.put("bitrate", candidateBitrates.get(ci));
+                        out.put("title", title);
+                        out.put("artist", artist);
+                        if (duration > 0) out.put("durationSeconds", duration);
+                        if (image != null && !image.isEmpty()) out.put("thumbnailUrl", image);
+                        return out;
+                    }
+                }
+            } catch (Exception ignored) {
+                // try next bitrate
+            }
+        }
+        return null;
+    }
+
     @PluginMethod
     public void resolveAudioStream(PluginCall call) {
         final String rawTitle = call.getString("title", "").trim();
         final String rawArtist = call.getString("artist", "").trim();
         final String rawAlbum = call.getString("album", "").trim();
+        final String saavnId = call.getString("saavnId", "").trim().replaceAll("[^a-zA-Z0-9_-]", "");
         final int expectedDuration = call.getInt("duration", 0);
         final String quality = call.getString("quality", "auto").trim().toLowerCase(Locale.ROOT);
 
-        if (rawTitle.isEmpty()) {
-            call.reject("Missing title");
+        if (rawTitle.isEmpty() && saavnId.isEmpty()) {
+            call.reject("Missing title or saavnId");
             return;
         }
 
         EXECUTOR.execute(() -> {
             try {
+                int[] bitrateOrder;
+                if ("high".equals(quality)) {
+                    bitrateOrder = new int[]{ 320, 160, 96 };
+                } else if ("low".equals(quality)) {
+                    bitrateOrder = new int[]{ 96, 160 };
+                } else {
+                    bitrateOrder = new int[]{ 160, 320, 96 };
+                }
+
+                // Fast path: exact JioSaavn track ID lookup (zero chance of mismatch or 30s preview!)
+                if (!saavnId.isEmpty()) {
+                    try {
+                        String detStr = httpGetText(
+                            "https://www.jiosaavn.com/api.php?__call=song.getDetails&pids="
+                                + URLEncoder.encode(saavnId, "UTF-8")
+                                + "&api_version=4&_format=json&ctx=web6dot0&_marker=0",
+                            7000
+                        );
+                        if (detStr != null && !detStr.isEmpty()) {
+                            JSONObject detObj = new JSONObject(detStr);
+                            JSONObject item = null;
+                            JSONArray songsArr = detObj.optJSONArray("songs");
+                            if (songsArr != null && songsArr.length() > 0) {
+                                item = songsArr.optJSONObject(0);
+                            } else {
+                                item = detObj.optJSONObject(saavnId);
+                            }
+                            if (item != null) {
+                                JSONObject more = item.optJSONObject("more_info");
+                                String enc = more != null ? more.optString("encrypted_media_url", "") : "";
+                                if (!enc.isEmpty()) {
+                                    String t = decodeHtml(item.optString("title", rawTitle));
+                                    String a = extractSaavnArtist(item, more);
+                                    int dur = more.optInt("duration", 0);
+                                    String img = item.optString("image", "").replace("150x150", "500x500").replace("50x50", "500x500");
+                                    JSObject resolved = resolveBestSaavnStream(enc, bitrateOrder, t, a, dur, img);
+                                    if (resolved != null) {
+                                        call.resolve(resolved);
+                                        return;
+                                    }
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {
+                        // fall through to title search
+                    }
+                }
+
+                if (rawTitle.isEmpty()) {
+                    call.reject("No downloadable full audio found");
+                    return;
+                }
+
                 String[] parts = extractTitleParts(rawTitle);
                 String coreTitle = parts[0];
                 String movieHint = parts[1];
@@ -309,15 +501,6 @@ public class OxmiMusicPlugin extends Plugin {
                 if (!q1.isEmpty()) queries.add(q1);
                 if (!q2.isEmpty() && !q2.equalsIgnoreCase(q1)) queries.add(q2);
                 if (!coreTitle.isEmpty() && !queries.contains(coreTitle)) queries.add(coreTitle);
-
-                int[] bitrateOrder;
-                if ("high".equals(quality)) {
-                    bitrateOrder = new int[]{ 320, 160, 96 };
-                } else if ("low".equals(quality)) {
-                    bitrateOrder = new int[]{ 96, 160 };
-                } else {
-                    bitrateOrder = new int[]{ 160, 320, 96 };
-                }
 
                 for (String q : queries) {
                     String encodedQ = URLEncoder.encode(q, "UTF-8");
@@ -424,35 +607,12 @@ public class OxmiMusicPlugin extends Plugin {
                     int tryCount = Math.min(3, scored.size());
                     for (int i = 0; i < tryCount; i++) {
                         SaavnCandidate cand = scored.get(i);
-                        for (int br : bitrateOrder) {
-                            String authApi = "https://www.jiosaavn.com/api.php?__call=song.generateAuthToken&url="
-                                + URLEncoder.encode(cand.encUrl, "UTF-8")
-                                + "&bitrate=" + br + "&api_version=4&_format=json&ctx=web6dot0&_marker=0";
-                            String authJsonStr = httpGetText(authApi, 7000);
-                            if (authJsonStr == null || authJsonStr.isEmpty()) continue;
-                            JSONObject authObj = new JSONObject(authJsonStr);
-                            String authUrl = authObj.optString("auth_url", "");
-                            if (authUrl.isEmpty()) continue;
-
-                            String cleanUrl = authUrl.split("\\?")[0]
-                                .replaceFirst("(?i)^https?://web\\.saavncdn\\.com", "https://aac.saavncdn.com");
-                            if (!cleanUrl.startsWith("https://") || !cleanUrl.contains(".saavncdn.com/")) {
-                                continue;
-                            }
-
-                            if (probeAudioStream(cleanUrl)) {
-                                JSObject out = new JSObject();
-                                out.put("source", "jiosaavn");
-                                out.put("streamUrl", cleanUrl);
-                                out.put("mimeType", "audio/mp4");
-                                out.put("bitrate", br);
-                                out.put("title", cand.title);
-                                out.put("artist", cand.artist);
-                                if (cand.duration > 0) out.put("durationSeconds", cand.duration);
-                                if (cand.image != null && !cand.image.isEmpty()) out.put("thumbnailUrl", cand.image);
-                                call.resolve(out);
-                                return;
-                            }
+                        JSObject resolved = resolveBestSaavnStream(
+                            cand.encUrl, bitrateOrder, cand.title, cand.artist, cand.duration, cand.image
+                        );
+                        if (resolved != null) {
+                            call.resolve(resolved);
+                            return;
                         }
                     }
                 }

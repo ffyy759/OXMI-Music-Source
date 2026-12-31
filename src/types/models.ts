@@ -168,6 +168,7 @@ export interface MusicSong {
   localFileName?: string;
   fileSizeBytes?: number;
   addedAt?: number;
+  source?: 'jiosaavn' | 'youtube' | 'audius' | 'itunes' | 'local';
 }
 
 export interface SavedSong {

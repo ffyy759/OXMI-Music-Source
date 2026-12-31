@@ -8,11 +8,13 @@ export interface ResolvedCandidate {
 }
 
 export interface ResolvedTrack {
-  source: 'youtube' | 'audius' | 'preview';
+  source: 'jiosaavn' | 'youtube' | 'audius' | 'preview';
   videoId?: string;
   candidates?: ResolvedCandidate[];
   streamUrl?: string;
   durationSeconds?: number;
+  bitrate?: number;
+  thumbnailUrl?: string;
 }
 
 export interface DownloadableAudioStream {
@@ -43,6 +45,7 @@ interface OxmiMusicNativePlugin {
     title: string;
     artist: string;
     album?: string;
+    saavnId?: string;
     duration?: number;
     quality?: string;
   }): Promise<{
@@ -59,9 +62,17 @@ interface OxmiMusicNativePlugin {
 
 const OxmiMusicNative = registerPlugin<OxmiMusicNativePlugin>('OxmiMusic');
 
-// Bumped to v3 to clear any stale pre-APK caches
-const CACHE_KEY = 'oxmi_full_track_cache_v3';
-const LEGACY_CACHE_KEYS = ['oxmi_full_track_cache_v1', 'oxmi_full_track_cache_v2'];
+export function extractSaavnId(song: MusicSong): string | undefined {
+  if (song.id && song.id.startsWith('saavn_')) {
+    const id = song.id.slice('saavn_'.length).trim();
+    return id.length > 0 ? id : undefined;
+  }
+  return undefined;
+}
+
+// Bumped to v4 so stale preview/old caches are cleared automatically
+const CACHE_KEY = 'oxmi_full_track_cache_v4';
+const LEGACY_CACHE_KEYS = ['oxmi_full_track_cache_v1', 'oxmi_full_track_cache_v2', 'oxmi_full_track_cache_v3'];
 const memoryCache = new Map<string, ResolvedTrack>();
 let cacheLoaded = false;
 
@@ -407,8 +418,7 @@ export async function resolveViaAudius(song: MusicSong): Promise<ResolvedTrack |
   }
 }
 
-export async function resolveFullTrack(song: MusicSong): Promise<ResolvedTrack> {
-  // 0) Direct exact match when track came from YouTube search / YouTube home shelf
+export async function resolveYoutubeTrackCandidates(song: MusicSong): Promise<ResolvedTrack | null> {
   if (song.youtubeVideoId) {
     return {
       source: 'youtube',
@@ -424,44 +434,84 @@ export async function resolveFullTrack(song: MusicSong): Promise<ResolvedTrack> 
     };
   }
 
-  loadCache();
-  const key = song.id;
-  const cached = memoryCache.get(key);
-  if (cached) return cached;
-
-  // 1) Official YouTube Data API v3 (if VITE_YOUTUBE_API_KEY is set)
   const clientYt = await resolveViaClientYouTubeApi(song);
-  if (clientYt) {
-    saveCache(key, clientYt);
-    return clientYt;
-  }
+  if (clientYt) return clientYt;
 
-  // 2) Native Android Capacitor plugin (works directly inside standalone APK — no server needed!)
   const nativeYt = await resolveViaNativeCapacitor(song);
-  if (nativeYt) {
-    saveCache(key, nativeYt);
-    return nativeYt;
-  }
+  if (nativeYt) return nativeYt;
 
-  // 3) Server-side /api/music/resolve (web preview or hosted VITE_API_BASE_URL)
   const serverYt = await resolveViaServer(song);
-  if (serverYt) {
-    saveCache(key, serverYt);
-    return serverYt;
+  if (serverYt) return serverYt;
+
+  return null;
+}
+
+/**
+ * Resolves a guaranteed FULL-LENGTH track (NEVER a 30-second preview!):
+ * 1) Direct JioSaavn studio AAC/MP4 (exact saavnId or title+artist — supports EQ, tempo, pitch, offline cache, zero Error 150)
+ * 2) Official YouTube full track (with multiple fallback candidates)
+ * 3) Direct CORS-friendly Audius full track (>= 60s)
+ */
+export async function resolveFullTrack(
+  song: MusicSong,
+  quality: 'auto' | 'high' | 'low' = 'auto'
+): Promise<ResolvedTrack> {
+  loadCache();
+  const key = `${song.id}|${quality}`;
+  const cached = memoryCache.get(key);
+  if (cached && cached.source !== 'preview') {
+    // Do not reuse stale expiring stream URLs forever for YouTube/Audius; JioSaavn clean URLs are stable
+    if (cached.source === 'youtube' || cached.source === 'audius' || cached.source === 'jiosaavn') {
+      return cached;
+    }
   }
 
-  // 4) Direct CORS-friendly Audius full-track stream
+  // 1) Direct JioSaavn FULL studio audio (native Android plugin or Express server)
+  const nativeSaavn = await resolveAudioViaNativeCapacitor(song, quality);
+  if (nativeSaavn?.streamUrl) {
+    const resolved: ResolvedTrack = {
+      source: nativeSaavn.source === 'audius' ? 'audius' : 'jiosaavn',
+      streamUrl: nativeSaavn.streamUrl,
+      durationSeconds: nativeSaavn.durationSeconds ?? song.durationSeconds,
+      bitrate: nativeSaavn.bitrate,
+      thumbnailUrl: nativeSaavn.thumbnailUrl,
+    };
+    saveCache(key, resolved);
+    return resolved;
+  }
+
+  const serverSaavn = await resolveAudioViaServerApi(song, quality);
+  if (serverSaavn?.streamUrl) {
+    const resolved: ResolvedTrack = {
+      source: serverSaavn.source === 'audius' ? 'audius' : 'jiosaavn',
+      streamUrl: serverSaavn.streamUrl,
+      durationSeconds: serverSaavn.durationSeconds ?? song.durationSeconds,
+      bitrate: serverSaavn.bitrate,
+      thumbnailUrl: serverSaavn.thumbnailUrl,
+    };
+    saveCache(key, resolved);
+    return resolved;
+  }
+
+  // 2) Full-length YouTube track (exact videoId or best scored candidates)
+  const ytTrack = await resolveYoutubeTrackCandidates(song);
+  if (ytTrack) {
+    saveCache(key, ytTrack);
+    return ytTrack;
+  }
+
+  // 3) Direct CORS-friendly Audius full-track stream (>= 60s)
   const audius = await resolveViaAudius(song);
   if (audius) {
     saveCache(key, audius);
     return audius;
   }
 
-  // 5) Fallback: original iTunes 30-second preview
+  // Never silently return a 30-second iTunes preview!
   return {
     source: 'preview',
-    streamUrl: song.previewUrl,
-    durationSeconds: 30,
+    streamUrl: undefined,
+    durationSeconds: undefined,
   };
 }
 
@@ -496,6 +546,7 @@ async function resolveAudioViaNativeCapacitor(
       title: song.title,
       artist: song.artist,
       album: song.album,
+      saavnId: extractSaavnId(song),
       duration: song.durationSeconds,
       quality,
     });
@@ -529,6 +580,8 @@ async function resolveAudioViaServerApi(
       artist: song.artist,
       quality,
     });
+    const saavnId = extractSaavnId(song);
+    if (saavnId) params.set('saavnId', saavnId);
     if (song.album) params.set('album', song.album);
     if (song.durationSeconds) params.set('duration', String(song.durationSeconds));
 
@@ -599,12 +652,13 @@ async function resolveItunesPreviewBySearch(song: MusicSong): Promise<string | n
 }
 
 /**
- * Resolves real downloadable audio bytes (full-length preferred: JioSaavn 320/160/96kbps AAC MP4 -> Audius -> optional 30s iTunes preview).
- * Returns an ordered list of candidate streams to try.
+ * Resolves real downloadable FULL-LENGTH audio bytes (JioSaavn 320/160/96kbps AAC MP4 -> Audius).
+ * By default `allowPreviewFallback` is false so playback/downloads never silently downgrade to 30s previews.
  */
 export async function resolveDownloadableAudioCandidates(
   song: MusicSong,
-  quality: 'auto' | 'high' | 'low' = 'auto'
+  quality: 'auto' | 'high' | 'low' = 'auto',
+  allowPreviewFallback = false
 ): Promise<DownloadableAudioStream[]> {
   const candidates: DownloadableAudioStream[] = [];
   const seen = new Set<string>();
@@ -634,15 +688,17 @@ export async function resolveDownloadableAudioCandidates(
     }
   }
 
-  // 4) Last resort fallback: iTunes 30s preview (clearly flagged as preview_audio in UI)
-  const previewUrl = await resolveItunesPreviewBySearch(song);
-  if (previewUrl) {
-    push({
-      source: 'preview',
-      streamUrl: previewUrl,
-      mimeType: 'audio/mp4',
-      durationSeconds: 30,
-    });
+  // 4) Optional 30s preview fallback ONLY when explicitly requested
+  if (allowPreviewFallback) {
+    const previewUrl = await resolveItunesPreviewBySearch(song);
+    if (previewUrl) {
+      push({
+        source: 'preview',
+        streamUrl: previewUrl,
+        mimeType: 'audio/mp4',
+        durationSeconds: 30,
+      });
+    }
   }
 
   return candidates;

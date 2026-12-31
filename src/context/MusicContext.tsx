@@ -30,6 +30,8 @@ import {
   getAudioDownloadProxyUrl,
   resolveDownloadableAudioCandidates,
   resolveFullTrack,
+  resolveViaAudius,
+  resolveYoutubeTrackCandidates,
   type ResolvedCandidate,
 } from '../services/fullTrackResolver';
 import {
@@ -303,6 +305,7 @@ export interface MusicContextValue {
   lastBackupAt: number | null;
 
   playQueue: (songs: MusicSong[], startIndex: number) => void;
+  playWithRadio: (song: MusicSong) => void;
   playNext: (song: MusicSong) => void;
   addToQueue: (song: MusicSong) => void;
   togglePlay: () => void;
@@ -465,6 +468,12 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const ytCandidateIdxRef = useRef(0);
   const shouldPlayRef = useRef(false);
   const ytMismatchFixCountRef = useRef(0);
+  const audioFallbackTriedRef = useRef<Set<string>>(new Set());
+  const radioSeedRef = useRef<MusicSong | null>(null);
+  const queueRef = useRef<MusicSong[]>([]);
+  const currentIndexRef = useRef(0);
+  const repeatModeRef = useRef<RepeatMode>('off');
+  const shuffleEnabledRef = useRef(false);
 
   // Download worker refs
   const dlWorkerActiveRef = useRef(false);
@@ -547,6 +556,18 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   durationSecRef.current = durationSec;
   const autoRadioBusyRef = useRef(false);
   const forYouLoadedOnceRef = useRef(false);
+  const tryFullAudioFallbackRef = useRef<() => boolean>(() => false);
+
+  const canonicalCoreTitle = useCallback((rawTitle: string): string => {
+    const first = rawTitle.split(/\s*(?:\||•|\/\/)\s*/)[0] ?? rawTitle;
+    return first
+      .toLowerCase()
+      .replace(/[\(\[][^\)\]]*[\)\]]/g, ' ')
+      .replace(/\b(official|music|video|audio|lyric|lyrics|lyrical|full|song|4k|hd|uhd|mv|film version|unplugged|slowed|reverb|sped up|remix|cover|live|karaoke|8d|new song|latest song)\b/gi, ' ')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }, []);
 
   const effectiveOffline = settings.offlineMode || !isOnline;
 
@@ -1216,14 +1237,15 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     const s = currentSongRef.current;
     const seqNow = resolveSeqRef.current;
     if (s) {
-      void resolveDownloadableAudioCandidates(s, settingsRef.current.audioQuality).then((streams) => {
+      void resolveDownloadableAudioCandidates(s, settingsRef.current.audioQuality, false).then((streams) => {
         if (seqNow !== resolveSeqRef.current) return;
         const first = streams[0];
         if (first?.streamUrl) {
-          if (first.source === 'preview') {
-            setError('Full stream unavailable — playing 30s preview.');
-          }
-          playHtmlAudio(first.streamUrl, first.source, first.durationSeconds ?? s.durationSeconds);
+          playHtmlAudio(
+            first.streamUrl,
+            first.source === 'audius' ? 'audius' : 'jiosaavn',
+            first.durationSeconds ?? s.durationSeconds
+          );
           return;
         }
         desiredYtVideoIdRef.current = null;
@@ -1231,7 +1253,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         setPlaybackSource(null);
         setYoutubeVideoId(null);
         setIsPlaying(false);
-        setError('This track could not be played right now.');
+        setError('Full audio unavailable for this track right now.');
       });
     } else {
       desiredYtVideoIdRef.current = null;
@@ -1450,6 +1472,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       desiredYtVideoIdRef.current = null;
       ytCandidatesRef.current = [];
       ytCandidateIdxRef.current = 0;
+      audioFallbackTriedRef.current = new Set();
       playbackSourceRef.current = null;
 
       setError(null);
@@ -1475,22 +1498,27 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // 2) Explicitly downloaded or auto-cached audio blob in IndexedDB (100% offline!)
+      // 2) Downloaded or auto-cached FULL audio blob in IndexedDB.
+      // IMPORTANT: Never let a stale 30s preview_audio cache hijack online full-song playback!
       const offlineRec = await getOfflineAudio(song.id);
       if (seq !== resolveSeqRef.current) return;
       if (offlineRec?.blob) {
-        void touchOfflineAudio(song.id);
-        const url = URL.createObjectURL(offlineRec.blob);
-        playHtmlAudio(
-          url,
-          offlineRec.category === 'download' ? 'offline_download' : 'offline_cache',
-          song.durationSeconds,
-          true
-        );
-        return;
+        const isFullBlob = offlineRec.kind === 'full_audio';
+        if (isFullBlob || effectiveOfflineRef.current) {
+          void touchOfflineAudio(song.id);
+          const url = URL.createObjectURL(offlineRec.blob);
+          playHtmlAudio(
+            url,
+            offlineRec.category === 'download' ? 'offline_download' : 'offline_cache',
+            song.durationSeconds,
+            true
+          );
+          return;
+        }
+        // Stale 30s preview blob while online — fall through to resolve & cache FULL audio!
       }
 
-      // 3) Respect Offline Mode / No Internet — never hang trying to reach YouTube
+      // 3) Respect Offline Mode / No Internet — never hang trying to reach remote servers
       if (effectiveOfflineRef.current) {
         setIsBuffering(false);
         setPlaybackSource('offline');
@@ -1498,11 +1526,25 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // 4) Online resolution (YouTube / Audius / Preview fallback)
-      const resolved = await resolveFullTrack(song);
+      // 4) Online FULL-LENGTH resolution (JioSaavn full AAC/MP4 -> YouTube full -> Audius full — NEVER 30s preview!)
+      const resolved = await resolveFullTrack(song, settingsRef.current.audioQuality);
       if (seq !== resolveSeqRef.current) return;
 
-      if (resolved.source === 'youtube' && resolved.videoId) {
+      if ((resolved.source === 'jiosaavn' || resolved.source === 'audius') && resolved.streamUrl) {
+        audioFallbackTriedRef.current.add(resolved.streamUrl);
+        playHtmlAudio(
+          resolved.streamUrl,
+          resolved.source,
+          resolved.durationSeconds ?? song.durationSeconds
+        );
+        void backgroundCacheAudio(song, resolved.streamUrl, 'full_audio');
+        if (settingsRef.current.autoCachePlayed && (resolved.thumbnailUrl || song.thumbnailUrl)) {
+          void cacheArtworkFromUrl(song.id, (resolved.thumbnailUrl || song.thumbnailUrl)!).then(() =>
+            enforceArtworkCacheLimit(settingsRef.current.maxArtworkCacheMb)
+          );
+        }
+      } else if (resolved.source === 'youtube' && resolved.videoId) {
+        audioFallbackTriedRef.current.add('__youtube__');
         const candidates =
           resolved.candidates && resolved.candidates.length > 0
             ? resolved.candidates
@@ -1513,27 +1555,213 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
             enforceArtworkCacheLimit(settingsRef.current.maxArtworkCacheMb)
           );
         }
-      } else if (resolved.source === 'audius' && resolved.streamUrl) {
-        playHtmlAudio(resolved.streamUrl, 'audius', resolved.durationSeconds ?? song.durationSeconds);
-        void backgroundCacheAudio(song, resolved.streamUrl, 'full_audio');
-      } else if (song.previewUrl) {
-        setError('Full stream unavailable — playing 30s preview.');
-        playHtmlAudio(song.previewUrl, 'preview', 30);
-        void backgroundCacheAudio(song, song.previewUrl, 'preview_audio');
       } else {
         playbackSourceRef.current = 'offline';
         setPlaybackSource('offline');
         setIsBuffering(false);
         setIsPlaying(false);
-        setError('Audio stream unavailable for this track.');
+        setError('Full audio unavailable for this track right now.');
       }
     },
     [addRecentAndStat, backgroundCacheAudio, ensureYouTubeAndPlay, pauseAllEngines, playHtmlAudio]
   );
 
+  // Seamless full-audio fallback chain when an active HTML5 stream errors (proxy -> Audius -> YouTube full; never 30s preview!)
+  const tryFullAudioFallback = useCallback((): boolean => {
+    const song = currentSongRef.current;
+    const currentUrl = activePlaybackUrlRef.current;
+    const seqNow = resolveSeqRef.current;
+    if (!song || effectiveOfflineRef.current) return false;
+
+    const tried = audioFallbackTriedRef.current;
+
+    // 1) Try CORS-safe server proxy for the same full-length URL if available
+    if (currentUrl && !currentUrl.startsWith('blob:') && !currentUrl.includes('/api/music/download-proxy')) {
+      const proxyUrl = getAudioDownloadProxyUrl(currentUrl);
+      if (proxyUrl && !tried.has(proxyUrl)) {
+        tried.add(proxyUrl);
+        playHtmlAudio(
+          proxyUrl,
+          playbackSourceRef.current === 'audius' ? 'audius' : 'jiosaavn',
+          song.durationSeconds
+        );
+        return true;
+      }
+    }
+
+    // 2) Async cascade: Audius full -> YouTube full candidates (never 30s preview!)
+    if (!tried.has('__audius_async__') || !tried.has('__youtube__')) {
+      void (async () => {
+        if (!tried.has('__audius_async__')) {
+          tried.add('__audius_async__');
+          const audius = await resolveViaAudius(song);
+          if (seqNow !== resolveSeqRef.current) return;
+          if (audius?.streamUrl && !tried.has(audius.streamUrl)) {
+            tried.add(audius.streamUrl);
+            playHtmlAudio(audius.streamUrl, 'audius', audius.durationSeconds ?? song.durationSeconds);
+            void backgroundCacheAudio(song, audius.streamUrl, 'full_audio');
+            return;
+          }
+        }
+
+        if (!tried.has('__youtube__')) {
+          tried.add('__youtube__');
+          const yt = await resolveYoutubeTrackCandidates(song);
+          if (seqNow !== resolveSeqRef.current) return;
+          if (yt?.videoId) {
+            const cands =
+              yt.candidates && yt.candidates.length > 0
+                ? yt.candidates
+                : [{ videoId: yt.videoId, durationSeconds: yt.durationSeconds }];
+            await ensureYouTubeAndPlay(cands, yt.durationSeconds ?? song.durationSeconds, seqNow);
+            return;
+          }
+        }
+
+        if (seqNow !== resolveSeqRef.current) return;
+        setIsBuffering(false);
+        setIsPlaying(false);
+        setError('Full audio stream unavailable for this track right now.');
+      })();
+      return true;
+    }
+
+    return false;
+  }, [backgroundCacheAudio, ensureYouTubeAndPlay, playHtmlAudio]);
+
+  tryFullAudioFallbackRef.current = tryFullAudioFallback;
+
+  const pickOfflineTasteMatches = useCallback(
+    (excludeIds: Set<string>, excludeTitles: Set<string>, count: number): MusicSong[] => {
+      const pool: MusicSong[] = [];
+      const seen = new Set<string>();
+      for (const s of [...savedSongs.map((x) => x.song), ...likedSongs, ...localSongs, ...recentSongs]) {
+        if (!s?.id || seen.has(s.id) || excludeIds.has(s.id)) continue;
+        const ct = canonicalCoreTitle(s.title);
+        if (ct.length >= 3 && excludeTitles.has(ct)) continue;
+        seen.add(s.id);
+        pool.push(s);
+      }
+      return scoreAndRankSongs(pool, tasteProfileRef.current, excludeIds, Date.now(), 2)
+        .map((r) => r.song)
+        .slice(0, count);
+    },
+    [canonicalCoreTitle, likedSongs, localSongs, recentSongs, savedSongs]
+  );
+
+  // Endless taste-matched Auto Radio queue builder (deduplicated by core title, zero covers/karaoke spam!)
+  const ensureRadioBuffer = useCallback(
+    async (seedSong?: MusicSong | null, autoPlayIfWaiting = false): Promise<MusicSong | null> => {
+      if (!settingsRef.current.autoRadio || repeatModeRef.current === 'one') return null;
+      if (autoRadioBusyRef.current) return null;
+
+      const seed = seedSong ?? radioSeedRef.current ?? currentSongRef.current ?? queueRef.current[queueRef.current.length - 1] ?? null;
+      if (!seed) return null;
+
+      const currentQueue = queueRef.current;
+      const excludeIds = new Set(currentQueue.map((s) => s.id));
+      const excludeTitles = new Set(
+        currentQueue.map((s) => canonicalCoreTitle(s.title)).filter((t) => t.length >= 3)
+      );
+      if (currentSongRef.current?.id) {
+        excludeIds.add(currentSongRef.current.id);
+        const curT = canonicalCoreTitle(currentSongRef.current.title);
+        if (curT.length >= 3) excludeTitles.add(curT);
+      }
+
+      const bannedVariants = ['karaoke', 'ringtone', 'status', 'shorts', '8d', 'nightcore', 'sped up', 'slowed', 'cover', 'mashup', 'jukebox', 'full album', 'reaction'];
+      const seedLower = seed.title.toLowerCase();
+
+      const pickUnique = (list: MusicSong[], maxItems: number): MusicSong[] => {
+        const picked: MusicSong[] = [];
+        for (const s of list) {
+          if (!s?.id || excludeIds.has(s.id)) continue;
+          const tl = s.title.toLowerCase();
+          if (bannedVariants.some((kw) => tl.includes(kw) && !seedLower.includes(kw))) continue;
+          const ct = canonicalCoreTitle(s.title);
+          if (ct.length >= 3 && excludeTitles.has(ct)) continue;
+          excludeIds.add(s.id);
+          if (ct.length >= 3) excludeTitles.add(ct);
+          picked.push(s);
+          if (picked.length >= maxItems) break;
+        }
+        return picked;
+      };
+
+      autoRadioBusyRef.current = true;
+      try {
+        let added: MusicSong[] = [];
+
+        if (!effectiveOfflineRef.current) {
+          const queries = buildRecommendationQueries(tasteProfileRef.current, seed);
+          const settled = await Promise.allSettled(queries.slice(0, 3).map((q) => searchMusicSongs(q, 12)));
+          const cands: MusicSong[] = [];
+          for (const res of settled) {
+            if (res.status === 'fulfilled') cands.push(...res.value);
+          }
+
+          // Blend cached For You recommendations if needed
+          for (const r of forYouSongsRef.current) {
+            cands.push(r.song);
+          }
+
+          const ranked = scoreAndRankSongs(cands, tasteProfileRef.current, excludeIds, Date.now(), 2).map(
+            (r) => r.song
+          );
+          added = pickUnique(ranked, 6);
+        }
+
+        // Offline / empty search fallback: pull taste-ranked saved/liked/local songs
+        if (added.length === 0) {
+          added = pickOfflineTasteMatches(excludeIds, excludeTitles, 5);
+        }
+
+        if (added.length > 0) {
+          const startIdx = queueRef.current.length;
+          const nextQueue = [...queueRef.current, ...added];
+          queueRef.current = nextQueue;
+          setQueue(nextQueue);
+          if (autoPlayIfWaiting) {
+            currentIndexRef.current = startIdx;
+            setCurrentIndex(startIdx);
+            void loadAndPlay(added[0]);
+          }
+          return added[0];
+        }
+        return null;
+      } finally {
+        autoRadioBusyRef.current = false;
+      }
+    },
+    [canonicalCoreTitle, loadAndPlay, pickOfflineTasteMatches]
+  );
+
+  // Sync refs so async callbacks always read fresh state
+  useEffect(() => {
+    queueRef.current = queue;
+  }, [queue]);
+  useEffect(() => {
+    currentIndexRef.current = currentIndex;
+  }, [currentIndex]);
+  useEffect(() => {
+    repeatModeRef.current = repeatMode;
+  }, [repeatMode]);
+  useEffect(() => {
+    shuffleEnabledRef.current = shuffleEnabled;
+  }, [shuffleEnabled]);
+
+  // Proactively replenish upcoming taste-matched tracks whenever near the end of the queue
+  useEffect(() => {
+    if (!settings.autoRadio || repeatMode === 'one' || !currentSong) return;
+    if (queue.length > 0 && currentIndex >= queue.length - 2) {
+      void ensureRadioBuffer(radioSeedRef.current ?? currentSong, false);
+    }
+  }, [currentIndex, currentSong, ensureRadioBuffer, queue.length, repeatMode, settings.autoRadio]);
+
   const handleTrackEnded = useCallback(() => {
-    if (currentSong) {
-      trackTaste(currentSong, repeatMode === 'one' ? 'replay' : 'complete');
+    const endingSong = currentSongRef.current;
+    if (endingSong) {
+      trackTaste(endingSong, repeatModeRef.current === 'one' ? 'replay' : 'complete');
     }
     if (sleepMode === 'endOfTrack') {
       pauseAllEngines();
@@ -1541,74 +1769,54 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       setSleepEndsAt(null);
       return;
     }
-    if (repeatMode === 'one' && currentSong) {
+    if (repeatModeRef.current === 'one' && endingSong) {
       if (playbackSourceRef.current === 'youtube' && ytPlayerRef.current && ytReadyRef.current) {
         shouldPlayRef.current = true;
         ytPlayerRef.current.seekTo(0, true);
         ytPlayerRef.current.playVideo();
       } else {
-        void loadAndPlay(currentSong);
+        void loadAndPlay(endingSong);
       }
       return;
     }
-    if (queue.length === 0) return;
-    if (shuffleEnabled && queue.length > 1) {
-      let nextIdx = currentIndex;
-      while (nextIdx === currentIndex) {
-        nextIdx = Math.floor(Math.random() * queue.length);
+    const q = queueRef.current;
+    const idx = currentIndexRef.current;
+    if (q.length === 0) return;
+
+    if (shuffleEnabledRef.current && q.length > 1) {
+      let nextIdx = idx;
+      while (nextIdx === idx) {
+        nextIdx = Math.floor(Math.random() * q.length);
       }
+      currentIndexRef.current = nextIdx;
       setCurrentIndex(nextIdx);
-      void loadAndPlay(queue[nextIdx]);
+      void loadAndPlay(q[nextIdx]);
       return;
     }
-    if (currentIndex < queue.length - 1) {
-      const nextIdx = currentIndex + 1;
+
+    if (idx < q.length - 1) {
+      const nextIdx = idx + 1;
+      currentIndexRef.current = nextIdx;
       setCurrentIndex(nextIdx);
-      void loadAndPlay(queue[nextIdx]);
-    } else if (repeatMode === 'all') {
+      void loadAndPlay(q[nextIdx]);
+      if (nextIdx >= q.length - 2 && settingsRef.current.autoRadio) {
+        void ensureRadioBuffer(radioSeedRef.current ?? q[nextIdx], false);
+      }
+    } else if (repeatModeRef.current === 'all') {
+      currentIndexRef.current = 0;
       setCurrentIndex(0);
-      void loadAndPlay(queue[0]);
-    } else if (settingsRef.current.autoRadio && isOnlineRef.current && !settingsRef.current.offlineMode) {
-      // Auto Radio: seamlessly continue with a taste-matched recommendation
-      const queueIds = new Set(queue.map((s) => s.id));
-      const cachedPick = forYouSongsRef.current.find((r) => !queueIds.has(r.song.id))?.song;
-      if (cachedPick) {
-        const nextIdx = queue.length;
-        setQueue((prev) => [...prev, cachedPick]);
-        setCurrentIndex(nextIdx);
-        void loadAndPlay(cachedPick);
-      } else if (!autoRadioBusyRef.current) {
-        autoRadioBusyRef.current = true;
-        const queries = buildRecommendationQueries(tasteProfileRef.current, currentSong);
-        void Promise.allSettled(queries.slice(0, 2).map((q) => searchMusicSongs(q, 8)))
-          .then((settled) => {
-            const cands: MusicSong[] = [];
-            for (const s of settled) {
-              if (s.status === 'fulfilled') cands.push(...s.value);
-            }
-            const ranked = scoreAndRankSongs(cands, tasteProfileRef.current, queueIds, Date.now(), 2);
-            const pick = ranked[0]?.song;
-            if (pick) {
-              setQueue((prev) => {
-                const idx = prev.length;
-                setCurrentIndex(idx);
-                return [...prev, pick];
-              });
-              void loadAndPlay(pick);
-            } else {
-              pauseAllEngines();
-            }
-          })
-          .finally(() => {
-            autoRadioBusyRef.current = false;
-          });
-      } else {
-        pauseAllEngines();
-      }
+      void loadAndPlay(q[0]);
+    } else if (settingsRef.current.autoRadio) {
+      // Auto Radio: seamlessly fetch & play the next taste-matched song!
+      void ensureRadioBuffer(radioSeedRef.current ?? endingSong, true).then((picked) => {
+        if (!picked) {
+          pauseAllEngines();
+        }
+      });
     } else {
       pauseAllEngines();
     }
-  }, [sleepMode, repeatMode, currentSong, queue, shuffleEnabled, currentIndex, loadAndPlay, pauseAllEngines, trackTaste]);
+  }, [ensureRadioBuffer, loadAndPlay, pauseAllEngines, sleepMode, trackTaste]);
 
   useEffect(() => {
     handleTrackEndedRef.current = handleTrackEnded;
@@ -1665,13 +1873,13 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
             return;
           }
         }
-        if ((playbackSourceRef.current === 'audius' || playbackSourceRef.current === 'jiosaavn') && currentSongRef.current?.previewUrl) {
-          setError('Playing 30s preview fallback.');
-          playHtmlAudio(currentSongRef.current.previewUrl, 'preview', 30);
-        } else if (playbackSourceRef.current !== null) {
+        if ((playbackSourceRef.current === 'audius' || playbackSourceRef.current === 'jiosaavn') && tryFullAudioFallbackRef.current()) {
+          return;
+        }
+        if (playbackSourceRef.current !== null) {
           setIsBuffering(false);
           setIsPlaying(false);
-          setError('Could not load audio stream for this track.');
+          setError('Could not load full audio stream for this track.');
         }
       };
       const onEnded = () => {
@@ -1966,11 +2174,34 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     (songs: MusicSong[], startIndex: number) => {
       if (songs.length === 0) return;
       const idx = Math.max(0, Math.min(startIndex, songs.length - 1));
+      radioSeedRef.current = songs[idx];
+      queueRef.current = songs;
+      currentIndexRef.current = idx;
       setQueue(songs);
       setCurrentIndex(idx);
       void loadAndPlay(songs[idx]);
+      if (songs.length <= 2 && settingsRef.current.autoRadio) {
+        void ensureRadioBuffer(songs[idx], false);
+      }
     },
-    [loadAndPlay]
+    [ensureRadioBuffer, loadAndPlay]
+  );
+
+  // Start a smart Auto Radio session from a single chosen song (ideal for Search results!)
+  // Plays the clicked song immediately, then fills the queue with unique taste-matched full-length songs.
+  const playWithRadio = useCallback(
+    (song: MusicSong) => {
+      radioSeedRef.current = song;
+      queueRef.current = [song];
+      currentIndexRef.current = 0;
+      setQueue([song]);
+      setCurrentIndex(0);
+      void loadAndPlay(song);
+      if (settingsRef.current.autoRadio) {
+        void ensureRadioBuffer(song, false);
+      }
+    },
+    [ensureRadioBuffer, loadAndPlay]
   );
 
   const playNext = useCallback(
@@ -2073,7 +2304,8 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   );
 
   const next = useCallback(() => {
-    if (queue.length === 0) return;
+    const q = queueRef.current;
+    if (q.length === 0) return;
     const leavingSong = currentSongRef.current;
     if (leavingSong) {
       const pos = positionSecRef.current;
@@ -2085,15 +2317,41 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         trackTaste(leavingSong, 'play_long');
       }
     }
-    let nextIdx = (currentIndex + 1) % queue.length;
-    if (shuffleEnabled && queue.length > 1) {
-      while (nextIdx === currentIndex) {
-        nextIdx = Math.floor(Math.random() * queue.length);
+    const idx = currentIndexRef.current;
+    if (shuffleEnabledRef.current && q.length > 1) {
+      let nextIdx = idx;
+      while (nextIdx === idx) {
+        nextIdx = Math.floor(Math.random() * q.length);
       }
+      currentIndexRef.current = nextIdx;
+      setCurrentIndex(nextIdx);
+      void loadAndPlay(q[nextIdx]);
+      return;
     }
-    setCurrentIndex(nextIdx);
-    void loadAndPlay(queue[nextIdx]);
-  }, [queue, shuffleEnabled, currentIndex, loadAndPlay, trackTaste]);
+    if (idx < q.length - 1) {
+      const nextIdx = idx + 1;
+      currentIndexRef.current = nextIdx;
+      setCurrentIndex(nextIdx);
+      void loadAndPlay(q[nextIdx]);
+      if (nextIdx >= q.length - 2 && settingsRef.current.autoRadio) {
+        void ensureRadioBuffer(radioSeedRef.current ?? q[nextIdx], false);
+      }
+      return;
+    }
+    if (repeatModeRef.current === 'all') {
+      currentIndexRef.current = 0;
+      setCurrentIndex(0);
+      void loadAndPlay(q[0]);
+      return;
+    }
+    if (settingsRef.current.autoRadio) {
+      void ensureRadioBuffer(radioSeedRef.current ?? leavingSong, true);
+      return;
+    }
+    currentIndexRef.current = 0;
+    setCurrentIndex(0);
+    void loadAndPlay(q[0]);
+  }, [ensureRadioBuffer, loadAndPlay, trackTaste]);
 
   const previous = useCallback(() => {
     if (queue.length === 0) return;
@@ -2861,6 +3119,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         sleepEndsAt,
         lastBackupAt,
         playQueue,
+        playWithRadio,
         playNext,
         addToQueue,
         togglePlay,

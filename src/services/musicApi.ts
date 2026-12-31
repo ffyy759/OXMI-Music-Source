@@ -39,6 +39,7 @@ function mapItunesTrack(item: ItunesTrack): MusicSong | null {
   const thumb = item.artworkUrl100
     ? item.artworkUrl100.replace('100x100bb', '600x600bb')
     : undefined;
+  // Intentionally omit 30s previewUrl so player always resolves FULL-length audio!
   return {
     id: `itunes_${item.trackId}`,
     title: item.trackName,
@@ -46,9 +47,40 @@ function mapItunesTrack(item: ItunesTrack): MusicSong | null {
     album: item.collectionName,
     durationSeconds: item.trackTimeMillis ? Math.round(item.trackTimeMillis / 1000) : undefined,
     thumbnailUrl: thumb,
-    previewUrl: item.previewUrl,
     explicit: item.trackExplicitness === 'explicit',
+    source: 'itunes',
   };
+}
+
+async function searchAudiusFallback(q: string, limit: number): Promise<MusicSong[]> {
+  try {
+    const res = await fetch(
+      `https://api.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&limit=${Math.min(20, Math.max(8, limit))}`
+    );
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      data?: Array<{
+        id?: string;
+        title?: string;
+        duration?: number;
+        artwork?: { '480x480'?: string; '150x150'?: string };
+        user?: { name?: string };
+      }>;
+    };
+    return (data.data ?? [])
+      .filter((t) => t.id && t.title && (!t.duration || t.duration >= 60))
+      .slice(0, limit)
+      .map((t) => ({
+        id: `audius_${t.id}`,
+        title: t.title!,
+        artist: t.user?.name || 'Audius Artist',
+        durationSeconds: t.duration,
+        thumbnailUrl: t.artwork?.['480x480'] || t.artwork?.['150x150'],
+        source: 'audius' as const,
+      }));
+  } catch {
+    return [];
+  }
 }
 
 async function searchItunesFallback(q: string, limit: number): Promise<MusicSong[]> {
@@ -60,7 +92,7 @@ async function searchItunesFallback(q: string, limit: number): Promise<MusicSong
     const data = (await res.json()) as { results?: ItunesTrack[] };
     return (data.results ?? [])
       .map(mapItunesTrack)
-      .filter((s): s is MusicSong => s !== null && Boolean(s.previewUrl));
+      .filter((s): s is MusicSong => s !== null);
   } catch {
     return FALLBACK_SONGS.filter(
       (s) =>
@@ -74,7 +106,7 @@ export async function searchMusicSongs(query: string, limit = 18): Promise<Music
   const q = query.trim();
   if (!q) return [];
 
-  // 1) Native Android Capacitor plugin — real YouTube search inside standalone APK
+  // 1) Native Android Capacitor plugin — JioSaavn full studio songs + YouTube inside standalone APK
   if (Capacitor.isNativePlatform()) {
     try {
       const data = await OxmiMusicNative.searchSongs({ query: q, limit });
@@ -86,7 +118,7 @@ export async function searchMusicSongs(query: string, limit = 18): Promise<Music
     }
   }
 
-  // 2) Server YouTube search (/api/music/search) — real YouTube results on web & hosted backend
+  // 2) Server full-song search (/api/music/search) — JioSaavn full tracks + YouTube
   if (!isCapacitorLocal()) {
     try {
       const base = getApiBase();
@@ -104,7 +136,11 @@ export async function searchMusicSongs(query: string, limit = 18): Promise<Music
     }
   }
 
-  // 3) Fallback to iTunes Search API if YouTube unreachable
+  // 3) Full-length CORS-safe Audius fallback (never 30s previews!)
+  const audius = await searchAudiusFallback(q, limit);
+  if (audius.length > 0) return audius;
+
+  // 4) Last-resort metadata catalog (previewUrl omitted so player resolves full stream!)
   return searchItunesFallback(q, limit);
 }
 
@@ -177,11 +213,11 @@ export async function fetchHomeMusicSections(): Promise<MusicSection[]> {
   }
 
   const shelves: Array<{ title: string; query: string }> = [
-    { title: 'Trending on YouTube', query: 'trending hindi songs official music video' },
-    { title: 'Arijit Singh Hits', query: 'Arijit Singh latest songs official' },
-    { title: 'Late Night Vibes', query: 'The Weeknd official music video' },
-    { title: 'Global Hits', query: 'Dua Lipa official music video' },
-    { title: 'Chill & Lo-Fi', query: 'hindi lofi songs chill' },
+    { title: 'Trending Hits', query: 'trending hindi songs 2025' },
+    { title: 'Arijit Singh Hits', query: 'Arijit Singh best songs' },
+    { title: 'Late Night Vibes', query: 'The Weeknd hits' },
+    { title: 'Global Hits', query: 'Dua Lipa hits' },
+    { title: 'Chill & Lo-Fi', query: 'hindi lofi chill songs' },
   ];
 
   const results = await Promise.allSettled(

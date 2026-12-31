@@ -217,6 +217,7 @@ export function MusicScreen() {
     isSaved,
     getSavedSong,
     playQueue,
+    playWithRadio,
     saveSong,
     enqueueManyDownloads,
     pauseDownload,
@@ -631,7 +632,7 @@ export function MusicScreen() {
                     playing={currentSong?.id === song.id && isPlaying}
                     savedInfo={getSavedSong(song.id)}
                     bordered={idx > 0}
-                    onPlay={() => playQueue(arr, idx)}
+                    onPlay={() => playWithRadio(song)}
                     onDownload={song.isLocal || isSaved(song.id) ? undefined : () => {
                       const res = saveSong(song);
                       const t = getSaveToast(res);

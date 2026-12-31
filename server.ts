@@ -545,6 +545,175 @@ async function startServer() {
     }
   });
 
+  async function searchSongsViaJioSaavn(query: string, limit: number): Promise<Array<{
+    id: string;
+    title: string;
+    artist: string;
+    album?: string;
+    durationSeconds?: number;
+    thumbnailUrl?: string;
+    source: 'jiosaavn';
+  }>> {
+    try {
+      const headers = {
+        'User-Agent':
+          'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+        Accept: 'application/json',
+      };
+      const searchUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=web6dot0&q=${encodeURIComponent(query)}&n=${Math.min(25, Math.max(8, limit))}`;
+      const resp = await fetch(searchUrl, { headers });
+      if (!resp.ok) return [];
+      const data = (await resp.json()) as { results?: SaavnResultItem[] };
+      const items = Array.isArray(data?.results) ? data.results : [];
+      const out: Array<{
+        id: string;
+        title: string;
+        artist: string;
+        album?: string;
+        durationSeconds?: number;
+        thumbnailUrl?: string;
+        source: 'jiosaavn';
+      }> = [];
+      for (const it of items) {
+        const sid = String(it?.id ?? '').trim();
+        const enc = it?.more_info?.encrypted_media_url;
+        const title = decodeHtmlEntities(String(it?.title ?? ''));
+        const dur = Number(it?.more_info?.duration ?? 0) || 0;
+        if (!sid || !enc || !title) continue;
+        // Skip tiny previews / teasers / huge 25m+ jukeboxes
+        if (dur > 0 && (dur < 45 || dur > 1500)) continue;
+        const artist = extractSaavnArtist(it) || 'Unknown Artist';
+        const album = decodeHtmlEntities(String(it?.more_info?.album ?? '')) || undefined;
+        const thumbnailUrl = it?.image
+          ? String(it.image).replace(/150x150|50x50/, '500x500')
+          : undefined;
+        out.push({
+          id: `saavn_${sid}`,
+          title,
+          artist,
+          album,
+          durationSeconds: dur > 0 ? dur : undefined,
+          thumbnailUrl,
+          source: 'jiosaavn',
+        });
+        if (out.length >= limit) break;
+      }
+      return out;
+    } catch {
+      return [];
+    }
+  }
+
+  async function resolveAudioBySaavnId(
+    saavnId: string,
+    quality?: string
+  ): Promise<AudioStreamResult | null> {
+    const cleanId = saavnId.replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!cleanId) return null;
+    const headers = {
+      'User-Agent':
+        'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+      Accept: 'application/json',
+    };
+    try {
+      const detailsUrl = `https://www.jiosaavn.com/api.php?__call=song.getDetails&pids=${encodeURIComponent(cleanId)}&api_version=4&_format=json&ctx=web6dot0&_marker=0`;
+      const detRes = await fetch(detailsUrl, { headers });
+      if (!detRes.ok) return null;
+      const detJson = (await detRes.json()) as Record<string, SaavnResultItem | SaavnResultItem[]>;
+      const rawItem = detJson?.songs && Array.isArray(detJson.songs)
+        ? detJson.songs[0]
+        : (detJson?.[cleanId] as SaavnResultItem | undefined);
+      const item = rawItem && typeof rawItem === 'object' && !Array.isArray(rawItem) ? rawItem : undefined;
+      const encUrl = item?.more_info?.encrypted_media_url;
+      if (!item || !encUrl) return null;
+      const title = decodeHtmlEntities(String(item.title ?? ''));
+      const artist = extractSaavnArtist(item);
+      const dur = Number(item.more_info?.duration ?? 0) || undefined;
+      const thumb = item.image ? String(item.image).replace(/150x150|50x50/, '500x500') : undefined;
+      const desiredBitrate = qualityToBitrate(quality);
+      const bitrateTryOrder = Array.from(
+        new Set(
+          desiredBitrate === 320
+            ? [320, 160, 96]
+            : desiredBitrate === 96
+              ? [96, 160]
+              : [160, 320, 96]
+        )
+      );
+      return await fetchBestSaavnStream(encUrl, bitrateTryOrder, headers, title, artist, dur, thumb);
+    } catch {
+      return null;
+    }
+  }
+
+  async function fetchBestSaavnStream(
+    encUrl: string,
+    bitrateTryOrder: number[],
+    headers: Record<string, string>,
+    title: string,
+    artist: string,
+    durationSeconds?: number,
+    thumbnailUrl?: string
+  ): Promise<AudioStreamResult | null> {
+    const probedUrls = new Set<string>();
+    for (const br of bitrateTryOrder) {
+      try {
+        const authApi = `https://www.jiosaavn.com/api.php?__call=song.generateAuthToken&url=${encodeURIComponent(encUrl)}&bitrate=${br}&api_version=4&_format=json&ctx=web6dot0&_marker=0`;
+        const authRes = await fetch(authApi, { headers });
+        if (!authRes.ok) continue;
+        const authData = (await authRes.json()) as { auth_url?: string };
+        if (!authData?.auth_url) continue;
+
+        // Rewrite web.saavncdn.com (403) -> aac.saavncdn.com (200/206 + CORS *) without signed query params
+        const cleanBase = authData.auth_url
+          .split('?')[0]
+          .replace(/^https?:\/\/web\.saavncdn\.com/i, 'https://aac.saavncdn.com');
+
+        // JioSaavn sometimes returns _96.mp4 even when requesting 160/320; try higher bitrate variants first!
+        const candidateUrls: Array<{ url: string; br: number }> = [];
+        const matchBr = cleanBase.match(/_(96|160|320)(\.mp4|\.m4a)$/i);
+        if (matchBr) {
+          for (const tryBr of bitrateTryOrder) {
+            candidateUrls.push({
+              url: cleanBase.replace(/_(96|160|320)(\.mp4|\.m4a)$/i, `_${tryBr}$2`),
+              br: tryBr,
+            });
+          }
+        }
+        candidateUrls.push({ url: cleanBase, br });
+
+        for (const cu of candidateUrls) {
+          if (probedUrls.has(cu.url)) continue;
+          probedUrls.add(cu.url);
+          const safeUrl = isAllowedAudioProxyUrl(cu.url);
+          if (!safeUrl) continue;
+          const probe = await fetch(safeUrl.toString(), {
+            headers: { Range: 'bytes=0-1024', 'User-Agent': headers['User-Agent'] },
+          });
+          const ct = (probe.headers.get('content-type') || '').toLowerCase();
+          if (
+            (probe.status === 200 || probe.status === 206) &&
+            (ct.startsWith('audio/') || ct.includes('mp4') || ct.includes('octet-stream'))
+          ) {
+            return {
+              source: 'jiosaavn',
+              streamUrl: safeUrl.toString(),
+              mimeType: 'audio/mp4',
+              bitrate: cu.br,
+              title,
+              artist,
+              durationSeconds,
+              thumbnailUrl,
+            };
+          }
+        }
+      } catch {
+        // try next bitrate
+      }
+    }
+    return null;
+  }
+
   app.get('/api/music/search', async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 140) : '';
     const limitRaw = typeof req.query.limit === 'string' ? Number(req.query.limit) : 18;
@@ -554,26 +723,59 @@ async function startServer() {
       return;
     }
     try {
-      const result = await ytSearch(q);
-      const songs = (result?.videos ?? [])
-        .filter((v) => {
-          if (!v.videoId || !v.title) return false;
-          // Keep realistic music tracks (skip < 35s shorts and > 25m full movies/jukeboxes)
-          if (typeof v.seconds === 'number' && v.seconds > 0 && (v.seconds < 35 || v.seconds > 1500)) {
-            return false;
-          }
-          return true;
-        })
-        .slice(0, maxItems)
-        .map((v) => ({
-          id: `yt_${v.videoId}`,
-          youtubeVideoId: v.videoId,
-          title: v.title,
-          artist: (v.author?.name ?? 'YouTube Music').replace(/\s*-\s*Topic$/i, '').trim(),
-          durationSeconds: typeof v.seconds === 'number' && v.seconds > 0 ? v.seconds : undefined,
-          thumbnailUrl: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
-        }));
-      res.json({ songs });
+      // Query JioSaavn full-length studio catalog AND YouTube in parallel
+      const [saavnRes, ytRes] = await Promise.allSettled([
+        searchSongsViaJioSaavn(q, Math.min(maxItems, 14)),
+        ytSearch(q),
+      ]);
+
+      const saavnSongs = saavnRes.status === 'fulfilled' ? saavnRes.value : [];
+      const ytSongs =
+        ytRes.status === 'fulfilled'
+          ? (ytRes.value?.videos ?? [])
+              .filter((v) => {
+                if (!v.videoId || !v.title) return false;
+                if (typeof v.seconds === 'number' && v.seconds > 0 && (v.seconds < 45 || v.seconds > 1500)) {
+                  return false;
+                }
+                return true;
+              })
+              .slice(0, maxItems)
+              .map((v) => ({
+                id: `yt_${v.videoId}`,
+                youtubeVideoId: v.videoId,
+                title: v.title,
+                artist: (v.author?.name ?? 'YouTube Music').replace(/\s*-\s*Topic$/i, '').trim(),
+                durationSeconds: typeof v.seconds === 'number' && v.seconds > 0 ? v.seconds : undefined,
+                thumbnailUrl: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
+                source: 'youtube' as const,
+              }))
+          : [];
+
+      // Prioritize JioSaavn full studio songs (guaranteed full duration, real artists, zero Error 150),
+      // then append unique YouTube results so covers/remixes/YouTube-only tracks still appear.
+      const merged: Array<Record<string, unknown>> = [];
+      const seenKeys = new Set<string>();
+      const pushUnique = (s: { id: string; title: string; artist: string } & Record<string, unknown>) => {
+        const key = `${extractTitleParts(s.title).coreTitle}|${normalize(s.artist).slice(0, 18)}`;
+        if (seenKeys.has(s.id) || (key.length > 3 && seenKeys.has(key))) return;
+        seenKeys.add(s.id);
+        if (key.length > 3) seenKeys.add(key);
+        merged.push(s);
+      };
+
+      for (const s of saavnSongs) pushUnique(s);
+      for (const s of ytSongs) {
+        if (merged.length >= maxItems) break;
+        pushUnique(s);
+      }
+
+      if (merged.length === 0 && saavnRes.status === 'rejected' && ytRes.status === 'rejected') {
+        res.status(502).json({ songs: [] });
+        return;
+      }
+
+      res.json({ songs: merged.slice(0, maxItems) });
     } catch {
       res.status(502).json({ songs: [] });
     }
@@ -581,15 +783,19 @@ async function startServer() {
 
   app.get('/api/music/home', async (_req, res) => {
     const shelves: Array<{ title: string; query: string }> = [
-      { title: 'Trending on YouTube', query: 'trending hindi songs official music video' },
-      { title: 'Arijit Singh Hits', query: 'Arijit Singh latest songs official' },
-      { title: 'Late Night Vibes', query: 'The Weeknd official music video' },
-      { title: 'Global Hits', query: 'Dua Lipa official music video' },
-      { title: 'Chill & Lo-Fi', query: 'hindi lofi songs chill' },
+      { title: 'Trending Hits', query: 'trending hindi songs 2025' },
+      { title: 'Arijit Singh Hits', query: 'Arijit Singh best songs' },
+      { title: 'Late Night Vibes', query: 'The Weeknd hits' },
+      { title: 'Global Hits', query: 'Dua Lipa hits' },
+      { title: 'Chill & Lo-Fi', query: 'hindi lofi chill songs' },
     ];
     try {
       const settled = await Promise.allSettled(
         shelves.map(async (shelf) => {
+          const saavn = await searchSongsViaJioSaavn(shelf.query, 10);
+          if (saavn.length >= 4) {
+            return { title: shelf.title, songs: saavn };
+          }
           const result = await ytSearch(shelf.query);
           const songs = (result?.videos ?? [])
             .filter((v) => v.videoId && v.title && (!v.seconds || (v.seconds >= 60 && v.seconds <= 900)))
@@ -601,8 +807,9 @@ async function startServer() {
               artist: (v.author?.name ?? 'YouTube Music').replace(/\s*-\s*Topic$/i, '').trim(),
               durationSeconds: typeof v.seconds === 'number' && v.seconds > 0 ? v.seconds : undefined,
               thumbnailUrl: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
+              source: 'youtube' as const,
             }));
-          return { title: shelf.title, songs };
+          return { title: shelf.title, songs: saavn.length > 0 ? [...saavn, ...songs].slice(0, 10) : songs };
         })
       );
       const sections = settled
@@ -883,43 +1090,19 @@ async function startServer() {
         for (const cand of scored.slice(0, 3)) {
           const encUrl = cand.item.more_info?.encrypted_media_url;
           if (!encUrl) continue;
-
-          for (const br of bitrateTryOrder) {
-            try {
-              const authApi = `https://www.jiosaavn.com/api.php?__call=song.generateAuthToken&url=${encodeURIComponent(encUrl)}&bitrate=${br}&api_version=4&_format=json&ctx=web6dot0&_marker=0`;
-              const authRes = await fetch(authApi, { headers });
-              if (!authRes.ok) continue;
-              const authData = (await authRes.json()) as { auth_url?: string };
-              if (!authData?.auth_url) continue;
-
-              // Rewrite web.saavncdn.com (403) -> aac.saavncdn.com (200/206 + CORS *) without signed query params
-              const cleanBase = authData.auth_url.split('?')[0].replace(/^https?:\/\/web\.saavncdn\.com/i, 'https://aac.saavncdn.com');
-              const safeUrl = isAllowedAudioProxyUrl(cleanBase);
-              if (!safeUrl) continue;
-
-              const probe = await fetch(safeUrl.toString(), {
-                headers: { Range: 'bytes=0-1024', 'User-Agent': headers['User-Agent'] },
-              });
-              const ct = (probe.headers.get('content-type') || '').toLowerCase();
-              if ((probe.status === 200 || probe.status === 206) && (ct.startsWith('audio/') || ct.includes('mp4') || ct.includes('octet-stream'))) {
-                const thumb = cand.item.image
-                  ? String(cand.item.image).replace(/150x150|50x50/, '500x500')
-                  : undefined;
-                return {
-                  source: 'jiosaavn',
-                  streamUrl: safeUrl.toString(),
-                  mimeType: 'audio/mp4',
-                  bitrate: br,
-                  title: cand.title,
-                  artist: cand.artist,
-                  durationSeconds: cand.duration,
-                  thumbnailUrl: thumb,
-                };
-              }
-            } catch {
-              // try next bitrate
-            }
-          }
+          const thumb = cand.item.image
+            ? String(cand.item.image).replace(/150x150|50x50/, '500x500')
+            : undefined;
+          const stream = await fetchBestSaavnStream(
+            encUrl,
+            bitrateTryOrder,
+            headers,
+            cand.title,
+            cand.artist,
+            cand.duration,
+            thumb
+          );
+          if (stream) return stream;
         }
       } catch {
         // try next query
@@ -1016,17 +1199,20 @@ async function startServer() {
     const title = typeof req.query.title === 'string' ? req.query.title.trim().slice(0, 140) : '';
     const artist = typeof req.query.artist === 'string' ? req.query.artist.trim().slice(0, 160) : '';
     const album = typeof req.query.album === 'string' ? req.query.album.trim().slice(0, 140) : '';
+    const saavnId = typeof req.query.saavnId === 'string' ? req.query.saavnId.trim().slice(0, 40) : '';
     const quality = typeof req.query.quality === 'string' ? req.query.quality.trim().toLowerCase() : 'auto';
     const durationRaw = typeof req.query.duration === 'string' ? Number(req.query.duration) : 0;
     const expectedDuration = Number.isFinite(durationRaw) && durationRaw > 0 ? durationRaw : undefined;
 
-    if (!title) {
-      res.status(400).json({ error: 'Missing title parameter' });
+    if (!title && !saavnId) {
+      res.status(400).json({ error: 'Missing title or saavnId parameter' });
       return;
     }
 
-    const parts = extractTitleParts(title);
-    const cacheKey = `${parts.coreTitle}|${parts.editionHint}|${splitArtists(artist).slice(0, 2).join(',')}|${quality}`;
+    const parts = extractTitleParts(title || saavnId);
+    const cacheKey = saavnId
+      ? `sid:${saavnId}|${quality}`
+      : `${parts.coreTitle}|${parts.editionHint}|${splitArtists(artist).slice(0, 2).join(',')}|${quality}`;
     const hit = audioUrlCache.get(cacheKey);
     if (hit && hit.expiresAt > Date.now()) {
       res.json(hit.value);
@@ -1034,21 +1220,36 @@ async function startServer() {
     }
 
     try {
-      const saavn = await resolveAudioViaJioSaavn(title, artist, album, expectedDuration, quality);
-      if (saavn) {
-        if (audioUrlCache.size >= 300) {
-          const oldest = audioUrlCache.keys().next().value;
-          if (oldest) audioUrlCache.delete(oldest);
+      if (saavnId) {
+        const direct = await resolveAudioBySaavnId(saavnId, quality);
+        if (direct) {
+          if (audioUrlCache.size >= 300) {
+            const oldest = audioUrlCache.keys().next().value;
+            if (oldest) audioUrlCache.delete(oldest);
+          }
+          audioUrlCache.set(cacheKey, { value: direct, expiresAt: Date.now() + AUDIO_CACHE_TTL_MS });
+          res.json(direct);
+          return;
         }
-        audioUrlCache.set(cacheKey, { value: saavn, expiresAt: Date.now() + AUDIO_CACHE_TTL_MS });
-        res.json(saavn);
-        return;
       }
 
-      const audius = await resolveAudioViaAudiusServer(title, artist, expectedDuration);
-      if (audius) {
-        res.json(audius);
-        return;
+      if (title) {
+        const saavn = await resolveAudioViaJioSaavn(title, artist, album, expectedDuration, quality);
+        if (saavn) {
+          if (audioUrlCache.size >= 300) {
+            const oldest = audioUrlCache.keys().next().value;
+            if (oldest) audioUrlCache.delete(oldest);
+          }
+          audioUrlCache.set(cacheKey, { value: saavn, expiresAt: Date.now() + AUDIO_CACHE_TTL_MS });
+          res.json(saavn);
+          return;
+        }
+
+        const audius = await resolveAudioViaAudiusServer(title, artist, expectedDuration);
+        if (audius) {
+          res.json(audius);
+          return;
+        }
       }
 
       res.status(404).json({ error: 'No downloadable full audio found for this track' });
