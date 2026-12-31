@@ -1,5 +1,20 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { REVERB_PRESETS, type MusicSong, type ReverbPresetId } from '../types/models';
 import { DateFormatter } from '../utils/helpers';
+
+interface OxmiPngNativePlugin {
+  savePngToGallery(opts: {
+    base64: string;
+    fileName: string;
+  }): Promise<{ saved: boolean; fileName?: string; uri?: string; location?: string }>;
+  sharePngFile(opts: {
+    base64: string;
+    fileName: string;
+    title?: string;
+  }): Promise<{ shared: boolean }>;
+}
+
+const OxmiPngNative = registerPlugin<OxmiPngNativePlugin>('OxmiMusic');
 
 /**
  * Generates a real stereo impulse response buffer for Web Audio ConvolverNode.
@@ -60,8 +75,11 @@ function loadImageCorsSafe(src?: string): Promise<HTMLImageElement | null> {
   if (!src) return Promise.resolve(null);
   return new Promise((resolve) => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
-    const timer = window.setTimeout(() => resolve(null), 4000);
+    const isInline = src.startsWith('data:') || src.startsWith('blob:');
+    if (!isInline) {
+      img.crossOrigin = 'anonymous';
+    }
+    const timer = window.setTimeout(() => resolve(null), 4500);
     img.onload = () => {
       window.clearTimeout(timer);
       resolve(img);
@@ -70,8 +88,57 @@ function loadImageCorsSafe(src?: string): Promise<HTMLImageElement | null> {
       window.clearTimeout(timer);
       resolve(null);
     };
-    img.src = src;
+    // Avoid Chrome reusing a non-CORS cached artwork response from the player <img>
+    if (!isInline && /^https?:\/\//i.test(src)) {
+      const sep = src.includes('?') ? '&' : '?';
+      img.src = `${src}${sep}oxmi_cors=1`;
+    } else {
+      img.src = src;
+    }
   });
+}
+
+function dataUrlToBlob(dataUrl: string): Blob {
+  const parts = dataUrl.split(',');
+  const mimeMatch = parts[0]?.match(/data:([^;]+);/);
+  const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+  const binary = atob(parts[1] || '');
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mime });
+}
+
+export function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (result) resolve(result);
+      else reject(new Error('Failed to encode image'));
+    };
+    reader.onerror = () => reject(new Error('FileReader failed'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function triggerWebDownloadSync(url: string, fileName: string): void {
+  const a = document.createElement('a');
+  a.style.display = 'none';
+  a.href = url;
+  a.download = fileName;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  // Keep anchor and URL alive long enough for mobile download managers to finish reading
+  window.setTimeout(() => {
+    a.remove();
+    if (url.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
+    }
+  }, 60_000);
 }
 
 function drawRoundedRect(
@@ -315,23 +382,77 @@ export async function renderShareCardPng(
     ctx.fillText(durStr, cardX + cardW - 54, cardY + cardH - 52);
   }
 
+  let dataUrl = '';
+  try {
+    dataUrl = canvas.toDataURL('image/png', 0.95);
+  } catch {
+    dataUrl = '';
+  }
+
   return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (blob) resolve(blob);
-        else reject(new Error('Failed to encode PNG'));
-      },
-      'image/png',
-      0.95
-    );
+    try {
+      canvas.toBlob(
+        (blob) => {
+          if (blob && blob.size > 0) {
+            resolve(blob);
+          } else if (dataUrl) {
+            resolve(dataUrlToBlob(dataUrl));
+          } else {
+            reject(new Error('Failed to encode PNG'));
+          }
+        },
+        'image/png',
+        0.95
+      );
+    } catch {
+      if (dataUrl) resolve(dataUrlToBlob(dataUrl));
+      else reject(new Error('Canvas export blocked'));
+    }
   });
+}
+
+export async function renderShareCard(
+  song: MusicSong,
+  style: ShareCardStyle,
+  lyricQuote?: string,
+  artworkOverrideUrl?: string | null
+): Promise<{ blob: Blob; dataUrl: string }> {
+  const blob = await renderShareCardPng(song, style, lyricQuote, artworkOverrideUrl);
+  const dataUrl = await blobToBase64(blob);
+  return { blob, dataUrl };
+}
+
+export async function downloadPngCard(
+  blob: Blob,
+  fileName: string,
+  dataUrl?: string
+): Promise<'gallery' | 'downloaded'> {
+  if (Capacitor.isNativePlatform()) {
+    const base64 = dataUrl || (await blobToBase64(blob));
+    await OxmiPngNative.savePngToGallery({ base64, fileName });
+    return 'gallery';
+  }
+  const url = URL.createObjectURL(blob);
+  triggerWebDownloadSync(url, fileName);
+  return 'downloaded';
 }
 
 export async function shareOrDownloadPng(
   blob: Blob,
   fileName: string,
-  title: string
-): Promise<'shared' | 'downloaded'> {
+  title: string,
+  dataUrl?: string
+): Promise<'shared' | 'downloaded' | 'gallery'> {
+  if (Capacitor.isNativePlatform()) {
+    const base64 = dataUrl || (await blobToBase64(blob));
+    try {
+      await OxmiPngNative.sharePngFile({ base64, fileName, title });
+      return 'shared';
+    } catch {
+      await OxmiPngNative.savePngToGallery({ base64, fileName });
+      return 'gallery';
+    }
+  }
   const file = new File([blob], fileName, { type: 'image/png' });
   if (
     typeof navigator !== 'undefined' &&
@@ -352,13 +473,7 @@ export async function shareOrDownloadPng(
     }
   }
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  triggerWebDownloadSync(url, fileName);
   return 'downloaded';
 }
 

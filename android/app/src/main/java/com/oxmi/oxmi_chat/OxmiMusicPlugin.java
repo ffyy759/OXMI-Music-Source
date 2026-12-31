@@ -1,10 +1,17 @@
 package com.oxmi.oxmi_chat;
 
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
+import androidx.core.content.FileProvider;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -17,7 +24,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
@@ -116,6 +126,156 @@ public class OxmiMusicPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Could not open link: " + e.getMessage());
         }
+    }
+
+    @PluginMethod
+    public void savePngToGallery(PluginCall call) {
+        final String rawBase64 = call.getString("base64", "");
+        final String rawName = call.getString("fileName", "oxmi-share-card.png");
+        if (rawBase64 == null || rawBase64.trim().isEmpty()) {
+            call.reject("Missing base64 image data");
+            return;
+        }
+        EXECUTOR.execute(() -> {
+            try {
+                String cleanBase64 = rawBase64.trim();
+                int comma = cleanBase64.indexOf(',');
+                if (cleanBase64.startsWith("data:") && comma > 0) {
+                    cleanBase64 = cleanBase64.substring(comma + 1);
+                }
+                byte[] bytes = Base64.decode(cleanBase64, Base64.DEFAULT);
+                if (bytes == null || bytes.length == 0) {
+                    call.reject("Decoded PNG is empty");
+                    return;
+                }
+                String safeName = rawName.replaceAll("[^a-zA-Z0-9._-]", "_");
+                if (!safeName.toLowerCase(Locale.ROOT).endsWith(".png")) {
+                    safeName = safeName + ".png";
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentResolver resolver = getContext().getContentResolver();
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Images.Media.DISPLAY_NAME, safeName);
+                    values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                    values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/OXMI Music");
+                    values.put(MediaStore.Images.Media.IS_PENDING, 1);
+
+                    Uri uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                    if (uri == null) {
+                        call.reject("Unable to create MediaStore entry");
+                        return;
+                    }
+                    try (OutputStream out = resolver.openOutputStream(uri)) {
+                        if (out == null) {
+                            call.reject("Unable to open image output stream");
+                            return;
+                        }
+                        out.write(bytes);
+                        out.flush();
+                    }
+                    values.clear();
+                    values.put(MediaStore.Images.Media.IS_PENDING, 0);
+                    resolver.update(uri, values, null, null);
+
+                    JSObject res = new JSObject();
+                    res.put("saved", true);
+                    res.put("fileName", safeName);
+                    res.put("uri", uri.toString());
+                    res.put("location", "Pictures/OXMI Music");
+                    call.resolve(res);
+                } else {
+                    File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "OXMI Music");
+                    if (!dir.exists() && !dir.mkdirs()) {
+                        dir = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_PICTURES), "OXMI Music");
+                        //noinspection ResultOfMethodCallIgnored
+                        dir.mkdirs();
+                    }
+                    File outFile = new File(dir, safeName);
+                    try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                        fos.write(bytes);
+                        fos.flush();
+                    } catch (SecurityException se) {
+                        File fallbackDir = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_PICTURES), "OXMI Music");
+                        //noinspection ResultOfMethodCallIgnored
+                        fallbackDir.mkdirs();
+                        outFile = new File(fallbackDir, safeName);
+                        try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                            fos.write(bytes);
+                            fos.flush();
+                        }
+                    }
+                    MediaScannerConnection.scanFile(
+                        getContext(),
+                        new String[]{ outFile.getAbsolutePath() },
+                        new String[]{ "image/png" },
+                        null
+                    );
+                    JSObject res = new JSObject();
+                    res.put("saved", true);
+                    res.put("fileName", safeName);
+                    res.put("uri", Uri.fromFile(outFile).toString());
+                    res.put("location", "Pictures/OXMI Music");
+                    call.resolve(res);
+                }
+            } catch (Exception e) {
+                call.reject("Save PNG failed: " + e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void sharePngFile(PluginCall call) {
+        final String rawBase64 = call.getString("base64", "");
+        final String rawName = call.getString("fileName", "oxmi-share-card.png");
+        final String title = call.getString("title", "OXMI Music");
+        if (rawBase64 == null || rawBase64.trim().isEmpty()) {
+            call.reject("Missing base64 image data");
+            return;
+        }
+        EXECUTOR.execute(() -> {
+            try {
+                String cleanBase64 = rawBase64.trim();
+                int comma = cleanBase64.indexOf(',');
+                if (cleanBase64.startsWith("data:") && comma > 0) {
+                    cleanBase64 = cleanBase64.substring(comma + 1);
+                }
+                byte[] bytes = Base64.decode(cleanBase64, Base64.DEFAULT);
+                String safeName = rawName.replaceAll("[^a-zA-Z0-9._-]", "_");
+                if (!safeName.toLowerCase(Locale.ROOT).endsWith(".png")) {
+                    safeName = safeName + ".png";
+                }
+                File shareDir = new File(getContext().getCacheDir(), "shared_cards");
+                if (!shareDir.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    shareDir.mkdirs();
+                }
+                File outFile = new File(shareDir, safeName);
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    fos.write(bytes);
+                    fos.flush();
+                }
+                Uri contentUri = FileProvider.getUriForFile(
+                    getContext(),
+                    getContext().getPackageName() + ".fileprovider",
+                    outFile
+                );
+                Intent shareIntent = new Intent(Intent.ACTION_SEND);
+                shareIntent.setType("image/png");
+                shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+                shareIntent.putExtra(Intent.EXTRA_SUBJECT, title);
+                shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent chooser = Intent.createChooser(shareIntent, title);
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(chooser);
+
+                JSObject res = new JSObject();
+                res.put("shared", true);
+                call.resolve(res);
+            } catch (Exception e) {
+                call.reject("Share PNG failed: " + e.getMessage());
+            }
+        });
     }
 
     @PluginMethod

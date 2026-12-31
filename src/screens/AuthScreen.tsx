@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   AtSign,
@@ -44,21 +44,49 @@ function LoginForm({
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
+  const emailRef = useRef<HTMLInputElement | null>(null);
+  const passwordRef = useRef<HTMLInputElement | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Sync values populated silently by mobile autofill / password managers on mount
+  useEffect(() => {
+    const syncAutofill = () => {
+      const domEmail = emailRef.current?.value;
+      const domPw = passwordRef.current?.value;
+      if (domEmail && domEmail !== email) setEmail(domEmail);
+      if (domPw && domPw !== password) setPassword(domPw);
+    };
+    const t1 = window.setTimeout(syncAutofill, 120);
+    const t2 = window.setTimeout(syncAutofill, 500);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const err = Validators.email(email);
+    // Read directly from live DOM refs/FormData so Android autofill/IME never looks empty
+    const fd = new FormData(e.currentTarget);
+    const rawEmail = emailRef.current?.value || String(fd.get('email') ?? '') || email;
+    const rawPassword = passwordRef.current?.value || String(fd.get('password') ?? '') || password;
+    const cleanEmail = Validators.sanitizeEmail(rawEmail);
+
+    if (cleanEmail !== email) setEmail(cleanEmail);
+    if (rawPassword !== password) setPassword(rawPassword);
+
+    const err = Validators.email(cleanEmail);
     if (err) {
       showToast(err, 'error');
       return;
     }
-    if (!password) {
+    if (!rawPassword) {
       showToast('Password is required.', 'error');
       return;
     }
     setLoading(true);
     try {
-      await login(email, password);
+      await login(cleanEmail, rawPassword);
     } catch (ex) {
       showToast(ex instanceof Error ? ex.message : 'Login failed', 'error');
     } finally {
@@ -76,7 +104,7 @@ function LoginForm({
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-7 space-y-4">
           <label className="block">
             <span className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-[#94A3B8]">
               Email Address
@@ -84,10 +112,17 @@ function LoginForm({
             <div className="relative">
               <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-[#64748B]" />
               <input
+                ref={emailRef}
+                name="email"
                 type="email"
+                inputMode="email"
                 autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => setEmail(e.currentTarget.value)}
+                onInput={(e) => setEmail(e.currentTarget.value)}
                 placeholder="you@example.com"
                 disabled={loading}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 pl-10 pr-3.5 text-sm text-slate-900 outline-none focus:border-[#7C3AED] disabled:opacity-60 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
@@ -102,10 +137,13 @@ function LoginForm({
             <div className="relative">
               <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-[#64748B]" />
               <input
+                ref={passwordRef}
+                name="password"
                 type={showPw ? 'text' : 'password'}
                 autoComplete="current-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => setPassword(e.currentTarget.value)}
+                onInput={(e) => setPassword(e.currentTarget.value)}
                 placeholder="Enter your password"
                 disabled={loading}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 pl-10 pr-10 text-sm text-slate-900 outline-none focus:border-[#7C3AED] disabled:opacity-60 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"
@@ -197,17 +235,28 @@ function RegisterForm({ onBack }: { onBack: () => void }) {
     };
   }, [trimmedUsername, usernameValidFormat, isUsernameAvailable]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const val = (name: string, fallback: string) => String(fd.get(name) ?? '') || fallback;
+    const rawFullName = val('fullName', fullName);
+    const rawUsername = val('username', username);
+    const rawDob = val('dob', dob);
+    const rawPhone = val('phone', phone);
+    const rawEmail = Validators.sanitizeEmail(val('email', email));
+    const rawPassword = val('password', password);
+    const rawConfirmPassword = val('confirmPassword', confirmPassword);
+    const rawAddress = val('address', address);
+
     const errs = [
-      Validators.fullName(fullName),
-      Validators.username(username),
-      Validators.dateOfBirth(dob),
-      Validators.phone(phone),
-      Validators.email(email),
-      Validators.password(password),
-      password !== confirmPassword ? 'Passwords do not match.' : null,
-      Validators.addressOptional(address),
+      Validators.fullName(rawFullName),
+      Validators.username(rawUsername),
+      Validators.dateOfBirth(rawDob),
+      Validators.phone(rawPhone),
+      Validators.email(rawEmail),
+      Validators.password(rawPassword),
+      rawPassword !== rawConfirmPassword ? 'Passwords do not match.' : null,
+      Validators.addressOptional(rawAddress),
     ].filter(Boolean);
 
     if (errs.length > 0) {
@@ -221,7 +270,15 @@ function RegisterForm({ onBack }: { onBack: () => void }) {
 
     setLoading(true);
     try {
-      await register({ fullName, username, dateOfBirth: dob, phoneNumber: phone, email, password, address });
+      await register({
+        fullName: rawFullName,
+        username: rawUsername,
+        dateOfBirth: rawDob,
+        phoneNumber: rawPhone,
+        email: rawEmail,
+        password: rawPassword,
+        address: rawAddress,
+      });
       showToast('Account created! Welcome to OXMI CHAT.', 'success');
     } catch (ex) {
       showToast(ex instanceof Error ? ex.message : 'Registration failed', 'error');
@@ -250,11 +307,12 @@ function RegisterForm({ onBack }: { onBack: () => void }) {
           Only your name, username, photo, and bio are visible to friends. Private details stay private.
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-3.5">
+        <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-3.5">
           <div className="grid gap-3.5 sm:grid-cols-2">
             <InputField
               icon={<User className="h-4 w-4" />}
               label="Full Name *"
+              name="fullName"
               value={fullName}
               onChange={setFullName}
               placeholder="Your full name"
@@ -264,6 +322,8 @@ function RegisterForm({ onBack }: { onBack: () => void }) {
               <InputField
                 icon={<AtSign className="h-4 w-4" />}
                 label="Username *"
+                name="username"
+                autoCapitalize="none"
                 value={username}
                 onChange={setUsername}
                 placeholder="unique_username"
@@ -299,6 +359,7 @@ function RegisterForm({ onBack }: { onBack: () => void }) {
             <InputField
               icon={<Calendar className="h-4 w-4" />}
               label="Date of Birth * (Private)"
+              name="dob"
               type="date"
               value={dob}
               onChange={setDob}
@@ -307,6 +368,7 @@ function RegisterForm({ onBack }: { onBack: () => void }) {
             <InputField
               icon={<Phone className="h-4 w-4" />}
               label="Phone * (Private)"
+              name="phone"
               type="tel"
               value={phone}
               onChange={setPhone}
@@ -318,7 +380,10 @@ function RegisterForm({ onBack }: { onBack: () => void }) {
           <InputField
             icon={<Mail className="h-4 w-4" />}
             label="Email Address * (Private)"
+            name="email"
             type="email"
+            autoComplete="email"
+            autoCapitalize="none"
             value={email}
             onChange={setEmail}
             placeholder="you@example.com"
@@ -329,7 +394,9 @@ function RegisterForm({ onBack }: { onBack: () => void }) {
             <InputField
               icon={<Lock className="h-4 w-4" />}
               label="Password *"
+              name="password"
               type="password"
+              autoComplete="new-password"
               value={password}
               onChange={setPassword}
               placeholder="8+ chars, letters & numbers"
@@ -338,7 +405,9 @@ function RegisterForm({ onBack }: { onBack: () => void }) {
             <InputField
               icon={<Lock className="h-4 w-4" />}
               label="Confirm Password *"
+              name="confirmPassword"
               type="password"
+              autoComplete="new-password"
               value={confirmPassword}
               onChange={setConfirmPassword}
               placeholder="Re-enter password"
@@ -349,6 +418,7 @@ function RegisterForm({ onBack }: { onBack: () => void }) {
           <InputField
             icon={<MapPin className="h-4 w-4" />}
             label="Address (Optional & Private)"
+            name="address"
             value={address}
             onChange={setAddress}
             placeholder="City, State"
@@ -380,16 +450,19 @@ function ForgotForm({ onBack }: { onBack: () => void }) {
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const err = Validators.email(email);
+    const fd = new FormData(e.currentTarget);
+    const cleanEmail = Validators.sanitizeEmail(String(fd.get('email') ?? '') || email);
+    if (cleanEmail !== email) setEmail(cleanEmail);
+    const err = Validators.email(cleanEmail);
     if (err) {
       showToast(err, 'error');
       return;
     }
     setLoading(true);
     try {
-      await resetPassword(email);
+      await resetPassword(cleanEmail);
       setSent(true);
     } catch (ex) {
       showToast(ex instanceof Error ? ex.message : 'Unable to send reset link', 'error');
@@ -431,7 +504,7 @@ function ForgotForm({ onBack }: { onBack: () => void }) {
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <h2 className="font-display text-2xl font-extrabold text-slate-900 dark:text-[#F8FAFC]">
               Forgot your password?
             </h2>
@@ -441,7 +514,10 @@ function ForgotForm({ onBack }: { onBack: () => void }) {
             <InputField
               icon={<Mail className="h-4 w-4" />}
               label="Email Address"
+              name="email"
               type="email"
+              autoComplete="email"
+              autoCapitalize="none"
               value={email}
               onChange={setEmail}
               placeholder="you@example.com"
@@ -465,18 +541,24 @@ function ForgotForm({ onBack }: { onBack: () => void }) {
 function InputField({
   icon,
   label,
+  name,
   value,
   onChange,
   placeholder,
   type = 'text',
+  autoComplete,
+  autoCapitalize,
   disabled = false,
 }: {
   icon: React.ReactNode;
   label: string;
+  name?: string;
   value: string;
   onChange: (val: string) => void;
   placeholder?: string;
   type?: string;
+  autoComplete?: string;
+  autoCapitalize?: string;
   disabled?: boolean;
 }) {
   return (
@@ -489,9 +571,16 @@ function InputField({
           {icon}
         </span>
         <input
+          name={name}
           type={type}
+          inputMode={type === 'email' ? 'email' : type === 'tel' ? 'tel' : undefined}
+          autoComplete={autoComplete}
+          autoCapitalize={autoCapitalize}
+          autoCorrect={type === 'email' ? 'off' : undefined}
+          spellCheck={type === 'email' ? false : undefined}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => onChange(e.currentTarget.value)}
+          onInput={(e) => onChange(e.currentTarget.value)}
           placeholder={placeholder}
           disabled={disabled}
           className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-[#7C3AED] disabled:opacity-60 dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC]"

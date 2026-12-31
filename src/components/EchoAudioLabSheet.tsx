@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Download,
@@ -18,8 +18,10 @@ import {
 } from '../types/models';
 import { useMusic } from '../context/MusicContext';
 import { useOxmi } from '../context/OxmiContext';
+import { Capacitor } from '@capacitor/core';
 import {
-  renderShareCardPng,
+  downloadPngCard,
+  renderShareCard,
   shareOrDownloadPng,
   type ShareCardStyle,
 } from '../services/echoAudioLab';
@@ -404,11 +406,10 @@ export function ShareCardSheet({
 
   const [style, setStyle] = useState<ShareCardStyle>('gradient');
   const [quote, setQuote] = useState(lyricQuote ?? '');
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [rendering, setRendering] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const prevUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -428,13 +429,10 @@ export function ShareCardSheet({
         } catch {
           artUrl = null;
         }
-        const png = await renderShareCardPng(song, style, quote, artUrl);
+        const rendered = await renderShareCard(song, style, quote, artUrl);
         if (cancelled) return;
-        const url = URL.createObjectURL(png);
-        if (prevUrlRef.current) URL.revokeObjectURL(prevUrlRef.current);
-        prevUrlRef.current = url;
-        setBlob(png);
-        setPreviewUrl(url);
+        setBlob(rendered.blob);
+        setPreviewDataUrl(rendered.dataUrl);
       } catch {
         if (!cancelled) showToast('Could not render share card', 'error');
       } finally {
@@ -447,42 +445,59 @@ export function ShareCardSheet({
     };
   }, [open, song, style, quote, getCachedArtworkUrl, showToast]);
 
-  useEffect(() => {
-    return () => {
-      if (prevUrlRef.current) {
-        URL.revokeObjectURL(prevUrlRef.current);
-        prevUrlRef.current = null;
-      }
-    };
-  }, []);
-
   const handleAction = async (mode: 'share' | 'download') => {
     if (!blob || sharing) return;
-    setSharing(true);
-    try {
-      const safeName =
-        song.title
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-|-$/g, '')
-          .slice(0, 42) || 'track';
-      const fileName = `oxmi-${safeName}-${style}.png`;
-      if (mode === 'download') {
+    const safeName =
+      song.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 42) || 'track';
+    const fileName = `oxmi-${safeName}-${style}.png`;
+
+    if (mode === 'download' && !Capacitor.isNativePlatform()) {
+      // Trigger download synchronously inside the click gesture so mobile browsers allow it
+      try {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
+        a.style.display = 'none';
         a.href = url;
         a.download = fileName;
+        a.rel = 'noopener';
         document.body.appendChild(a);
         a.click();
-        a.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast('Share card PNG saved', 'success');
+        window.setTimeout(() => {
+          a.remove();
+          URL.revokeObjectURL(url);
+        }, 60_000);
+        showToast('Share card PNG download started', 'success');
+      } catch {
+        showToast('Download blocked — long-press image to save', 'error');
+      }
+      return;
+    }
+
+    setSharing(true);
+    try {
+      if (mode === 'download') {
+        const res = await downloadPngCard(blob, fileName, previewDataUrl ?? undefined);
+        showToast(
+          res === 'gallery' ? 'Saved to Gallery (Pictures/OXMI Music)' : 'Share card PNG downloaded',
+          'success'
+        );
       } else {
-        const res = await shareOrDownloadPng(blob, fileName, song.title);
-        showToast(res === 'shared' ? 'Share sheet opened' : 'Share card PNG downloaded', 'success');
+        const res = await shareOrDownloadPng(blob, fileName, song.title, previewDataUrl ?? undefined);
+        showToast(
+          res === 'shared'
+            ? 'Share sheet opened'
+            : res === 'gallery'
+              ? 'Saved to Gallery (Pictures/OXMI Music)'
+              : 'Share card PNG downloaded',
+          'success'
+        );
       }
     } catch {
-      showToast('Failed to export card', 'error');
+      showToast('Failed to export card — try Share or long-press image', 'error');
     } finally {
       setSharing(false);
     }
@@ -497,9 +512,9 @@ export function ShareCardSheet({
     >
       <div className="space-y-3.5 pb-1">
         <div className="relative mx-auto aspect-[4/5] w-full max-w-[260px] overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 shadow-lg dark:border-[#24304A]">
-          {previewUrl && (
+          {previewDataUrl && (
             <img
-              src={previewUrl}
+              src={previewDataUrl}
               alt={`${song.title} share card`}
               className="h-full w-full object-cover"
             />
@@ -562,6 +577,9 @@ export function ShareCardSheet({
             Share Card
           </button>
         </div>
+        <p className="text-center text-[10.5px] text-slate-500 dark:text-[#64748B]">
+          Tip: Long-press the preview image anytime to save it directly on your phone.
+        </p>
       </div>
     </AndroidSheet>
   );

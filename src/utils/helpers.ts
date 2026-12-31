@@ -59,8 +59,15 @@ export const Validators = {
     return null;
   },
 
+  sanitizeEmail(value: string): string {
+    return (value ?? '')
+      .replace(/[\u200B-\u200D\u2060\uFEFF]/g, '')
+      .replace(/\u00A0/g, ' ')
+      .trim();
+  },
+
   email(value: string): string | null {
-    const v = value.trim();
+    const v = this.sanitizeEmail(value);
     if (!v) return 'Email address is required.';
     if (!EMAIL_REGEX.test(v)) return 'Enter a valid email address.';
     return null;

@@ -962,7 +962,8 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     try {
-      await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+      const cleanEmail = Validators.sanitizeEmail(email).toLowerCase();
+      await signInWithEmailAndPassword(auth, cleanEmail, password);
     } catch (err) {
       throw new Error(friendlyAuthError(err));
     }
