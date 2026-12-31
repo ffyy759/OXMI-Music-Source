@@ -29,7 +29,25 @@ function AppShell() {
   const [tab, setTab] = useState<Tab>(() =>
     typeof navigator !== 'undefined' && !navigator.onLine ? 'music' : 'home'
   );
-  const [overlay, setOverlay] = useState<OverlayView>(null);
+  const [overlayStack, setOverlayStack] = useState<Array<Exclude<OverlayView, null>>>([]);
+  const overlay: OverlayView = overlayStack.length > 0 ? overlayStack[overlayStack.length - 1] : null;
+  const pushOverlay = (view: Exclude<OverlayView, null>) => {
+    setOverlayStack((prev) => {
+      const top = prev[prev.length - 1];
+      if (
+        top &&
+        top.type === view.type &&
+        (view.type !== 'profile' || (top.type === 'profile' && top.uid === view.uid && Boolean(top.hidden) === Boolean(view.hidden)))
+      ) {
+        return prev;
+      }
+      return [...prev, view];
+    });
+  };
+  const popOverlay = () => {
+    setOverlayStack((prev) => prev.slice(0, -1));
+  };
+  const clearOverlays = () => setOverlayStack([]);
   const [activeChat, setActiveChat] = useState<{
     chatId: string;
     peerUid: string;
@@ -164,18 +182,18 @@ function AppShell() {
   }
 
   const openChat = (chatId: string, peerUid: string, unlocked = true) => {
-    setOverlay(null);
+    clearOverlays();
     setActiveChat({ chatId, peerUid, unlocked });
     setTab('chats');
   };
 
   const openProfile = (uid: string, hidden = false) => {
     if (uid === currentUid && !hidden) {
-      setOverlay(null);
+      clearOverlays();
       setTab('profile');
       return;
     }
-    setOverlay({ type: 'profile', uid, hidden });
+    pushOverlay({ type: 'profile', uid, hidden });
   };
 
   const navItems: Array<{
@@ -211,7 +229,7 @@ function AppShell() {
                 key={item.id}
                 type="button"
                 onClick={() => {
-                  setOverlay(null);
+                  clearOverlays();
                   setTab(item.id);
                 }}
                 className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
@@ -241,7 +259,7 @@ function AppShell() {
 
           <button
             type="button"
-            onClick={() => setOverlay({ type: 'search' })}
+            onClick={() => pushOverlay({ type: 'search' })}
             className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
               overlay?.type === 'search'
                 ? 'bg-slate-100 text-[#2563EB] dark:bg-[#151D30] dark:text-[#60A5FA]'
@@ -254,7 +272,7 @@ function AppShell() {
 
           <button
             type="button"
-            onClick={() => setOverlay({ type: 'notifications' })}
+            onClick={() => pushOverlay({ type: 'notifications' })}
             className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
               overlay?.type === 'notifications'
                 ? 'bg-slate-100 text-[#2563EB] dark:bg-[#151D30] dark:text-[#60A5FA]'
@@ -279,21 +297,22 @@ function AppShell() {
         <main className="min-h-0 flex-1 overflow-hidden">
           {overlay?.type === 'search' ? (
             <SearchScreen
-              onBack={() => setOverlay(null)}
+              onBack={popOverlay}
               onOpenProfile={(uid) => openProfile(uid, false)}
               onOpenHiddenProfile={(uid) => openProfile(uid, true)}
             />
           ) : overlay?.type === 'notifications' ? (
             <NotificationsScreen
-              onBack={() => setOverlay(null)}
+              onBack={popOverlay}
               onOpenChat={(chatId, peerUid) => openChat(chatId, peerUid, false)}
               onOpenProfile={(uid) => openProfile(uid, false)}
             />
           ) : overlay?.type === 'profile' ? (
             <ProfileScreen
+              key={`${overlay.uid}:${overlay.hidden ? 'h' : 'v'}`}
               uid={overlay.uid}
               openedViaHiddenPassword={overlay.hidden}
-              onBack={() => setOverlay(null)}
+              onBack={popOverlay}
               onOpenChat={(chatId, peerUid) => openChat(chatId, peerUid, false)}
               onOpenProfile={(uid) => openProfile(uid, false)}
             />
@@ -301,8 +320,8 @@ function AppShell() {
             <HomeScreen
               onOpenChat={openChat}
               onOpenProfile={(uid) => openProfile(uid, false)}
-              onOpenSearch={() => setOverlay({ type: 'search' })}
-              onOpenNotifications={() => setOverlay({ type: 'notifications' })}
+              onOpenSearch={() => pushOverlay({ type: 'search' })}
+              onOpenNotifications={() => pushOverlay({ type: 'notifications' })}
               onGoChats={() => setTab('chats')}
               onGoMusic={() => setTab('music')}
             />
@@ -313,7 +332,7 @@ function AppShell() {
                 setActiveChat({ chatId, peerUid, unlocked })
               }
               onCloseChat={() => setActiveChat(null)}
-              onOpenSearch={() => setOverlay({ type: 'search' })}
+              onOpenSearch={() => pushOverlay({ type: 'search' })}
               onOpenProfile={(uid) => openProfile(uid, false)}
               onOpenHiddenProfile={(uid) => openProfile(uid, true)}
             />
@@ -350,7 +369,7 @@ function AppShell() {
                   key={item.id}
                   type="button"
                   onClick={() => {
-                    setOverlay(null);
+                    clearOverlays();
                     setTab(item.id);
                   }}
                   className={`relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition ${

@@ -16,10 +16,12 @@ import {
   MessageSquare,
   Moon,
   RefreshCw,
+  Search,
   Shield,
   Sun,
   UserCheck,
   UserPlus,
+  X,
 } from 'lucide-react';
 import { useOxmi } from '../context/OxmiContext';
 import { APP_CONSTANTS } from '../types/models';
@@ -67,6 +69,7 @@ export function ProfileScreen({
     toggleTheme,
     currentUid,
     getUser,
+    fetchUser,
     isFollowing,
     toggleFollow,
     loadConnections,
@@ -84,23 +87,92 @@ export function ProfileScreen({
   const [subView, setSubView] = useState<SubView>('main');
   const [hideModalOpen, setHideModalOpen] = useState(false);
   const [openingChat, setOpeningChat] = useState(false);
+  const [fetchingUser, setFetchingUser] = useState(false);
 
-  // Auto-load real followers/following whenever opening any profile so counts & "Follows you" stay accurate
+  // Always reset back to the main profile view when switching to a different user
+  useEffect(() => {
+    setSubView('main');
+    setHideModalOpen(false);
+    setOpeningChat(false);
+  }, [uid]);
+
+  // Auto-load real followers/following for the viewed profile and current user so counts & "Follows you" stay accurate
   useEffect(() => {
     if (!uid) return;
     void loadConnections(uid);
-  }, [uid, loadConnections]);
+    if (currentUid && currentUid !== uid) {
+      void loadConnections(currentUid);
+    }
+  }, [uid, currentUid, loadConnections]);
 
   const user = getUser(uid);
   const isOwn = currentUid === uid;
 
+  // Hydrate missing user profile instead of flashing "User not found"
+  useEffect(() => {
+    if (user || !uid) {
+      setFetchingUser(false);
+      return;
+    }
+    let active = true;
+    setFetchingUser(true);
+    void fetchUser(uid).finally(() => {
+      if (active) setFetchingUser(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [uid, user, fetchUser]);
+
   if (!user) {
+    if (fetchingUser) {
+      return (
+        <div className="flex h-full flex-col bg-[#F8FAFC] dark:bg-[#070A14]">
+          {onBack && (
+            <header className="flex items-center gap-2.5 border-b border-slate-200 bg-white px-4 py-3 dark:border-[#24304A] dark:bg-[#0B0F1B]">
+              <button
+                type="button"
+                onClick={onBack}
+                aria-label="Back"
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </button>
+              <h1 className="font-display text-lg font-extrabold text-slate-900 dark:text-[#F8FAFC]">
+                Profile
+              </h1>
+            </header>
+          )}
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 text-xs text-slate-500 dark:text-[#94A3B8]">
+            <Loader2 className="h-6 w-6 animate-spin text-[#7C3AED]" />
+            <span>Loading profile...</span>
+          </div>
+        </div>
+      );
+    }
     return (
-      <EmptyState
-        icon={<Shield className="h-6 w-6" />}
-        title="User not found"
-        subtitle="This profile is no longer available."
-      />
+      <div className="flex h-full flex-col bg-[#F8FAFC] dark:bg-[#070A14]">
+        {onBack && (
+          <header className="flex items-center gap-2.5 border-b border-slate-200 bg-white px-4 py-3 dark:border-[#24304A] dark:bg-[#0B0F1B]">
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Back"
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+            <h1 className="font-display text-lg font-extrabold text-slate-900 dark:text-[#F8FAFC]">
+              Profile
+            </h1>
+          </header>
+        )}
+        <EmptyState
+          icon={<Shield className="h-6 w-6" />}
+          title="User not found"
+          subtitle="This profile is no longer available."
+        />
+      </div>
     );
   }
 
@@ -119,9 +191,12 @@ export function ProfileScreen({
     return (
       <ConnectionsView
         uid={uid}
+        username={user.username}
+        fullName={user.fullName}
         initialTab={subView}
         onBack={() => setSubView('main')}
         onOpenProfile={onOpenProfile}
+        onOpenChat={onOpenChat}
       />
     );
   }
@@ -869,14 +944,20 @@ function BlockedUsersView({
 
 function ConnectionsView({
   uid,
+  username,
+  fullName,
   initialTab,
   onBack,
   onOpenProfile,
+  onOpenChat,
 }: {
   uid: string;
+  username?: string;
+  fullName?: string;
   initialTab: 'followers' | 'following';
   onBack: () => void;
   onOpenProfile: (uid: string) => void;
+  onOpenChat: (chatId: string, peerUid: string) => void;
 }) {
   const {
     db,
@@ -887,42 +968,67 @@ function ConnectionsView({
     isFollowing,
     toggleFollow,
     isUserHidden,
+    ensureConversation,
     showToast,
   } = useOxmi();
   const [tab, setTab] = useState<'followers' | 'following'>(initialTab);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [openingChatUid, setOpeningChatUid] = useState<string | null>(null);
+
+  // Keep active tab synced if opened for a different user or initialTab
+  useEffect(() => {
+    setTab(initialTab);
+    setSearchQuery('');
+  }, [uid, initialTab]);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    void loadConnections(uid).finally(() => {
+    const jobs: Array<Promise<unknown>> = [loadConnections(uid)];
+    if (currentUid && currentUid !== uid) {
+      jobs.push(loadConnections(currentUid));
+    }
+    void Promise.allSettled(jobs).finally(() => {
       if (active) setLoading(false);
     });
     return () => {
       active = false;
     };
-  }, [uid, loadConnections]);
+  }, [uid, currentUid, loadConnections]);
 
   const followersList = getFollowers(uid).filter((u) => !isUserHidden(u.uid));
   const followingList = getFollowing(uid).filter((u) => !isUserHidden(u.uid));
-  const list = tab === 'followers' ? followersList : followingList;
+  const rawList = tab === 'followers' ? followersList : followingList;
+  const trimmedSearch = searchQuery.trim().toLowerCase().replace(/^@/, '');
+  const list = trimmedSearch
+    ? rawList.filter(
+        (u) =>
+          u.fullName.toLowerCase().includes(trimmedSearch) ||
+          u.username.toLowerCase().includes(trimmedSearch)
+      )
+    : rawList;
   const myFollowerIds = new Set(currentUid ? (db.followers[currentUid] ?? []) : []);
+  const headerTitle = username ? `@${username}` : fullName || 'Connections';
 
   return (
     <div className="flex h-full flex-col bg-[#F8FAFC] dark:bg-[#070A14]">
-      <header className="border-b border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#0B0F1B]">
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-[#24304A] dark:bg-[#0B0F1B]/95">
         <div className="flex items-center justify-between gap-2.5 px-4 py-3">
-          <div className="flex items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={onBack}
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]"
+              aria-label="Back"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-[#CBD5E1] dark:hover:bg-[#151D30]"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
-            <h1 className="font-display text-lg font-extrabold text-slate-900 dark:text-[#F8FAFC]">
-              Connections
-            </h1>
+            <div className="min-w-0">
+              <h1 className="truncate font-display text-base font-extrabold text-slate-900 dark:text-[#F8FAFC]">
+                {headerTitle}
+              </h1>
+            </div>
           </div>
           <button
             type="button"
@@ -932,46 +1038,92 @@ function ConnectionsView({
               void loadConnections(uid).finally(() => setLoading(false));
             }}
             aria-label="Refresh connections"
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 disabled:opacity-50 dark:text-[#94A3B8] dark:hover:bg-[#151D30]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 disabled:opacity-50 dark:text-[#94A3B8] dark:hover:bg-[#151D30]"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
-        <div className="grid grid-cols-2 px-4">
+
+        <div className="grid grid-cols-2">
           {(['followers', 'following'] as const).map((t) => {
             const count = t === 'followers' ? followersList.length : followingList.length;
+            const active = tab === t;
             return (
               <button
                 key={t}
                 type="button"
                 onClick={() => setTab(t)}
-                className={`border-b-2 py-2.5 text-sm font-semibold capitalize transition ${
-                  tab === t
-                    ? 'border-[#60A5FA] text-[#2563EB] dark:text-[#60A5FA]'
-                    : 'border-transparent text-slate-500 dark:text-[#94A3B8]'
+                className={`border-b-2 py-2.5 text-sm font-bold transition ${
+                  active
+                    ? 'border-slate-900 text-slate-900 dark:border-[#F8FAFC] dark:text-[#F8FAFC]'
+                    : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-[#94A3B8] dark:hover:text-[#CBD5E1]'
                 }`}
               >
-                {t} ({count})
+                <span className="tabular-nums">{count}</span>{' '}
+                <span className="capitalize">{t}</span>
               </button>
             );
           })}
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-2xl flex-1 overflow-y-auto p-4 pb-24">
-        {loading && list.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-16 text-xs text-slate-500 dark:text-[#94A3B8]">
-            <Loader2 className="h-6 w-6 animate-spin text-[#7C3AED]" />
-            <span>Loading {tab}...</span>
+      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col overflow-y-auto px-4 pb-28 pt-3">
+        {/* Instagram-style Search bar */}
+        <div className="relative mb-3">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-[#64748B]" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={`Search ${tab}...`}
+            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-9 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#151D30] dark:text-[#F8FAFC] dark:placeholder:text-[#64748B]"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-[#1B253D]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        {loading && rawList.length === 0 ? (
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#151D30]">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className={`flex items-center gap-3 px-4 py-3 ${
+                  i > 0 ? 'border-t border-slate-100 dark:border-[#24304A]' : ''
+                }`}
+              >
+                <div className="h-12 w-12 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-[#1B253D]" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-3.5 w-32 animate-pulse rounded bg-slate-200 dark:bg-[#1B253D]" />
+                  <div className="h-3 w-24 animate-pulse rounded bg-slate-100 dark:bg-[#1B253D]/70" />
+                </div>
+                <div className="h-8 w-20 animate-pulse rounded-xl bg-slate-200 dark:bg-[#1B253D]" />
+              </div>
+            ))}
           </div>
         ) : list.length === 0 ? (
           <EmptyState
             icon={<UserCheck className="h-6 w-6" />}
-            title={tab === 'followers' ? 'No followers yet' : 'Not following anyone yet'}
+            title={
+              trimmedSearch
+                ? `No matching ${tab}`
+                : tab === 'followers'
+                  ? 'No followers yet'
+                  : 'Not following anyone yet'
+            }
             subtitle={
-              tab === 'followers'
-                ? 'People who follow this account will appear here.'
-                : 'Accounts followed by this user will appear here.'
+              trimmedSearch
+                ? 'Try a different name or username.'
+                : tab === 'followers'
+                  ? 'People who follow this account will appear here.'
+                  : 'Accounts followed by this user will appear here.'
             }
           />
         ) : (
@@ -984,7 +1136,7 @@ function ConnectionsView({
               return (
                 <div
                   key={u.uid}
-                  className={`flex items-center gap-3 px-4 py-3 ${
+                  className={`flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50/70 dark:hover:bg-[#1B253D]/50 ${
                     idx > 0 ? 'border-t border-slate-100 dark:border-[#24304A]' : ''
                   }`}
                 >
@@ -996,42 +1148,84 @@ function ConnectionsView({
                     <OxmiAvatar
                       name={u.fullName}
                       imageUrl={u.photoUrl}
-                      size={44}
+                      size={48}
                       showStatus
                       isOnline={online}
+                      showGradientRing={online}
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-slate-900 dark:text-[#F8FAFC]">
-                        {u.fullName}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate text-xs text-slate-500 dark:text-[#94A3B8]">
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">
                           @{u.username}
-                        </span>
+                        </p>
                         {!isMeRow && followsMe && (
-                          <span className="rounded-md bg-[#7C3AED]/12 px-1.5 py-0.5 text-[9.5px] font-bold text-[#7C3AED] dark:text-[#A78BFA]">
+                          <span className="shrink-0 rounded-md bg-[#7C3AED]/12 px-1.5 py-0.5 text-[10px] font-bold text-[#7C3AED] dark:text-[#A78BFA]">
                             {iFollow ? 'Mutual' : 'Follows you'}
                           </span>
                         )}
                       </div>
+                      <p className="truncate text-xs text-slate-500 dark:text-[#94A3B8]">
+                        {u.fullName}
+                      </p>
+                      {u.bio && (
+                        <p className="mt-0.5 truncate text-[11px] text-slate-400 dark:text-[#64748B]">
+                          {u.bio}
+                        </p>
+                      )}
                     </div>
                   </button>
-                  {!isMeRow && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void toggleFollow(u.uid).catch((err) =>
-                          showToast(err instanceof Error ? err.message : 'Unable to update follow', 'error')
-                        );
-                      }}
-                      className={`min-h-[34px] shrink-0 rounded-xl px-3 text-xs font-bold transition active:scale-95 ${
-                        iFollow
-                          ? 'border border-slate-200 bg-slate-50 text-slate-700 dark:border-[#24304A] dark:bg-[#1B253D] dark:text-[#CBD5E1]'
-                          : 'oxmi-brand-gradient text-white shadow-sm'
-                      }`}
-                    >
-                      {iFollow ? 'Following' : followsMe ? 'Follow Back' : 'Follow'}
-                    </button>
+
+                  {isMeRow ? (
+                    <span className="shrink-0 rounded-xl bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-500 dark:bg-[#1B253D] dark:text-[#94A3B8]">
+                      You
+                    </span>
+                  ) : (
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void toggleFollow(u.uid).catch((err) =>
+                            showToast(
+                              err instanceof Error ? err.message : 'Unable to update follow',
+                              'error'
+                            )
+                          );
+                        }}
+                        className={`min-h-[34px] min-w-[82px] rounded-xl px-3.5 text-xs font-bold transition active:scale-95 ${
+                          iFollow
+                            ? 'border border-slate-200 bg-slate-100 text-slate-800 hover:bg-slate-200/70 dark:border-[#24304A] dark:bg-[#1B253D] dark:text-[#F8FAFC] dark:hover:bg-[#24304A]'
+                            : 'oxmi-brand-gradient text-white shadow-sm shadow-[#7C3AED]/20 hover:opacity-95'
+                        }`}
+                      >
+                        {iFollow ? 'Following' : followsMe ? 'Follow Back' : 'Follow'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={openingChatUid === u.uid}
+                        aria-label={`Message ${u.fullName}`}
+                        onClick={async () => {
+                          setOpeningChatUid(u.uid);
+                          try {
+                            const chatId = await ensureConversation(u.uid);
+                            if (chatId) onOpenChat(chatId, u.uid);
+                          } catch (err) {
+                            showToast(
+                              err instanceof Error ? err.message : 'Unable to open chat',
+                              'error'
+                            );
+                          } finally {
+                            setOpeningChatUid(null);
+                          }
+                        }}
+                        className="flex h-[34px] w-[34px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#CBD5E1] dark:hover:bg-[#1B253D]"
+                      >
+                        {openingChatUid === u.uid ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <MessageSquare className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
                   )}
                 </div>
               );

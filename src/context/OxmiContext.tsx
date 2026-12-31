@@ -319,6 +319,7 @@ export interface OxmiContextValue {
 
   // Users & Social
   getUser: (uid: string) => AppUser | undefined;
+  fetchUser: (uid: string) => Promise<AppUser | null>;
   getPrivateInfo: (uid: string) => PrivateUserData | undefined;
   updateProfile: (data: {
     fullName: string;
@@ -404,6 +405,10 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   const loadingOlderRef = useRef<Record<string, boolean>>({});
   const [hasMoreByChat, setHasMoreByChat] = useState<Record<string, boolean>>({});
   const [loadingOlderByChat, setLoadingOlderByChat] = useState<Record<string, boolean>>({});
+  const dbRef = useRef<OxmiDatabase>(db);
+  useEffect(() => {
+    dbRef.current = db;
+  }, [db]);
 
   // Purge any leftover mock localStorage database from previous versions
   useEffect(() => {
@@ -1052,6 +1057,41 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const getUser = useCallback((uid: string) => db.users[uid], [db.users]);
+  const fetchUser = useCallback(async (uid: string): Promise<AppUser | null> => {
+    if (!uid) return null;
+    const cached = dbRef.current.users[uid];
+    try {
+      const snap = await getDoc(doc(firestore, 'users', uid));
+      if (snap.exists()) {
+        const mapped = mapUserDoc(uid, snap.data() as Record<string, unknown>);
+        setDb((prev) => ({
+          ...prev,
+          users: { ...prev.users, [uid]: mapped },
+        }));
+        return mapped;
+      }
+    } catch {
+      // Fall back to cached/chat meta below
+    }
+    if (cached) return cached;
+    for (const chat of Object.values(dbRef.current.chats)) {
+      const meta = chat.participantMeta?.[uid];
+      if (meta && meta.fullName) {
+        const mapped = mapUserDoc(uid, {
+          uid,
+          fullName: meta.fullName,
+          username: meta.username || 'user',
+          photoUrl: meta.photoUrl || '',
+        });
+        setDb((prev) => ({
+          ...prev,
+          users: { ...prev.users, [uid]: mapped },
+        }));
+        return mapped;
+      }
+    }
+    return null;
+  }, []);
   const getPrivateInfo = useCallback((uid: string) => db.privateData[uid], [db.privateData]);
 
   const updateProfile = useCallback(
@@ -1150,6 +1190,7 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loadConnections = useCallback(async (uid: string) => {
+    if (!uid) return;
     const followerIds = new Set<string>();
     const followingIds = new Set<string>();
     const fallbackSnapshots = new Map<string, Record<string, unknown>>();
@@ -1160,14 +1201,19 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
       getDocs(query(collectionGroup(firestore, 'following'), where('uid', '==', uid), limit(200))),
     ]);
 
+    const gotFollowers = flRes.status === 'fulfilled' || cgRes.status === 'fulfilled';
+    const gotFollowing = fgRes.status === 'fulfilled';
+
     if (flRes.status === 'fulfilled') {
       flRes.value.docs.forEach((d) => {
+        if (!d.id || d.id === uid) return;
         followerIds.add(d.id);
         fallbackSnapshots.set(d.id, d.data() as Record<string, unknown>);
       });
     }
     if (fgRes.status === 'fulfilled') {
       fgRes.value.docs.forEach((d) => {
+        if (!d.id || d.id === uid) return;
         followingIds.add(d.id);
         fallbackSnapshots.set(d.id, d.data() as Record<string, unknown>);
       });
@@ -1182,15 +1228,36 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
       });
     }
 
+    // Collect participant metadata fallback from loaded chats
+    const chatMetaMap = new Map<string, { fullName: string; username: string; photoUrl: string }>();
+    for (const chat of Object.values(dbRef.current.chats)) {
+      if (!chat.participantMeta) continue;
+      for (const [metaUid, meta] of Object.entries(chat.participantMeta)) {
+        if (meta?.fullName) {
+          chatMetaMap.set(metaUid, {
+            fullName: meta.fullName,
+            username: meta.username || 'user',
+            photoUrl: meta.photoUrl || '',
+          });
+        }
+      }
+    }
+
     const allIds = Array.from(new Set([...followerIds, ...followingIds]));
     const fetchedUsers: Record<string, AppUser> = {};
 
-    if (allIds.length > 0) {
+    const CHUNK_SIZE = 30;
+    for (let i = 0; i < Math.min(allIds.length, 200); i += CHUNK_SIZE) {
+      const chunk = allIds.slice(i, i + CHUNK_SIZE);
       const userResults = await Promise.allSettled(
-        allIds.slice(0, 120).map(async (id) => {
-          const snap = await getDoc(doc(firestore, 'users', id));
-          if (snap.exists()) {
-            return mapUserDoc(id, snap.data() as Record<string, unknown>);
+        chunk.map(async (id) => {
+          try {
+            const snap = await getDoc(doc(firestore, 'users', id));
+            if (snap.exists()) {
+              return mapUserDoc(id, snap.data() as Record<string, unknown>);
+            }
+          } catch {
+            // Fall through to metadata fallback
           }
           const fb = fallbackSnapshots.get(id);
           if (fb && typeof fb.fullName === 'string' && fb.fullName.trim()) {
@@ -1199,6 +1266,15 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
               fullName: fb.fullName,
               username: fb.username ?? 'user',
               photoUrl: fb.photoUrl ?? '',
+            });
+          }
+          const chatMeta = chatMetaMap.get(id);
+          if (chatMeta) {
+            return mapUserDoc(id, {
+              uid: id,
+              fullName: chatMeta.fullName,
+              username: chatMeta.username,
+              photoUrl: chatMeta.photoUrl,
             });
           }
           return null;
@@ -1217,8 +1293,8 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
     setDb((prev) => ({
       ...prev,
       users: Object.keys(fetchedUsers).length > 0 ? { ...prev.users, ...fetchedUsers } : prev.users,
-      followers: { ...prev.followers, [uid]: flList },
-      following: { ...prev.following, [uid]: fgList },
+      followers: gotFollowers ? { ...prev.followers, [uid]: flList } : prev.followers,
+      following: gotFollowing ? { ...prev.following, [uid]: fgList } : prev.following,
     }));
   }, []);
 
@@ -1347,12 +1423,34 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   );
 
   const getFollowers = useCallback(
-    (uid: string) => (db.followers[uid] ?? []).map((id) => db.users[id]).filter(Boolean),
+    (uid: string) => {
+      const seen = new Set<string>();
+      const out: AppUser[] = [];
+      for (const id of db.followers[uid] ?? []) {
+        if (!id || id === uid || seen.has(id)) continue;
+        const user = db.users[id];
+        if (!user) continue;
+        seen.add(id);
+        out.push(user);
+      }
+      return out;
+    },
     [db.followers, db.users]
   );
 
   const getFollowing = useCallback(
-    (uid: string) => (db.following[uid] ?? []).map((id) => db.users[id]).filter(Boolean),
+    (uid: string) => {
+      const seen = new Set<string>();
+      const out: AppUser[] = [];
+      for (const id of db.following[uid] ?? []) {
+        if (!id || id === uid || seen.has(id)) continue;
+        const user = db.users[id];
+        if (!user) continue;
+        seen.add(id);
+        out.push(user);
+      }
+      return out;
+    },
     [db.following, db.users]
   );
 
@@ -2451,6 +2549,7 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
     resetPassword,
     isUsernameAvailable,
     getUser,
+    fetchUser,
     getPrivateInfo,
     updateProfile,
     isFollowing,
