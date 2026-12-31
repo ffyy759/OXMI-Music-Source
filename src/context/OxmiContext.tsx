@@ -45,6 +45,7 @@ import {
   type ChatPrivacySettings,
   type DisappearingMode,
   expiresAtFromMode,
+  getModeDurationMs,
   type PrivateUserData,
   type UserPresence,
 } from '../types/models';
@@ -120,6 +121,7 @@ const EMPTY_PRIVACY: ChatPrivacySettings = {
   hiddenUsers: {},
   blockedUsers: {},
   clearedChats: {},
+  deletedMessages: {},
 };
 
 const EMPTY_DB: OxmiDatabase = {
@@ -403,6 +405,10 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   const olderMessagesRef = useRef<Record<string, ChatMessage[]>>({});
   const oldestCursorRef = useRef<Record<string, QueryDocumentSnapshot | null>>({});
   const loadingOlderRef = useRef<Record<string, boolean>>({});
+  const confirmedChatIdsRef = useRef<Set<string>>(new Set());
+  const lastPurgeByChatRef = useRef<Record<string, number>>({});
+  const shownListenerErrorRef = useRef<Set<string>>(new Set());
+  const purgeExpiredRef = useRef<((chatId: string, loadedMsgs?: ChatMessage[]) => Promise<void>) | null>(null);
   const [hasMoreByChat, setHasMoreByChat] = useState<Record<string, boolean>>({});
   const [loadingOlderByChat, setLoadingOlderByChat] = useState<Record<string, boolean>>({});
   const dbRef = useRef<OxmiDatabase>(db);
@@ -501,6 +507,9 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
         olderMessagesRef.current = {};
         oldestCursorRef.current = {};
         loadingOlderRef.current = {};
+        confirmedChatIdsRef.current.clear();
+        lastPurgeByChatRef.current = {};
+        shownListenerErrorRef.current.clear();
         setHasMoreByChat({});
         setLoadingOlderByChat({});
         setDb({ ...EMPTY_DB, currentUid: null });
@@ -623,6 +632,7 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
             hiddenUsers: (data.hiddenUsers ?? {}) as Record<string, string>,
             blockedUsers: (data.blockedUsers ?? {}) as Record<string, boolean>,
             clearedChats: (data.clearedChats ?? {}) as Record<string, number>,
+            deletedMessages: (data.deletedMessages ?? {}) as Record<string, string[]>,
           };
           writeCachedJson(LAST_PRIVACY_KEY, nextPriv);
           setDb((prev) => ({
@@ -758,6 +768,14 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
           } catch {
             // Logged cleanly
           }
+          const code =
+            typeof err === 'object' && err !== null && 'code' in err
+              ? String((err as { code?: unknown }).code ?? '')
+              : '';
+          if (code === 'permission-denied' && !shownListenerErrorRef.current.has('chats')) {
+            shownListenerErrorRef.current.add('chats');
+            showToast('Chat sync blocked by Firestore rules.', 'error');
+          }
         }
       )
     );
@@ -853,7 +871,13 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
       msgQuery,
       (snap) => {
         const remoteList = snap.docs
-          .map((d) => mapMessageDoc(activeChatId, d.id, d.data() as Record<string, unknown>))
+          .map((d) =>
+            mapMessageDoc(
+              activeChatId,
+              d.id,
+              d.data({ serverTimestamps: 'estimate' }) as Record<string, unknown>
+            )
+          )
           .reverse();
         const remoteIds = new Set(remoteList.map((m) => m.id));
 
@@ -886,12 +910,23 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           messages: { ...prev.messages, [activeChatId]: merged },
         }));
+
+        // Automatically purge expired (24h/7d/28d) & completed after_view docs from Firestore
+        void purgeExpiredRef.current?.(activeChatId, remoteList);
       },
       (err) => {
         try {
           handleFirestoreError(err, OperationType.LIST, `chats/${activeChatId}/messages`);
         } catch {
           // Logged cleanly
+        }
+        const code =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code ?? '')
+            : '';
+        if (code === 'permission-denied' && !shownListenerErrorRef.current.has(`msgs:${activeChatId}`)) {
+          shownListenerErrorRef.current.add(`msgs:${activeChatId}`);
+          showToast('Messages blocked by Firestore rules.', 'error');
         }
       }
     );
@@ -1627,12 +1662,23 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
 
   const ensureConversation = useCallback(
     async (peerUid: string) => {
-      if (!currentUid) return '';
+      if (!currentUid || !peerUid || peerUid === currentUid) return '';
       const chatId = createChatId(currentUid, peerUid);
-      if (db.chats[chatId]) return chatId;
+      const cachedChat = db.chats[chatId];
+      if (
+        confirmedChatIdsRef.current.has(chatId) &&
+        cachedChat &&
+        cachedChat.participants.includes(currentUid) &&
+        cachedChat.participants.includes(peerUid)
+      ) {
+        return chatId;
+      }
 
       const me = db.users[currentUid];
       const peer = db.users[peerUid];
+      const existingPeerMeta = cachedChat?.participantMeta?.[peerUid];
+      const existingMyMeta = cachedChat?.participantMeta?.[currentUid];
+      const sortedParticipants = [currentUid, peerUid].sort();
       const chatRef = doc(firestore, 'chats', chatId);
       try {
         const snap = await getDoc(chatRef);
@@ -1641,19 +1687,19 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
             chatRef,
             {
               chatId,
-              participants: [currentUid, peerUid].sort(),
+              participants: sortedParticipants,
               participantMeta: {
                 [currentUid]: {
                   uid: currentUid,
-                  fullName: me?.fullName ?? auth.currentUser?.displayName ?? 'OXMI User',
-                  username: me?.username ?? 'user',
-                  photoUrl: me?.photoUrl ?? '',
+                  fullName: me?.fullName ?? existingMyMeta?.fullName ?? auth.currentUser?.displayName ?? 'OXMI User',
+                  username: me?.username ?? existingMyMeta?.username ?? 'user',
+                  photoUrl: me?.photoUrl ?? existingMyMeta?.photoUrl ?? '',
                 },
                 [peerUid]: {
                   uid: peerUid,
-                  fullName: peer?.fullName ?? 'OXMI User',
-                  username: peer?.username ?? 'user',
-                  photoUrl: peer?.photoUrl ?? '',
+                  fullName: peer?.fullName ?? existingPeerMeta?.fullName ?? 'OXMI User',
+                  username: peer?.username ?? existingPeerMeta?.username ?? 'user',
+                  photoUrl: peer?.photoUrl ?? existingPeerMeta?.photoUrl ?? '',
                 },
               },
               lastMessage: '',
@@ -1665,6 +1711,21 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
             },
             { merge: true }
           );
+          confirmedChatIdsRef.current.add(chatId);
+        } else {
+          const data = snap.data() as Record<string, unknown>;
+          const remoteParts = Array.isArray(data.participants) ? data.participants.map(String) : [];
+          if (!remoteParts.includes(currentUid) || !remoteParts.includes(peerUid)) {
+            await setDoc(
+              chatRef,
+              {
+                chatId,
+                participants: sortedParticipants,
+              },
+              { merge: true }
+            ).catch(() => {});
+          }
+          confirmedChatIdsRef.current.add(chatId);
         }
       } catch (err) {
         // Still allow opening the chat room — sendMessage will retry creating the doc if needed
@@ -1686,18 +1747,245 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
     [currentUid, db.chats, db.users]
   );
 
+  const recordDeletedMessagesForMe = useCallback(
+    async (chatId: string, messageIds: string[]) => {
+      if (!currentUid || messageIds.length === 0) return;
+      const latestPrivacy = dbRef.current.privacySettings[currentUid] ?? EMPTY_PRIVACY;
+      const existing = latestPrivacy.deletedMessages?.[chatId] ?? [];
+      const merged = Array.from(new Set([...existing, ...messageIds])).slice(-200);
+      const nextPrivacy: ChatPrivacySettings = {
+        ...latestPrivacy,
+        deletedMessages: {
+          ...(latestPrivacy.deletedMessages ?? {}),
+          [chatId]: merged,
+        },
+      };
+      writeCachedJson(LAST_PRIVACY_KEY, nextPrivacy);
+      setDb((prev) => ({
+        ...prev,
+        privacySettings: {
+          ...prev.privacySettings,
+          [currentUid]: {
+            ...(prev.privacySettings[currentUid] ?? EMPTY_PRIVACY),
+            deletedMessages: {
+              ...(prev.privacySettings[currentUid]?.deletedMessages ?? {}),
+              [chatId]: merged,
+            },
+          },
+        },
+      }));
+      try {
+        await setDoc(
+          doc(firestore, 'users', currentUid, 'privacy', 'settings'),
+          { deletedMessages: { [chatId]: merged } },
+          { merge: true }
+        );
+      } catch {
+        // Local cache still suppresses deleted messages cleanly if offline
+      }
+    },
+    [currentUid]
+  );
+
+  const syncChatMetaAfterRemoval = useCallback(
+    async (chatId: string, removedIds: Set<string>, fallbackLastText?: string) => {
+      if (removedIds.size === 0) return;
+      const chat = dbRef.current.chats[chatId];
+      if (!chat) return;
+      const deletedSet = new Set(
+        dbRef.current.privacySettings[currentUid ?? '']?.deletedMessages?.[chatId] ?? []
+      );
+      const remaining = (dbRef.current.messages[chatId] ?? []).filter(
+        (m) => !removedIds.has(m.id) && !deletedSet.has(m.id) && (!currentUid || !m.deletedFor.includes(currentUid))
+      );
+      const lastRemaining = remaining.length > 0 ? remaining[remaining.length - 1] : null;
+      const affectedLast = Boolean(chat.lastMessageId && removedIds.has(chat.lastMessageId));
+      const affectedPin = Boolean(chat.pinnedMessage?.messageId && removedIds.has(chat.pinnedMessage.messageId));
+      if (!affectedLast && !affectedPin) return;
+
+      const chatUpdates: Record<string, unknown> = {};
+      if (affectedLast) {
+        if (fallbackLastText !== undefined) {
+          chatUpdates.lastMessage = fallbackLastText;
+        } else {
+          chatUpdates.lastMessage = lastRemaining ? (lastRemaining.isUnsent ? 'Message unsent' : lastRemaining.text) : '';
+          chatUpdates.lastMessageId = lastRemaining?.id ?? '';
+          chatUpdates.lastMessageSenderId = lastRemaining?.senderId ?? '';
+        }
+      }
+      if (affectedPin) {
+        chatUpdates.pinnedMessage = null;
+      }
+
+      setDb((prev) => {
+        const cur = prev.chats[chatId];
+        if (!cur) return prev;
+        return {
+          ...prev,
+          chats: {
+            ...prev.chats,
+            [chatId]: {
+              ...cur,
+              ...(affectedLast
+                ? {
+                    lastMessage: String(chatUpdates.lastMessage ?? ''),
+                    lastMessageId:
+                      fallbackLastText !== undefined ? cur.lastMessageId : String(chatUpdates.lastMessageId ?? ''),
+                    lastMessageSenderId:
+                      fallbackLastText !== undefined
+                        ? cur.lastMessageSenderId
+                        : String(chatUpdates.lastMessageSenderId ?? ''),
+                  }
+                : {}),
+              ...(affectedPin ? { pinnedMessage: null } : {}),
+            },
+          },
+        };
+      });
+
+      try {
+        await updateDoc(doc(firestore, 'chats', chatId), chatUpdates);
+      } catch {
+        // Non-fatal if rules restrict chat doc updates
+      }
+    },
+    [currentUid]
+  );
+
+  const purgeExpiredMessages = useCallback(
+    async (chatId: string, loadedMsgs?: ChatMessage[]) => {
+      if (!currentUid || !chatId || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
+      const now = Date.now();
+      const sourceMsgs = loadedMsgs ?? dbRef.current.messages[chatId] ?? [];
+      const peerUid =
+        dbRef.current.chats[chatId]?.participants.find((id) => id !== currentUid) ||
+        extractPeerUidFromChatId(chatId, currentUid);
+
+      const expiredIds = new Set<string>();
+      for (const m of sourceMsgs) {
+        const isTimeExpired =
+          (typeof m.expiresAt === 'number' && m.expiresAt > 0 && m.expiresAt <= now) ||
+          (!m.expiresAt && m.createdAt > 0 && m.createdAt + getModeDurationMs(m.disappearingMode) <= now);
+        const isExpiredAfterViewSenderCleanup =
+          m.disappearingMode === 'after_view' &&
+          m.senderId === currentUid &&
+          ((m.isUnsent && m.text === 'Message expired') ||
+            ((peerUid ? m.readBy.includes(peerUid) : false) &&
+              ((typeof m.seenAt === 'number' && m.seenAt > 0 && now - m.seenAt > 10000) ||
+                activeChatId !== chatId)));
+        if (isTimeExpired || isExpiredAfterViewSenderCleanup) {
+          expiredIds.add(m.id);
+        }
+      }
+
+      // Throttled Firestore query to catch older expired docs outside the live 20-message window
+      const lastSweep = lastPurgeByChatRef.current[chatId] ?? 0;
+      if (now - lastSweep > 5 * 60 * 1000) {
+        lastPurgeByChatRef.current[chatId] = now;
+        try {
+          const expiredQuery = query(
+            collection(firestore, 'chats', chatId, 'messages'),
+            where('expiresAt', '<=', Timestamp.fromMillis(now)),
+            limit(50)
+          );
+          const snap = await getDocs(expiredQuery);
+          snap.docs.forEach((d) => expiredIds.add(d.id));
+        } catch {
+          // Non-fatal if index or rules limit this query
+        }
+      }
+
+      if (expiredIds.size === 0) return;
+      const ids = Array.from(expiredIds);
+      const removedLocally = new Set<string>();
+      const deniedIds: string[] = [];
+
+      const results = await Promise.allSettled(
+        ids.map((id) => deleteDoc(doc(firestore, 'chats', chatId, 'messages', id)))
+      );
+      results.forEach((res, idx) => {
+        const id = ids[idx];
+        if (res.status === 'fulfilled') {
+          removedLocally.add(id);
+        } else {
+          const err = res.reason;
+          const code =
+            typeof err === 'object' && err !== null && 'code' in err
+              ? String((err as { code?: unknown }).code ?? '')
+              : '';
+          if (code === 'not-found') {
+            removedLocally.add(id);
+          } else if (code === 'permission-denied') {
+            deniedIds.push(id);
+          }
+        }
+      });
+
+      const allToRemove = new Set<string>([...removedLocally, ...deniedIds]);
+      if (allToRemove.size > 0) {
+        olderMessagesRef.current[chatId] = (olderMessagesRef.current[chatId] ?? []).filter(
+          (m) => !allToRemove.has(m.id)
+        );
+        pendingMessagesRef.current[chatId] = (pendingMessagesRef.current[chatId] ?? []).filter(
+          (m) => !allToRemove.has(m.id)
+        );
+        setDb((prev) => ({
+          ...prev,
+          messages: {
+            ...prev.messages,
+            [chatId]: (prev.messages[chatId] ?? []).filter((m) => !allToRemove.has(m.id)),
+          },
+        }));
+      }
+      if (removedLocally.size > 0) {
+        void syncChatMetaAfterRemoval(chatId, removedLocally);
+      }
+      if (deniedIds.length > 0) {
+        void recordDeletedMessagesForMe(chatId, deniedIds);
+      }
+    },
+    [activeChatId, currentUid, recordDeletedMessagesForMe, syncChatMetaAfterRemoval]
+  );
+
+  useEffect(() => {
+    purgeExpiredRef.current = purgeExpiredMessages;
+  }, [purgeExpiredMessages]);
+
+  // Periodic background sweep across all chats so 24h/7d/28d/after_view messages get deleted from Firebase
+  useEffect(() => {
+    if (!authReady || !currentUid) return;
+    const sweepAll = () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      const chatIds = Object.keys(dbRef.current.chats);
+      chatIds.forEach((cid) => {
+        void purgeExpiredRef.current?.(cid);
+      });
+    };
+    const initTimer = window.setTimeout(sweepAll, 4000);
+    const interval = window.setInterval(sweepAll, 5 * 60 * 1000);
+    return () => {
+      window.clearTimeout(initTimer);
+      window.clearInterval(interval);
+    };
+  }, [authReady, currentUid]);
+
   const getMessages = useCallback(
     (chatId: string) => {
       const now = Date.now();
       const clearedAt = privacy.clearedChats?.[chatId] ?? 0;
+      const deletedSet = new Set(privacy.deletedMessages?.[chatId] ?? []);
       return (db.messages[chatId] ?? []).filter((m) => {
+        if (deletedSet.has(m.id)) return false;
         if (currentUid && m.deletedFor.includes(currentUid)) return false;
         if (clearedAt > 0 && m.createdAt <= clearedAt) return false;
         if (m.expiresAt && m.expiresAt <= now) return false;
+        if (!m.expiresAt && m.createdAt > 0 && m.createdAt + getModeDurationMs(m.disappearingMode) <= now) {
+          return false;
+        }
         return true;
       });
     },
-    [db.messages, currentUid, privacy.clearedChats]
+    [db.messages, currentUid, privacy.clearedChats, privacy.deletedMessages]
   );
 
   const hasMoreMessages = useCallback(
@@ -1728,7 +2016,13 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
         );
         const snap = await getDocs(olderQuery);
         const fetched = snap.docs
-          .map((d) => mapMessageDoc(chatId, d.id, d.data() as Record<string, unknown>))
+          .map((d) =>
+            mapMessageDoc(
+              chatId,
+              d.id,
+              d.data({ serverTimestamps: 'estimate' }) as Record<string, unknown>
+            )
+          )
           .reverse();
 
         if (snap.docs.length > 0) {
@@ -1796,20 +2090,50 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   );
 
   const sendMessage = useCallback(
-    async (chatId: string, peerUid: string, text: string, replyTo?: ChatMessage | null) => {
+    async (chatId: string, rawPeerUid: string, text: string, replyTo?: ChatMessage | null) => {
       if (!currentUid || !text.trim()) return;
+      const peerUid = rawPeerUid || extractPeerUidFromChatId(chatId, currentUid);
+      if (!peerUid || peerUid === currentUid) {
+        throw new Error('Invalid recipient. Please reopen this chat.');
+      }
       const trimmed = text.trim();
       const now = Date.now();
       const me = db.users[currentUid];
       const peer = db.users[peerUid];
       const chat = db.chats[chatId];
+      const existingPeerMeta = chat?.participantMeta?.[peerUid];
+      const existingMyMeta = chat?.participantMeta?.[currentUid];
       const mode: DisappearingMode = chat?.disappearingMode ?? '28d';
+
+      // Clear any future-skewed clearedChats timestamp so sender's own new message never hides
+      const curClearedAt = privacy.clearedChats?.[chatId] ?? 0;
+      if (curClearedAt >= now) {
+        const safeCleared = Math.max(0, now - 5000);
+        setDb((prev) => ({
+          ...prev,
+          privacySettings: {
+            ...prev.privacySettings,
+            [currentUid]: {
+              ...(prev.privacySettings[currentUid] ?? EMPTY_PRIVACY),
+              clearedChats: {
+                ...(prev.privacySettings[currentUid]?.clearedChats ?? {}),
+                [chatId]: safeCleared,
+              },
+            },
+          },
+        }));
+        void setDoc(
+          doc(firestore, 'users', currentUid, 'privacy', 'settings'),
+          { clearedChats: { [chatId]: safeCleared } },
+          { merge: true }
+        ).catch(() => {});
+      }
 
       const msgRef = doc(collection(firestore, 'chats', chatId, 'messages'));
       const replySenderName = replyTo
         ? replyTo.senderId === currentUid
           ? me?.fullName ?? 'You'
-          : peer?.fullName ?? 'User'
+          : peer?.fullName ?? existingPeerMeta?.fullName ?? 'User'
         : undefined;
 
       const msgPayload: Record<string, unknown> = {
@@ -1835,17 +2159,19 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
       const baseMeta = {
         [currentUid]: {
           uid: currentUid,
-          fullName: me?.fullName ?? auth.currentUser?.displayName ?? 'OXMI User',
-          username: me?.username ?? 'user',
-          photoUrl: me?.photoUrl ?? '',
+          fullName: me?.fullName ?? existingMyMeta?.fullName ?? auth.currentUser?.displayName ?? 'OXMI User',
+          username: me?.username ?? existingMyMeta?.username ?? 'user',
+          photoUrl: me?.photoUrl ?? existingMyMeta?.photoUrl ?? '',
         },
         [peerUid]: {
           uid: peerUid,
-          fullName: peer?.fullName ?? 'OXMI User',
-          username: peer?.username ?? 'user',
-          photoUrl: peer?.photoUrl ?? '',
+          fullName: peer?.fullName ?? existingPeerMeta?.fullName ?? 'OXMI User',
+          username: peer?.username ?? existingPeerMeta?.username ?? 'user',
+          photoUrl: peer?.photoUrl ?? existingPeerMeta?.photoUrl ?? '',
         },
       };
+
+      const sortedParticipants = [currentUid, peerUid].sort();
 
       // Optimistic local message so user sees their message/reply INSTANTLY on screen!
       const optimisticMsg: ChatMessage = {
@@ -1885,6 +2211,8 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
             [chatId]: existingChat
               ? {
                   ...existingChat,
+                  participants: sortedParticipants,
+                  participantMeta: { ...existingChat.participantMeta, ...baseMeta },
                   lastMessage: trimmed,
                   lastMessageId: msgRef.id,
                   lastMessageSenderId: currentUid,
@@ -1893,7 +2221,7 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
                 }
               : {
                   chatId,
-                  participants: [currentUid, peerUid],
+                  participants: sortedParticipants,
                   participantMeta: baseMeta,
                   lastMessage: trimmed,
                   lastMessageId: msgRef.id,
@@ -1907,12 +2235,18 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
       });
 
       const chatRef = doc(firestore, 'chats', chatId);
-      const sortedParticipants = [currentUid, peerUid].sort();
 
-      // Step 1: Ensure parent chats/{chatId} exists FIRST with sorted participants & meta
-      // so strict Firestore rules checking get(chats/{chatId}).data.participants always pass
-      // AND the friend's chat list query (array-contains peerUid) always discovers this chat!
-      if (!chat || !Array.isArray(chat.participants) || !chat.participants.includes(peerUid)) {
+      // Step 1: ALWAYS ensure parent chats/{chatId} exists FIRST with sorted participants & meta
+      // when not yet confirmed on the server or missing either participant. This prevents stale cache
+      // bugs where the recipient's chatsQuery (array-contains peerUid) never discovers the chat!
+      const needsChatEnsure =
+        !confirmedChatIdsRef.current.has(chatId) ||
+        !chat ||
+        !Array.isArray(chat.participants) ||
+        !chat.participants.includes(peerUid) ||
+        !chat.participants.includes(currentUid);
+
+      if (needsChatEnsure) {
         try {
           await setDoc(
             chatRef,
@@ -1925,10 +2259,11 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
               lastMessageSenderId: currentUid,
               lastMessageAt: serverTimestamp(),
               unreadCounts: { [currentUid]: 0, [peerUid]: 0 },
-              disappearingMode: mode,
+              ...(chat ? {} : { disappearingMode: mode }),
             },
             { merge: true }
           );
+          confirmedChatIdsRef.current.add(chatId);
         } catch {
           // Continue to message write attempt anyway (may already exist on server)
         }
@@ -1972,7 +2307,8 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
 
       setLocalTyping(chatId, false);
 
-      // Step 3: Update conversation metadata & increment peer's unread count (independent best-effort)
+      // Step 3: Update conversation metadata & increment peer's unread count (multi-tier fallback
+      // so the recipient's chat list ALWAYS updates even if rules restrict increment/meta fields)
       try {
         await updateDoc(chatRef, {
           participants: sortedParticipants,
@@ -1984,25 +2320,38 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
           [`unreadCounts.${currentUid}`]: 0,
           [`unreadCounts.${peerUid}`]: increment(1),
         });
+        confirmedChatIdsRef.current.add(chatId);
       } catch {
         try {
-          await setDoc(
-            chatRef,
-            {
-              chatId,
-              participants: sortedParticipants,
-              participantMeta: baseMeta,
-              lastMessage: trimmed,
-              lastMessageId: msgRef.id,
-              lastMessageSenderId: currentUid,
-              lastMessageAt: serverTimestamp(),
-              unreadCounts: { [currentUid]: 0, [peerUid]: 1 },
-              disappearingMode: mode,
-            },
-            { merge: true }
-          );
+          await updateDoc(chatRef, {
+            participants: sortedParticipants,
+            lastMessage: trimmed,
+            lastMessageId: msgRef.id,
+            lastMessageSenderId: currentUid,
+            lastMessageAt: serverTimestamp(),
+          });
+          confirmedChatIdsRef.current.add(chatId);
         } catch {
-          // Non-fatal — message is already safely saved in messages subcollection
+          try {
+            await setDoc(
+              chatRef,
+              {
+                chatId,
+                participants: sortedParticipants,
+                participantMeta: baseMeta,
+                lastMessage: trimmed,
+                lastMessageId: msgRef.id,
+                lastMessageSenderId: currentUid,
+                lastMessageAt: serverTimestamp(),
+                unreadCounts: { [currentUid]: 0, [peerUid]: 1 },
+                ...(chat ? {} : { disappearingMode: mode }),
+              },
+              { merge: true }
+            );
+            confirmedChatIdsRef.current.add(chatId);
+          } catch {
+            // Non-fatal — message is already safely saved in messages subcollection
+          }
         }
       }
 
@@ -2014,9 +2363,9 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
           {
             type: 'message',
             senderId: currentUid,
-            senderName: me?.fullName ?? auth.currentUser?.displayName ?? 'OXMI User',
-            senderUsername: me?.username ?? 'user',
-            senderPhotoUrl: me?.photoUrl ?? '',
+            senderName: me?.fullName ?? existingMyMeta?.fullName ?? auth.currentUser?.displayName ?? 'OXMI User',
+            senderUsername: me?.username ?? existingMyMeta?.username ?? 'user',
+            senderPhotoUrl: me?.photoUrl ?? existingMyMeta?.photoUrl ?? '',
             chatId,
             preview: trimmed.slice(0, 120),
             messageCount: increment(1),
@@ -2031,9 +2380,9 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
           await setDoc(fallbackNotifRef, {
             type: 'message',
             senderId: currentUid,
-            senderName: me?.fullName ?? auth.currentUser?.displayName ?? 'OXMI User',
-            senderUsername: me?.username ?? 'user',
-            senderPhotoUrl: me?.photoUrl ?? '',
+            senderName: me?.fullName ?? existingMyMeta?.fullName ?? auth.currentUser?.displayName ?? 'OXMI User',
+            senderUsername: me?.username ?? existingMyMeta?.username ?? 'user',
+            senderPhotoUrl: me?.photoUrl ?? existingMyMeta?.photoUrl ?? '',
             chatId,
             preview: trimmed.slice(0, 120),
             messageCount: 1,
@@ -2045,7 +2394,7 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [currentUid, db.chats, db.users, setLocalTyping]
+    [currentUid, db.chats, db.users, privacy.clearedChats, setLocalTyping]
   );
 
   const editMessage = useCallback(
@@ -2095,66 +2444,96 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
   const unsendMessage = useCallback(
     async (chatId: string, messageId: string) => {
       const now = Date.now();
-      const prevMsgs = db.messages[chatId] ?? [];
-      const prevChat = db.chats[chatId];
+      const prevMsgs = dbRef.current.messages[chatId] ?? [];
+      const prevPending = pendingMessagesRef.current[chatId] ?? [];
+      const prevOlder = olderMessagesRef.current[chatId] ?? [];
+      const prevChat = dbRef.current.chats[chatId];
+      const msgRef = doc(firestore, 'chats', chatId, 'messages', messageId);
 
+      // Optimistically remove from UI & caches immediately
+      pendingMessagesRef.current[chatId] = prevPending.filter((m) => m.id !== messageId);
+      olderMessagesRef.current[chatId] = prevOlder.filter((m) => m.id !== messageId);
       setDb((prev) => ({
         ...prev,
         messages: {
           ...prev.messages,
-          [chatId]: (prev.messages[chatId] ?? []).map((m) =>
-            m.id === messageId
-              ? { ...m, text: 'Message unsent', isUnsent: true, unsentAt: now, reactions: {} }
-              : m
-          ),
+          [chatId]: (prev.messages[chatId] ?? []).filter((m) => m.id !== messageId),
         },
-        chats: prev.chats[chatId]
-          ? {
-              ...prev.chats,
-              [chatId]: {
-                ...prev.chats[chatId],
-                lastMessage:
-                  prev.chats[chatId].lastMessageId === messageId
-                    ? 'Message unsent'
-                    : prev.chats[chatId].lastMessage,
-                pinnedMessage:
-                  prev.chats[chatId].pinnedMessage?.messageId === messageId
-                    ? null
-                    : prev.chats[chatId].pinnedMessage,
-              },
-            }
-          : prev.chats,
       }));
 
+      // 1) Primary: Permanently delete the message document from Firestore for BOTH sides
+      let deleted = false;
+      let deleteErr: unknown = null;
       try {
-        await updateDoc(doc(firestore, 'chats', chatId, 'messages', messageId), {
-          text: 'Message unsent',
-          isUnsent: true,
-          unsentAt: serverTimestamp(),
-          reactions: {},
-        });
+        await deleteDoc(msgRef);
+        deleted = true;
       } catch (err) {
-        setDb((prev) => ({
-          ...prev,
-          messages: { ...prev.messages, [chatId]: prevMsgs },
-          chats: prevChat ? { ...prev.chats, [chatId]: prevChat } : prev.chats,
-        }));
-        throw new Error(friendlyWriteError(err, 'Unable to unsend message.'));
+        deleteErr = err;
+        const code =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code ?? '')
+            : '';
+        if (code === 'not-found') {
+          deleted = true;
+        }
       }
 
-      const chatUpdates: Record<string, unknown> = {};
-      if (prevChat?.lastMessageId === messageId) chatUpdates.lastMessage = 'Message unsent';
-      if (prevChat?.pinnedMessage?.messageId === messageId) chatUpdates.pinnedMessage = null;
-      if (Object.keys(chatUpdates).length > 0) {
-        void updateDoc(doc(firestore, 'chats', chatId), chatUpdates).catch(() => {});
+      if (deleted) {
+        await syncChatMetaAfterRemoval(chatId, new Set([messageId]));
+        return;
       }
+
+      // 2) Fallback: If Firestore rules disallow deleteDoc, mark as unsent for both sides
+      const fallbackMarked = await updateDoc(msgRef, {
+        text: 'Message unsent',
+        isUnsent: true,
+        unsentAt: serverTimestamp(),
+        reactions: {},
+      })
+        .then(() => true)
+        .catch(() =>
+          updateDoc(msgRef, {
+            text: 'Message unsent',
+            isUnsent: true,
+          })
+            .then(() => true)
+            .catch(() => false)
+        );
+
+      if (fallbackMarked) {
+        setDb((prev) => ({
+          ...prev,
+          messages: {
+            ...prev.messages,
+            [chatId]: prevMsgs.map((m) =>
+              m.id === messageId
+                ? { ...m, text: 'Message unsent', isUnsent: true, unsentAt: now, reactions: {} }
+                : m
+            ),
+          },
+        }));
+        await syncChatMetaAfterRemoval(chatId, new Set([messageId]), 'Message unsent');
+        return;
+      }
+
+      // 3) Both delete & update failed — rollback cleanly and show error
+      pendingMessagesRef.current[chatId] = prevPending;
+      olderMessagesRef.current[chatId] = prevOlder;
+      setDb((prev) => ({
+        ...prev,
+        messages: { ...prev.messages, [chatId]: prevMsgs },
+        chats: prevChat ? { ...prev.chats, [chatId]: prevChat } : prev.chats,
+      }));
+      throw new Error(friendlyWriteError(deleteErr, 'Unable to delete message for everyone.'));
     },
-    [db.chats, db.messages]
+    [syncChatMetaAfterRemoval]
   );
 
   const deleteMessageForMe = useCallback(
     async (chatId: string, messageId: string) => {
       if (!currentUid) return;
+      // 1) Immediately mark deleted in local message list & persist on user's OWN privacy doc
+      //    so Delete for Me ALWAYS works even on the other person's messages and across devices!
       setDb((prev) => ({
         ...prev,
         messages: {
@@ -2166,15 +2545,14 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
           ),
         },
       }));
-      try {
-        await updateDoc(doc(firestore, 'chats', chatId, 'messages', messageId), {
-          deletedFor: arrayUnion(currentUid),
-        });
-      } catch (err) {
-        throw new Error(friendlyWriteError(err, 'Unable to delete message.'));
-      }
+      await recordDeletedMessagesForMe(chatId, [messageId]);
+
+      // 2) Best-effort backward-compat deletedFor mark on the message doc (never blocks or rolls back)
+      void updateDoc(doc(firestore, 'chats', chatId, 'messages', messageId), {
+        deletedFor: arrayUnion(currentUid),
+      }).catch(() => {});
     },
-    [currentUid]
+    [currentUid, recordDeletedMessagesForMe]
   );
 
   const toggleReaction = useCallback(
@@ -2398,7 +2776,7 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
       const msgs = db.messages[chatId] ?? [];
       const latestMsgTs = msgs.reduce((max, m) => Math.max(max, m.createdAt || 0), 0);
       const chatLastTs = db.chats[chatId]?.lastMessageAt || 0;
-      const clearedAt = Math.max(latestMsgTs, chatLastTs) || Date.now() - 2000;
+      const clearedAt = Math.min(Math.max(latestMsgTs, chatLastTs) || Date.now() - 1000, Date.now());
 
       // Clear local pagination caches immediately so older messages don't reappear on scroll
       olderMessagesRef.current[chatId] = [];
@@ -2433,16 +2811,76 @@ export function OxmiProvider({ children }: { children: React.ReactNode }) {
     [currentUid, db.chats, db.messages, privacy, savePrivacy]
   );
 
-  const flushAfterViewMessages = useCallback(async (chatId: string, viewedIds: string[]) => {
-    if (viewedIds.length === 0) return;
-    try {
-      await Promise.all(
-        viewedIds.map((id) => deleteDoc(doc(firestore, 'chats', chatId, 'messages', id)))
+  const flushAfterViewMessages = useCallback(
+    async (chatId: string, viewedIds: string[]) => {
+      const uniqueIds = Array.from(new Set(viewedIds.filter(Boolean)));
+      if (uniqueIds.length === 0) return;
+
+      const removedSet = new Set<string>(uniqueIds);
+      const fallbackHideIds: string[] = [];
+
+      // Remove immediately from local caches so they disappear on next open/render
+      olderMessagesRef.current[chatId] = (olderMessagesRef.current[chatId] ?? []).filter(
+        (m) => !removedSet.has(m.id)
       );
-    } catch {
-      // Non-fatal
-    }
-  }, []);
+      pendingMessagesRef.current[chatId] = (pendingMessagesRef.current[chatId] ?? []).filter(
+        (m) => !removedSet.has(m.id)
+      );
+      setDb((prev) => ({
+        ...prev,
+        messages: {
+          ...prev.messages,
+          [chatId]: (prev.messages[chatId] ?? []).filter((m) => !removedSet.has(m.id)),
+        },
+      }));
+
+      // Attempt permanent deleteDoc in Firebase first
+      const results = await Promise.allSettled(
+        uniqueIds.map((id) => deleteDoc(doc(firestore, 'chats', chatId, 'messages', id)))
+      );
+
+      const fallbackUpdates: Promise<unknown>[] = [];
+      results.forEach((res, idx) => {
+        if (res.status === 'rejected') {
+          const id = uniqueIds[idx];
+          const err = res.reason;
+          const code =
+            typeof err === 'object' && err !== null && 'code' in err
+              ? String((err as { code?: unknown }).code ?? '')
+              : '';
+          if (code === 'permission-denied' && currentUid) {
+            fallbackHideIds.push(id);
+            const msgRef = doc(firestore, 'chats', chatId, 'messages', id);
+            // Signal to the sender's client to finish deleteDoc permanently from Firebase
+            fallbackUpdates.push(
+              updateDoc(msgRef, {
+                deletedFor: arrayUnion(currentUid),
+                readBy: arrayUnion(currentUid),
+                seenAt: serverTimestamp(),
+                isUnsent: true,
+                text: 'Message expired',
+                reactions: {},
+              }).catch(() =>
+                updateDoc(msgRef, {
+                  deletedFor: arrayUnion(currentUid),
+                  readBy: arrayUnion(currentUid),
+                }).catch(() => {})
+              )
+            );
+          }
+        }
+      });
+
+      if (fallbackUpdates.length > 0) {
+        await Promise.allSettled(fallbackUpdates);
+      }
+      if (fallbackHideIds.length > 0) {
+        void recordDeletedMessagesForMe(chatId, fallbackHideIds);
+      }
+      await syncChatMetaAfterRemoval(chatId, removedSet);
+    },
+    [currentUid, recordDeletedMessagesForMe, syncChatMetaAfterRemoval]
+  );
 
   // Notifications
   const visibleNotifications = useMemo(() => {

@@ -31,7 +31,7 @@ import {
   DISAPPEARING_MODES,
   type DisappearingMode,
 } from '../types/models';
-import { DateFormatter } from '../utils/helpers';
+import { DateFormatter, extractPeerUidFromChatId } from '../utils/helpers';
 import { EmptyState, OxmiAvatar, TypingIndicator } from '../components/Common';
 import { PasswordModal } from '../components/SecurityModal';
 
@@ -116,7 +116,10 @@ export function ChatsScreen({
     const q = query.trim().toLowerCase();
     return visibleConversations.filter((c) => {
       if (!q) return true;
-      const peerUid = c.participants.find((id) => id !== currentUid) ?? '';
+      const peerUid =
+        c.participants.find((id) => id !== currentUid) ||
+        extractPeerUidFromChatId(c.chatId, currentUid ?? '') ||
+        '';
       const peer = c.participantMeta[peerUid];
       const locked = isChatLocked(c.chatId);
       return (
@@ -128,7 +131,10 @@ export function ChatsScreen({
   }, [visibleConversations, query, currentUid, isChatLocked]);
 
   const handleRowClick = (chat: ChatConversation) => {
-    const peerUid = chat.participants.find((id) => id !== currentUid) ?? '';
+    const peerUid =
+      chat.participants.find((id) => id !== currentUid) ||
+      extractPeerUidFromChatId(chat.chatId, currentUid ?? '') ||
+      '';
     const peerName = chat.participantMeta[peerUid]?.fullName ?? 'OXMI User';
     if (isChatLocked(chat.chatId)) {
       setPwModal({ type: 'unlock_open', chatId: chat.chatId, peerUid, peerName });
@@ -197,7 +203,10 @@ export function ChatsScreen({
             />
           ) : (
             filtered.map((chat) => {
-              const peerUid = chat.participants.find((id) => id !== currentUid) ?? '';
+              const peerUid =
+                chat.participants.find((id) => id !== currentUid) ||
+                extractPeerUidFromChatId(chat.chatId, currentUid ?? '') ||
+                '';
               const peer = chat.participantMeta[peerUid] ?? {
                 uid: peerUid,
                 fullName: 'OXMI User',
@@ -810,20 +819,39 @@ function ChatRoom({
   useEffect(() => {
     if (unlocked) {
       void markChatRead(chatId).catch(() => {});
+      const safePeerUid = peerUid || extractPeerUidFromChatId(chatId, currentUid ?? '');
       messages.forEach((m) => {
-        if (m.disappearingMode === 'after_view' && m.senderId !== currentUid) {
+        if (m.disappearingMode !== 'after_view') return;
+        if (m.senderId !== currentUid) {
+          viewedAfterViewRef.current.add(m.id);
+        } else if (safePeerUid && m.readBy.includes(safePeerUid)) {
           viewedAfterViewRef.current.add(m.id);
         }
       });
     }
-  }, [chatId, unlocked, messages.length, unreadForMe, currentUid, markChatRead]);
+  }, [chatId, unlocked, messages, unreadForMe, currentUid, peerUid, markChatRead]);
 
   useEffect(() => {
-    const ids = viewedAfterViewRef.current;
+    const flushNow = () => {
+      const ids = viewedAfterViewRef.current;
+      if (ids.size === 0) return;
+      const toFlush = Array.from(ids);
+      ids.clear();
+      void flushAfterViewMessages(chatId, toFlush).catch(() => {});
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') flushNow();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', flushNow);
+    window.addEventListener('beforeunload', flushNow);
     return () => {
-      if (ids.size > 0) {
-        void flushAfterViewMessages(chatId, Array.from(ids)).catch(() => {});
-      }
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', flushNow);
+      window.removeEventListener('beforeunload', flushNow);
+      flushNow();
     };
   }, [chatId, flushAfterViewMessages]);
 
@@ -941,7 +969,8 @@ function ChatRoom({
         inputRef.current?.focus();
       });
       // Non-blocking optimistic send — user can immediately send the next message without waiting!
-      void sendMessage(chatId, peerUid, trimmed, targetReply).catch((err) => {
+      const safePeerUid = peerUid || extractPeerUidFromChatId(chatId, currentUid ?? '') || '';
+      void sendMessage(chatId, safePeerUid, trimmed, targetReply).catch((err) => {
         showToast(err instanceof Error ? err.message : 'Unable to send message', 'error');
       });
     }
@@ -1407,14 +1436,16 @@ function ChatRoom({
                     onClick={() => {
                       const targetId = activeMsgMenu.id;
                       setActiveMsgMenu(null);
-                      void unsendMessage(chatId, targetId).catch((err) =>
-                        showToast(err instanceof Error ? err.message : 'Unable to unsend message', 'error')
-                      );
+                      void unsendMessage(chatId, targetId)
+                        .then(() => showToast('Message deleted for both sides', 'success'))
+                        .catch((err) =>
+                          showToast(err instanceof Error ? err.message : 'Unable to unsend message', 'error')
+                        );
                     }}
                     className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#EF4444] hover:bg-slate-100 dark:hover:bg-[#1B253D]"
                   >
                     <Undo2 className="h-4 w-4" />
-                    <span>Unsend for Everyone</span>
+                    <span>Unsend / Delete for Everyone</span>
                   </button>
                 </>
               )}
@@ -1423,9 +1454,11 @@ function ChatRoom({
                 onClick={() => {
                   const targetId = activeMsgMenu.id;
                   setActiveMsgMenu(null);
-                  void deleteMessageForMe(chatId, targetId).catch((err) =>
-                    showToast(err instanceof Error ? err.message : 'Unable to delete message', 'error')
-                  );
+                  void deleteMessageForMe(chatId, targetId)
+                    .then(() => showToast('Message deleted for you', 'success'))
+                    .catch((err) =>
+                      showToast(err instanceof Error ? err.message : 'Unable to delete message', 'error')
+                    );
                 }}
                 className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#EF4444] hover:bg-slate-100 dark:hover:bg-[#1B253D]"
               >

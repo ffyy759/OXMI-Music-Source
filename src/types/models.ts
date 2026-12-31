@@ -45,6 +45,21 @@ export function expiresAtFromMode(mode: DisappearingMode, nowMs: number = Date.n
   }
 }
 
+export function getModeDurationMs(mode: DisappearingMode): number {
+  const hour = 60 * 60 * 1000;
+  const day = 24 * hour;
+  switch (mode) {
+    case '24h':
+      return day;
+    case '7d':
+      return 7 * day;
+    case 'after_view':
+    case '28d':
+    default:
+      return 28 * day;
+  }
+}
+
 export interface AppUser {
   uid: string;
   fullName: string;
@@ -130,6 +145,7 @@ export interface ChatPrivacySettings {
   hiddenUsers: Record<string, string>; // peerUid -> salt$hash
   blockedUsers: Record<string, boolean>; // peerUid -> true
   clearedChats?: Record<string, number>; // chatId -> clearedAtMs (per user, local view filter)
+  deletedMessages?: Record<string, string[]>; // chatId -> deleted messageIds (per user, persists across devices)
 }
 
 export type AppNotificationType = 'message' | 'follow';
