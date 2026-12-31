@@ -1,19 +1,25 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   EQUALIZER_PRESETS,
+  type AudioLabSettings,
   type AudioQuality,
   type DownloadQueueItem,
   type EqualizerPresetId,
   type EqualizerSettings,
+  type LyricsAlign,
+  type LyricsScale,
   type MusicListeningStats,
   type MusicSong,
+  type MusicStartupTab,
   type OfflinePlaylist,
   type OfflineSortOption,
+  type PlayerThemeStyle,
   type RepeatMode,
   type SavedSong,
   type SleepTimerMode,
   type StorageBreakdown,
 } from '../types/models';
+import { createReverbImpulse, triggerHaptic } from '../services/echoAudioLab';
 import { fetchLyrics, searchMusicSongs } from '../services/musicApi';
 import {
   buildRecommendationQueries,
@@ -77,6 +83,7 @@ const MUSIC_KEYS = {
   equalizer: 'oxmi_music_eq_v1',
   backupSnapshot: 'oxmi_music_backup_snap_v1',
   lastBackupAt: 'oxmi_music_last_backup_v1',
+  audioLab: 'oxmi_music_audiolab_v1',
 };
 
 export interface MusicSettings {
@@ -97,6 +104,16 @@ export interface MusicSettings {
   preservePitch: boolean;
   skipSilence: boolean;
   defaultOfflineSort: OfflineSortOption;
+  // Echo Music local utilities & appearance
+  quickSeekSeconds: number; // 5 | 10 | 15 | 30
+  pauseOnDeviceDisconnect: boolean;
+  keepScreenAwake: boolean;
+  hapticFeedback: boolean;
+  swipeGestures: boolean;
+  playerTheme: PlayerThemeStyle;
+  lyricsScale: LyricsScale;
+  lyricsAlign: LyricsAlign;
+  startupTab: MusicStartupTab;
 }
 
 const DEFAULT_SETTINGS: MusicSettings = {
@@ -116,6 +133,15 @@ const DEFAULT_SETTINGS: MusicSettings = {
   preservePitch: true,
   skipSilence: false,
   defaultOfflineSort: 'recent',
+  quickSeekSeconds: 10,
+  pauseOnDeviceDisconnect: true,
+  keepScreenAwake: false,
+  hapticFeedback: true,
+  swipeGestures: true,
+  playerTheme: 'default',
+  lyricsScale: 'normal',
+  lyricsAlign: 'center',
+  startupTab: 'discover',
 };
 
 const DEFAULT_EQ: EqualizerSettings = {
@@ -124,6 +150,18 @@ const DEFAULT_EQ: EqualizerSettings = {
   bands: [0, 0, 0, 0, 0],
   preampDb: 0,
   normalizeVolume: false,
+};
+
+const DEFAULT_AUDIO_LAB: AudioLabSettings = {
+  balance: 0,
+  mono: false,
+  reverbPreset: 'off',
+  reverbMix: 0.28,
+  spatial8D: false,
+  spatial8DSpeedSec: 8,
+  limiterEnabled: true,
+  fadeMs: 280,
+  sleepFadeOut: true,
 };
 
 const DEFAULT_STATS: MusicListeningStats = {
@@ -372,6 +410,14 @@ export interface MusicContextValue {
   setNormalizeVolume: (enabled: boolean) => void;
   setPlaybackSpeed: (speed: number) => void;
 
+  // Echo Audio Lab (Real Web Audio DSP) & Troubleshoot
+  audioLab: AudioLabSettings;
+  updateAudioLab: (partial: Partial<AudioLabSettings>) => void;
+  resetAudioLab: () => void;
+  resetAudioEngine: () => string;
+  clearTempPlaybackCache: () => number;
+  verifyOfflineIntegrity: () => Promise<{ healthy: number; repaired: number; totalBytes: number }>;
+
   // Storage Maintenance
   refreshStorageBreakdown: () => Promise<void>;
   clearAudioCache: () => Promise<void>;
@@ -445,9 +491,21 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const eqFiltersRef = useRef<BiquadFilterNode[]>([]);
   const preampGainRef = useRef<GainNode | null>(null);
+  const convolverRef = useRef<ConvolverNode | null>(null);
+  const dryGainRef = useRef<GainNode | null>(null);
+  const wetGainRef = useRef<GainNode | null>(null);
+  const pannerRef = useRef<StereoPannerNode | null>(null);
+  const monoGainRef = useRef<GainNode | null>(null);
+  const limiterRef = useRef<DynamicsCompressorNode | null>(null);
+  const fadeGainRef = useRef<GainNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const silenceSkipTickRef = useRef<number | null>(null);
   const silenceFramesRef = useRef(0);
+  const spatialTimerRef = useRef<number | null>(null);
+  const spatialPhaseRef = useRef(0);
+  const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
+  const sleepFadeIntervalRef = useRef<number | null>(null);
+  const lastAudioOutputCountRef = useRef<number | null>(null);
 
   const ytHostRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
@@ -520,6 +578,10 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     ...DEFAULT_EQ,
     ...readJson<Partial<EqualizerSettings>>(MUSIC_KEYS.equalizer, {}),
   }));
+  const [audioLab, setAudioLab] = useState<AudioLabSettings>(() => ({
+    ...DEFAULT_AUDIO_LAB,
+    ...readJson<Partial<AudioLabSettings>>(MUSIC_KEYS.audioLab, {}),
+  }));
   const [lyricsOffsets, setLyricsOffsets] = useState<Record<string, number>>(() =>
     readJson(MUSIC_KEYS.lyricsOffsets, {})
   );
@@ -544,6 +606,8 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   settingsRef.current = settings;
   const equalizerRef = useRef(equalizer);
   equalizerRef.current = equalizer;
+  const audioLabRef = useRef(audioLab);
+  audioLabRef.current = audioLab;
   const isOnlineRef = useRef(isOnline);
   isOnlineRef.current = isOnline;
   const dlQueueRef = useRef(downloadQueue);
@@ -736,6 +800,10 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   }, [equalizer]);
 
   useEffect(() => {
+    localStorage.setItem(MUSIC_KEYS.audioLab, JSON.stringify(audioLab));
+  }, [audioLab]);
+
+  useEffect(() => {
     localStorage.setItem(MUSIC_KEYS.lyricsOffsets, JSON.stringify(lyricsOffsets));
   }, [lyricsOffsets]);
 
@@ -810,6 +878,43 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const applyAudioLabNodes = useCallback((lab: AudioLabSettings) => {
+    const ctx = audioCtxRef.current;
+    const convolver = convolverRef.current;
+    const dryGain = dryGainRef.current;
+    const wetGain = wetGainRef.current;
+    const panner = pannerRef.current;
+    const monoGain = monoGainRef.current;
+    const limiter = limiterRef.current;
+
+    if (ctx && convolver && dryGain && wetGain) {
+      if (lab.reverbPreset === 'off' || lab.reverbMix <= 0.005) {
+        dryGain.gain.value = 1;
+        wetGain.gain.value = 0;
+      } else {
+        const mix = Math.max(0, Math.min(1, lab.reverbMix));
+        const datasetPreset = (convolver as ConvolverNode & { __oxmiPreset?: string }).__oxmiPreset;
+        if (datasetPreset !== lab.reverbPreset) {
+          convolver.buffer = createReverbImpulse(ctx, lab.reverbPreset);
+          (convolver as ConvolverNode & { __oxmiPreset?: string }).__oxmiPreset = lab.reverbPreset;
+        }
+        dryGain.gain.value = Math.cos(mix * Math.PI * 0.5);
+        wetGain.gain.value = Math.sin(mix * Math.PI * 0.5);
+      }
+    }
+    if (panner && !lab.spatial8D) {
+      panner.pan.value = Math.max(-1, Math.min(1, lab.balance));
+    }
+    if (monoGain) {
+      monoGain.channelCount = lab.mono ? 1 : 2;
+      monoGain.channelCountMode = lab.mono ? 'explicit' : 'max';
+    }
+    if (limiter) {
+      limiter.threshold.value = lab.limiterEnabled ? -6 : 0;
+      limiter.ratio.value = lab.limiterEnabled ? 12 : 1;
+    }
+  }, []);
+
   const ensureEqAudioGraph = useCallback(() => {
     const audio = eqAudioRef.current;
     if (!audio || audioCtxRef.current) return;
@@ -827,6 +932,34 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         f.gain.value = 0;
         return f;
       });
+
+      // Parallel Dry/Wet Stereo Reverb stage
+      const dryGain = ctx.createGain();
+      const wetGain = ctx.createGain();
+      const convolver = ctx.createConvolver();
+      dryGain.gain.value = 1;
+      wetGain.gain.value = 0;
+
+      // Stereo Balance + Spatial 8D Panner
+      const panner = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
+
+      // Mono Downmix node
+      const monoGain = ctx.createGain();
+
+      // Anti-Clip Dynamics Limiter
+      const limiter = typeof ctx.createDynamicsCompressor === 'function' ? ctx.createDynamicsCompressor() : null;
+      if (limiter) {
+        limiter.threshold.value = -6;
+        limiter.knee.value = 10;
+        limiter.ratio.value = 12;
+        limiter.attack.value = 0.005;
+        limiter.release.value = 0.16;
+      }
+
+      // Smooth Fade-In / Sleep Fade-Out gain
+      const fadeGain = ctx.createGain();
+      fadeGain.gain.value = 1;
+
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 256;
 
@@ -837,22 +970,121 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         node.connect(f);
         node = f;
       }
-      node.connect(analyser);
+
+      const mergeGain = ctx.createGain();
+      node.connect(dryGain);
+      dryGain.connect(mergeGain);
+      node.connect(convolver);
+      convolver.connect(wetGain);
+      wetGain.connect(mergeGain);
+
+      let post: AudioNode = mergeGain;
+      if (panner) {
+        post.connect(panner);
+        post = panner;
+      }
+      post.connect(monoGain);
+      post = monoGain;
+      if (limiter) {
+        post.connect(limiter);
+        post = limiter;
+      }
+      post.connect(fadeGain);
+      fadeGain.connect(analyser);
       analyser.connect(ctx.destination);
 
       audioCtxRef.current = ctx;
       eqFiltersRef.current = filters;
       preampGainRef.current = preamp;
+      convolverRef.current = convolver;
+      dryGainRef.current = dryGain;
+      wetGainRef.current = wetGain;
+      pannerRef.current = panner;
+      monoGainRef.current = monoGain;
+      limiterRef.current = limiter;
+      fadeGainRef.current = fadeGain;
       analyserRef.current = analyser;
       applyEqNodes(equalizerRef.current);
+      applyAudioLabNodes(audioLabRef.current);
     } catch {
       // gracefully ignore Web Audio init issues
     }
-  }, [applyEqNodes]);
+  }, [applyEqNodes, applyAudioLabNodes]);
 
   useEffect(() => {
     applyEqNodes(equalizer);
   }, [equalizer, applyEqNodes]);
+
+  useEffect(() => {
+    applyAudioLabNodes(audioLab);
+  }, [audioLab, applyAudioLabNodes]);
+
+  // Real 8D Spatial Audio LFO panner sweep (only runs while playing + enabled)
+  useEffect(() => {
+    if (spatialTimerRef.current) {
+      window.clearInterval(spatialTimerRef.current);
+      spatialTimerRef.current = null;
+    }
+    if (!audioLab.spatial8D || !isPlaying) {
+      if (pannerRef.current && !audioLab.spatial8D) {
+        pannerRef.current.pan.value = Math.max(-1, Math.min(1, audioLab.balance));
+      }
+      return;
+    }
+    const tickMs = 50;
+    spatialTimerRef.current = window.setInterval(() => {
+      const panner = pannerRef.current;
+      if (!panner) return;
+      const periodSec = Math.max(2, Math.min(16, audioLabRef.current.spatial8DSpeedSec || 8));
+      spatialPhaseRef.current += ((2 * Math.PI) / periodSec) * (tickMs / 1000);
+      const base = Math.max(-0.35, Math.min(0.35, audioLabRef.current.balance));
+      panner.pan.value = Math.max(-1, Math.min(1, base + Math.sin(spatialPhaseRef.current) * 0.85));
+    }, tickMs);
+    return () => {
+      if (spatialTimerRef.current) {
+        window.clearInterval(spatialTimerRef.current);
+        spatialTimerRef.current = null;
+      }
+    };
+  }, [audioLab.spatial8D, audioLab.spatial8DSpeedSec, audioLab.balance, isPlaying]);
+
+  // Real Screen Wake Lock while playing (Echo Music "Keep Screen Awake")
+  useEffect(() => {
+    const releaseLock = () => {
+      if (wakeLockRef.current) {
+        void wakeLockRef.current.release().catch(() => {});
+        wakeLockRef.current = null;
+      }
+    };
+    const requestLock = async () => {
+      if (!settings.keepScreenAwake || !isPlaying) {
+        releaseLock();
+        return;
+      }
+      try {
+        const wl = (navigator as Navigator & {
+          wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+        }).wakeLock;
+        if (!wl) return;
+        if (!wakeLockRef.current) {
+          wakeLockRef.current = await wl.request('screen');
+        }
+      } catch {
+        // ignore unsupported or blocked wake lock
+      }
+    };
+    void requestLock();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void requestLock();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      releaseLock();
+    };
+  }, [settings.keepScreenAwake, isPlaying]);
 
   // Apply playback speed + preserve pitch across active HTML5 audio & YouTube
   useEffect(() => {
@@ -1973,16 +2205,46 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     };
   }, [playHtmlAudio, revokeObjectUrl]);
 
-  // Sleep timer
+  // Sleep timer with optional gentle 10-second Fade-Out (Echo Music Sleep Fade-Out)
   useEffect(() => {
     if (sleepTimerRef.current) {
       window.clearTimeout(sleepTimerRef.current);
       sleepTimerRef.current = null;
     }
+    if (sleepFadeIntervalRef.current) {
+      window.clearInterval(sleepFadeIntervalRef.current);
+      sleepFadeIntervalRef.current = null;
+    }
     if (sleepMode === 'minutes' && sleepEndsAt) {
       const remaining = Math.max(0, sleepEndsAt - Date.now());
+      const restoreVol = () => {
+        if (fadeGainRef.current && audioCtxRef.current) {
+          fadeGainRef.current.gain.setValueAtTime(1, audioCtxRef.current.currentTime);
+        }
+        if (plainAudioRef.current) plainAudioRef.current.volume = 1;
+        if (eqAudioRef.current) eqAudioRef.current.volume = 1;
+      };
+      if (audioLab.sleepFadeOut && remaining > 2000) {
+        const fadeWindowMs = Math.min(10000, remaining);
+        sleepFadeIntervalRef.current = window.setInterval(() => {
+          const left = sleepEndsAt - Date.now();
+          if (left <= fadeWindowMs && left > 0) {
+            const ratio = Math.max(0.05, left / fadeWindowMs);
+            if (fadeGainRef.current && audioCtxRef.current) {
+              fadeGainRef.current.gain.setTargetAtTime(ratio, audioCtxRef.current.currentTime, 0.08);
+            } else if (plainAudioRef.current) {
+              plainAudioRef.current.volume = ratio;
+            }
+          }
+        }, 250);
+      }
       sleepTimerRef.current = window.setTimeout(() => {
+        if (sleepFadeIntervalRef.current) {
+          window.clearInterval(sleepFadeIntervalRef.current);
+          sleepFadeIntervalRef.current = null;
+        }
         pauseAllEngines();
+        restoreVol();
         setSleepMode('off');
         setSleepEndsAt(null);
       }, remaining);
@@ -1992,8 +2254,41 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         window.clearTimeout(sleepTimerRef.current);
         sleepTimerRef.current = null;
       }
+      if (sleepFadeIntervalRef.current) {
+        window.clearInterval(sleepFadeIntervalRef.current);
+        sleepFadeIntervalRef.current = null;
+      }
     };
-  }, [sleepMode, sleepEndsAt, pauseAllEngines]);
+  }, [sleepMode, sleepEndsAt, pauseAllEngines, audioLab.sleepFadeOut]);
+
+  // Real Headphone / Audio Output Disconnect Auto-Pause (Echo Music utility)
+  useEffect(() => {
+    const md = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
+    if (!md || typeof md.enumerateDevices !== 'function' || typeof md.addEventListener !== 'function') {
+      return;
+    }
+    const checkDevices = async (isChangeEvent: boolean) => {
+      try {
+        const devices = await md.enumerateDevices();
+        const outCount = devices.filter((d) => d.kind === 'audiooutput').length;
+        const prev = lastAudioOutputCountRef.current;
+        lastAudioOutputCountRef.current = outCount;
+        if (isChangeEvent && prev !== null && outCount < prev && settingsRef.current.pauseOnDeviceDisconnect) {
+          if (shouldPlayRef.current) {
+            pauseAllEngines();
+          }
+        }
+      } catch {
+        // ignore permission/browser errors
+      }
+    };
+    void checkDevices(false);
+    const onChange = () => void checkDevices(true);
+    md.addEventListener('devicechange', onChange);
+    return () => {
+      md.removeEventListener('devicechange', onChange);
+    };
+  }, [pauseAllEngines]);
 
   // Real Offline Download Worker (JioSaavn full AAC/MP4 -> Audius -> Proxy -> optional 30s preview)
   // NEVER saves fake metadata_only entries as completed downloads!
@@ -2273,7 +2568,27 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
 
   const togglePlay = useCallback(() => {
     if (!currentSong) return;
+    triggerHaptic(10, settingsRef.current.hapticFeedback);
     if (isPlaying) {
+      const fadeMs = audioLabRef.current.fadeMs;
+      if (usingEqAudioRef.current && fadeGainRef.current && audioCtxRef.current && fadeMs >= 60) {
+        const ctx = audioCtxRef.current;
+        const now = ctx.currentTime;
+        const dur = Math.min(1.5, fadeMs / 1000);
+        fadeGainRef.current.gain.cancelScheduledValues(now);
+        fadeGainRef.current.gain.setValueAtTime(fadeGainRef.current.gain.value, now);
+        fadeGainRef.current.gain.linearRampToValueAtTime(0.001, now + dur);
+        shouldPlayRef.current = false;
+        window.setTimeout(() => {
+          if (!shouldPlayRef.current) {
+            pauseAllEngines();
+            if (fadeGainRef.current && audioCtxRef.current) {
+              fadeGainRef.current.gain.setValueAtTime(1, audioCtxRef.current.currentTime);
+            }
+          }
+        }, Math.round(dur * 1000));
+        return;
+      }
       pauseAllEngines();
     } else if (
       playbackSourceRef.current === 'youtube' &&
@@ -2298,6 +2613,14 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           void audioCtxRef.current.resume().catch(() => {
             eqBrokenRef.current = true;
           });
+        }
+        const fadeMs = audioLabRef.current.fadeMs;
+        if (usingEqAudioRef.current && fadeGainRef.current && audioCtxRef.current && fadeMs >= 60) {
+          const ctx = audioCtxRef.current;
+          const now = ctx.currentTime;
+          fadeGainRef.current.gain.cancelScheduledValues(now);
+          fadeGainRef.current.gain.setValueAtTime(0.001, now);
+          fadeGainRef.current.gain.linearRampToValueAtTime(1, now + Math.min(1.5, fadeMs / 1000));
         }
         audio
           .play()
@@ -2981,6 +3304,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       exportedAt: Date.now(),
       settings,
       equalizer,
+      audioLab,
       likedSongs,
       recentSongs,
       playlists,
@@ -2994,7 +3318,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         isCustom: Boolean(l.isCustom),
       })),
     };
-  }, [settings, equalizer, likedSongs, recentSongs, playlists, savedSongs, stats, lyricsOffsets]);
+  }, [settings, equalizer, audioLab, likedSongs, recentSongs, playlists, savedSongs, stats, lyricsOffsets]);
 
   const exportBackupJson = useCallback(async (): Promise<string> => {
     const payload = await buildBackupObject();
@@ -3023,6 +3347,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         setRecentSongs(nextRecents);
         if (parsed.settings) setSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
         if (parsed.equalizer) setEqualizer({ ...DEFAULT_EQ, ...parsed.equalizer });
+        if (parsed.audioLab) setAudioLab({ ...DEFAULT_AUDIO_LAB, ...parsed.audioLab });
         if (parsed.stats) setStats(parsed.stats);
         if (parsed.lyricsOffsets) setLyricsOffsets(parsed.lyricsOffsets);
       } else {
@@ -3104,6 +3429,85 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
     setSleepMode('minutes');
     setSleepEndsAt(safeTs);
   }, []);
+
+  const updateAudioLab = useCallback((partial: Partial<AudioLabSettings>) => {
+    setAudioLab((prev) => ({ ...prev, ...partial }));
+  }, []);
+
+  const resetAudioLab = useCallback(() => {
+    setAudioLab(DEFAULT_AUDIO_LAB);
+  }, []);
+
+  const resetAudioEngine = useCallback((): string => {
+    eqBrokenRef.current = false;
+    setError(null);
+    if (audioCtxRef.current) {
+      if (audioCtxRef.current.state === 'suspended') {
+        void audioCtxRef.current.resume().catch(() => {});
+      }
+      applyEqNodes(equalizerRef.current);
+      applyAudioLabNodes(audioLabRef.current);
+      if (fadeGainRef.current) {
+        fadeGainRef.current.gain.setValueAtTime(1, audioCtxRef.current.currentTime);
+      }
+      return 'Audio engine & DSP pipeline reset.';
+    }
+    ensureEqAudioGraph();
+    return 'Audio engine re-initialized.';
+  }, [applyEqNodes, applyAudioLabNodes, ensureEqAudioGraph]);
+
+  const clearTempPlaybackCache = useCallback((): number => {
+    let removed = 0;
+    const keys = [
+      'oxmi_full_track_cache_v5',
+      'oxmi_full_track_cache_v4',
+      'oxmi_full_track_cache_v3',
+      'oxmi_full_track_cache_v2',
+      'oxmi_full_track_cache_v1',
+    ];
+    for (const k of keys) {
+      if (localStorage.getItem(k) !== null) {
+        localStorage.removeItem(k);
+        removed += 1;
+      }
+    }
+    setError(null);
+    return removed;
+  }, []);
+
+  const verifyOfflineIntegrity = useCallback(async (): Promise<{
+    healthy: number;
+    repaired: number;
+    totalBytes: number;
+  }> => {
+    const metaList = await getAllAudioMeta();
+    const realMap = new Map(
+      metaList.filter((m) => m.category === 'download' && m.sizeBytes > 5_000).map((m) => [m.id, m])
+    );
+    let healthy = 0;
+    let repaired = 0;
+    let totalBytes = 0;
+    setSavedSongs((prev) => {
+      const next: SavedSong[] = [];
+      for (const item of prev) {
+        const real = realMap.get(item.song.id);
+        if (!real) {
+          repaired += 1;
+          continue;
+        }
+        healthy += 1;
+        totalBytes += Math.max(item.fileSizeBytes || 0, real.sizeBytes);
+        next.push({
+          ...item,
+          hasAudioBlob: true,
+          fileSizeBytes: Math.max(item.fileSizeBytes || 0, real.sizeBytes),
+        });
+      }
+      return repaired > 0 ? next : prev;
+    });
+    await refreshStorageBreakdown();
+    return { healthy, repaired, totalBytes };
+  }, [refreshStorageBreakdown]);
 
   const updateSettings = useCallback((partial: Partial<MusicSettings>) => {
     setSettings((prev) => {
@@ -3209,6 +3613,12 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         setEqualizerPreamp,
         setNormalizeVolume,
         setPlaybackSpeed,
+        audioLab,
+        updateAudioLab,
+        resetAudioLab,
+        resetAudioEngine,
+        clearTempPlaybackCache,
+        verifyOfflineIntegrity,
         refreshStorageBreakdown,
         clearAudioCache,
         clearArtworkCache,

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertCircle,
   ArrowLeft,
   ArrowUpDown,
@@ -33,6 +34,7 @@ import {
   RotateCcw,
   Search,
   Settings,
+  Share2,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -76,6 +78,7 @@ import {
 } from '../components/MusicOfflineModals';
 import { MusicSettingsView } from '../components/MusicSettingsView';
 import { PlaylistSongPickerSheet } from '../components/PlaylistSongPickerSheet';
+import { AudioLabSheet, ShareCardSheet } from '../components/EchoAudioLabSheet';
 
 type MusicTab = 'discover' | 'downloads' | 'local' | 'playlists' | 'liked' | 'stats';
 
@@ -245,7 +248,9 @@ export function MusicScreen() {
   } = useMusic();
   const { showToast } = useOxmi();
 
-  const [tab, setTab] = useState<MusicTab>(() => (effectiveOffline ? 'downloads' : 'discover'));
+  const [tab, setTab] = useState<MusicTab>(() =>
+    effectiveOffline ? 'downloads' : settings.startupTab || 'discover'
+  );
   const [query, setQuery] = useState('');
   const [submittedQuery, setSubmittedQuery] = useState('');
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -2444,24 +2449,56 @@ export function MusicMiniPlayer() {
     isBuffering,
     positionSec,
     durationSec,
+    settings,
     togglePlay,
     next,
+    previous,
     stopAndClear,
     setPlayerOpen,
   } = useMusic();
 
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
   if (!currentSong) return null;
   const pct = durationSec > 0 ? Math.min(100, (positionSec / durationSec) * 100) : 0;
+  const themeClass =
+    settings.playerTheme === 'oled'
+      ? 'dark oxmi-oled-surface border-white/10'
+      : settings.playerTheme === 'cyberpunk'
+        ? 'dark oxmi-cyber-surface border-[#00F0FF]/30'
+        : settings.playerTheme === 'glass'
+          ? 'dark oxmi-glass-surface border-white/15'
+          : 'border-slate-200 bg-white/95 dark:border-[#24304A] dark:bg-[#111827]/95';
 
   return (
-    <div className="border-t border-slate-200 bg-white/95 backdrop-blur-md dark:border-[#24304A] dark:bg-[#111827]/95">
-      <div className="h-0.5 w-full bg-slate-200 dark:bg-[#24304A]">
+    <div
+      className={`relative overflow-hidden border-t backdrop-blur-md ${themeClass}`}
+      onTouchStart={(e) => {
+        if (!settings.swipeGestures) return;
+        const t = e.touches[0];
+        if (t) touchStartRef.current = { x: t.clientX, y: t.clientY };
+      }}
+      onTouchEnd={(e) => {
+        if (!settings.swipeGestures || !touchStartRef.current) return;
+        const t = e.changedTouches[0];
+        const start = touchStartRef.current;
+        touchStartRef.current = null;
+        if (!t) return;
+        const dx = t.clientX - start.x;
+        const dy = t.clientY - start.y;
+        if (Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          if (dx < 0) next();
+          else previous();
+        }
+      }}
+    >
+      <div className="relative z-10 h-0.5 w-full bg-slate-200 dark:bg-white/15">
         <div
           className="h-full oxmi-brand-gradient transition-[width] duration-150"
           style={{ width: `${pct}%` }}
         />
       </div>
-      <div className="flex items-center gap-2.5 px-3 py-2">
+      <div className="relative z-10 flex items-center gap-2.5 px-3 py-2">
         <button
           type="button"
           onClick={() => setPlayerOpen(true)}
@@ -2547,6 +2584,7 @@ export function FullPlayerModal() {
     error,
     playerOpen,
     equalizer,
+    audioLab,
     settings,
     setPlayerOpen,
     registerYtSlot,
@@ -2588,10 +2626,13 @@ export function FullPlayerModal() {
   });
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [eqOpen, setEqOpen] = useState(false);
+  const [audioLabOpen, setAudioLabOpen] = useState(false);
+  const [shareCardOpen, setShareCardOpen] = useState(false);
   const [lyricsEditorOpen, setLyricsEditorOpen] = useState(false);
   const [playlistPickOpen, setPlaylistPickOpen] = useState(false);
   const [lyricsRaw, setLyricsRaw] = useState<string | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
+  const artSwipeRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (sleepMode !== 'minutes' || !sleepEndsAt) return;
@@ -2633,6 +2674,8 @@ export function FullPlayerModal() {
       !lyricsFullscreen &&
       !showSleep &&
       !eqOpen &&
+      !audioLabOpen &&
+      !shareCardOpen &&
       !lyricsEditorOpen &&
       !playlistPickOpen &&
       playbackSource === 'youtube' &&
@@ -2653,6 +2696,8 @@ export function FullPlayerModal() {
     lyricsFullscreen,
     showSleep,
     eqOpen,
+    audioLabOpen,
+    shareCardOpen,
     lyricsEditorOpen,
     playlistPickOpen,
     playbackSource,
@@ -2721,14 +2766,58 @@ export function FullPlayerModal() {
             : `${Math.max(1, Math.ceil(sleepRemainingSec / 60))}m`
           : 'Timer';
 
+  const activeLyricQuote =
+    activeLineIdx >= 0 && lines[activeLineIdx]?.text ? lines[activeLineIdx].text : '';
+  const hasActiveAudioLab =
+    audioLab.spatial8D ||
+    audioLab.reverbPreset !== 'off' ||
+    audioLab.mono ||
+    Math.abs(audioLab.balance) > 0.02;
+  const quickSeekStep = Math.max(5, settings.quickSeekSeconds || 10);
+  const playerThemeClass =
+    settings.playerTheme === 'oled'
+      ? 'dark oxmi-oled-surface'
+      : settings.playerTheme === 'cyberpunk'
+        ? 'dark oxmi-cyber-surface'
+        : settings.playerTheme === 'glass'
+          ? 'dark oxmi-glass-surface'
+          : 'bg-[#F8FAFC] dark:bg-[#070A14]';
+  const headerThemeClass =
+    settings.playerTheme === 'oled'
+      ? 'border-white/10 bg-black/85'
+      : settings.playerTheme === 'cyberpunk'
+        ? 'border-[#00F0FF]/25 bg-[#07051A]/85'
+        : settings.playerTheme === 'glass'
+          ? 'border-white/15 bg-black/45'
+          : 'border-slate-200/80 bg-white/90 dark:border-[#24304A]/80 dark:bg-[#070A14]/90';
+
+  const handleArtTouchStart = (e: React.TouchEvent) => {
+    if (!settings.swipeGestures) return;
+    const t = e.touches[0];
+    if (t) artSwipeRef.current = { x: t.clientX, y: t.clientY };
+  };
+  const handleArtTouchEnd = (e: React.TouchEvent) => {
+    if (!settings.swipeGestures || !artSwipeRef.current) return;
+    const t = e.changedTouches[0];
+    const start = artSwipeRef.current;
+    artSwipeRef.current = null;
+    if (!t) return;
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) > 58 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) next();
+      else previous();
+    }
+  };
+
   return (
     <div
       ref={modalScrollRef}
-      className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#F8FAFC] dark:bg-[#070A14]"
+      className={`fixed inset-0 z-50 flex flex-col overflow-y-auto ${playerThemeClass}`}
     >
       <header
         ref={modalHeaderRef}
-        className="pt-safe sticky top-0 z-10 flex items-center justify-between border-b border-slate-200/80 bg-white/90 px-3 py-2.5 backdrop-blur-md dark:border-[#24304A]/80 dark:bg-[#070A14]/90"
+        className={`pt-safe sticky top-0 z-10 flex items-center justify-between border-b px-3 py-2.5 backdrop-blur-md ${headerThemeClass}`}
       >
         <button
           type="button"
@@ -2747,6 +2836,7 @@ export function FullPlayerModal() {
             {sourceBadge}
             {settings.playbackSpeed !== 1 ? ` · ${settings.playbackSpeed}x` : ''}
             {equalizer.enabled ? ' · EQ' : ''}
+            {audioLab.spatial8D ? ' · 8D' : audioLab.reverbPreset !== 'off' ? ' · REV' : ''}
           </span>
         </div>
 
@@ -2780,11 +2870,13 @@ export function FullPlayerModal() {
         </div>
       </header>
 
-      <div className="pb-safe mx-auto flex w-full max-w-md flex-1 flex-col items-center px-5 py-5 pb-12">
+      <div className="pb-safe relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col items-center px-5 py-5 pb-12">
         {!showLyrics ? (
           playbackSource === 'youtube' ? (
             <div
               ref={ytContainerRef}
+              onTouchStart={handleArtTouchStart}
+              onTouchEnd={handleArtTouchEnd}
               className="relative aspect-video w-full overflow-hidden rounded-3xl border border-slate-200 bg-black shadow-2xl dark:border-[#24304A]"
             >
               {currentSong.thumbnailUrl ? (
@@ -2804,7 +2896,11 @@ export function FullPlayerModal() {
               </div>
             </div>
           ) : (
-            <div className="aspect-square max-h-[340px] w-full overflow-hidden rounded-3xl border border-slate-200 bg-slate-200 shadow-2xl dark:border-[#24304A] dark:bg-[#1B253D]">
+            <div
+              onTouchStart={handleArtTouchStart}
+              onTouchEnd={handleArtTouchEnd}
+              className="aspect-square max-h-[340px] w-full overflow-hidden rounded-3xl border border-slate-200 bg-slate-200 shadow-2xl dark:border-[#24304A] dark:bg-[#1B253D]"
+            >
               <OfflineArtwork
                 songId={currentSong.id}
                 src={currentSong.thumbnailUrl}
@@ -2829,6 +2925,8 @@ export function FullPlayerModal() {
               isPlaying={isPlaying}
               positionSec={Math.max(0, positionSec + offsetMs / 1000)}
               durationSec={durationSec}
+              fontScale={settings.lyricsScale}
+              textAlign={settings.lyricsAlign}
               onSeek={seek}
               onToggleFullscreen={() => setLyricsFullscreen(true)}
               onRetry={() => loadLyrics(currentSong, true)}
@@ -2904,8 +3002,24 @@ export function FullPlayerModal() {
               borderRadius: '9999px',
             }}
           />
-          <div className="mt-1.5 flex justify-between tabular-nums text-xs text-slate-500 dark:text-[#94A3B8]">
+          <div className="mt-1.5 flex items-center justify-between tabular-nums text-xs text-slate-500 dark:text-[#94A3B8]">
             <span>{DateFormatter.formatSeconds(positionSec)}</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => seek(Math.max(0, positionSec - quickSeekStep))}
+                className="rounded-lg bg-slate-200/75 px-2 py-0.5 text-[10.5px] font-bold text-slate-700 active:scale-95 dark:bg-white/10 dark:text-[#CBD5E1]"
+              >
+                -{quickSeekStep}s
+              </button>
+              <button
+                type="button"
+                onClick={() => seek(Math.min(durationSec || positionSec + quickSeekStep, positionSec + quickSeekStep))}
+                className="rounded-lg bg-slate-200/75 px-2 py-0.5 text-[10.5px] font-bold text-slate-700 active:scale-95 dark:bg-white/10 dark:text-[#CBD5E1]"
+              >
+                +{quickSeekStep}s
+              </button>
+            </div>
             <span>{DateFormatter.formatSeconds(durationSec)}</span>
           </div>
         </div>
@@ -3033,7 +3147,7 @@ export function FullPlayerModal() {
             className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#CBD5E1]"
           >
             <ListPlus className="h-3.5 w-3.5 text-[#7C3AED]" />
-            Add to Playlist
+            Playlist
           </button>
           <button
             type="button"
@@ -3048,8 +3162,28 @@ export function FullPlayerModal() {
           </button>
           <button
             type="button"
+            onClick={() => setAudioLabOpen(true)}
+            className={`inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl border px-2.5 text-xs font-bold transition ${
+              hasActiveAudioLab
+                ? 'border-[#38BDF8]/50 bg-[#38BDF8]/15 text-[#0284C7] dark:text-[#7DD3FC]'
+                : 'border-slate-200 bg-white text-slate-700 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#CBD5E1]'
+            }`}
+          >
+            <Activity className="h-3.5 w-3.5" />
+            Lab
+          </button>
+          <button
+            type="button"
+            onClick={() => setShareCardOpen(true)}
+            aria-label="Share card PNG"
+            className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#CBD5E1]"
+          >
+            <Share2 className="h-3.5 w-3.5 text-[#22C55E]" />
+          </button>
+          <button
+            type="button"
             onClick={() => setEqOpen(true)}
-            className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#CBD5E1]"
+            className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#CBD5E1]"
           >
             <Gauge className="h-3.5 w-3.5 text-[#22C55E]" />
             {settings.playbackSpeed}x
@@ -3312,6 +3446,13 @@ export function FullPlayerModal() {
       </AndroidSheet>
 
       <EqualizerSpeedSheet open={eqOpen} onClose={() => setEqOpen(false)} />
+      <AudioLabSheet open={audioLabOpen} onClose={() => setAudioLabOpen(false)} />
+      <ShareCardSheet
+        song={currentSong}
+        lyricQuote={activeLyricQuote}
+        open={shareCardOpen}
+        onClose={() => setShareCardOpen(false)}
+      />
       <PlaylistPickerSheet song={playlistPickOpen ? currentSong : null} onClose={() => setPlaylistPickOpen(false)} />
       <LyricsEditorSheet
         song={currentSong}
@@ -3332,6 +3473,8 @@ export function FullPlayerModal() {
           positionSec={Math.max(0, positionSec + offsetMs / 1000)}
           durationSec={durationSec}
           fullscreen
+          fontScale={settings.lyricsScale}
+          textAlign={settings.lyricsAlign}
           onSeek={seek}
           onTogglePlay={togglePlay}
           onPrev={previous}

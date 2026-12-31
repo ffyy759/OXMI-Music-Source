@@ -1,5 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   ArrowLeft,
   BarChart3,
   CloudOff,
@@ -8,31 +9,48 @@ import {
   FileUp,
   FolderOpen,
   Gauge,
+  Hand,
   HardDrive,
+  Headphones,
   Heart,
   History,
   Image as ImageIcon,
   ListMusic,
   Mic2,
   Moon,
+  Palette,
   RefreshCw,
+  Search,
+  ShieldCheck,
   Sliders,
+  Smartphone,
   Sparkles,
+  Sun,
   Trash2,
+  Type,
   Video,
   Wifi,
+  Wrench,
+  X,
 } from 'lucide-react';
 import {
   ARTWORK_CACHE_LIMITS_MB,
+  REVERB_PRESETS,
   SONG_CACHE_LIMITS_MB,
   type AudioQuality,
+  type LyricsAlign,
+  type LyricsScale,
+  type MusicStartupTab,
   type OfflineSortOption,
+  type PlayerThemeStyle,
 } from '../types/models';
 import { useMusic } from '../context/MusicContext';
 import { useOxmi } from '../context/OxmiContext';
 import { formatBytes } from '../services/offlineStore';
 import { getTasteSummary, TASTE_PROFILE_STORAGE_KEY } from '../services/recommendationEngine';
+import { estimateBrowserStorageQuota } from '../services/echoAudioLab';
 import { ConfirmSheet, EqualizerSpeedSheet } from './MusicOfflineModals';
+import { AudioLabSheet } from './EchoAudioLabSheet';
 
 function limitLabel(mb: number): string {
   if (mb <= 0) return 'Unlimited';
@@ -74,16 +92,60 @@ export function MusicSettingsView({
     tasteProfile,
     exportTasteProfileJson,
     resetTasteProfile,
+    audioLab,
+    updateAudioLab,
+    resetAudioEngine,
+    clearTempPlaybackCache,
+    verifyOfflineIntegrity,
   } = useMusic();
   const { showToast } = useOxmi();
 
   const [eqOpen, setEqOpen] = useState(false);
+  const [audioLabOpen, setAudioLabOpen] = useState(false);
+  const [settingsQuery, setSettingsQuery] = useState('');
+  const [storageQuota, setStorageQuota] = useState<{ usageBytes: number; quotaBytes: number } | null>(null);
+  const [checkingIntegrity, setCheckingIntegrity] = useState(false);
   const [confirmAction, setConfirmAction] = useState<
     null | 'downloads' | 'cache' | 'artwork' | 'lyrics' | 'local' | 'stats' | 'taste'
   >(null);
   const [restoreMode, setRestoreMode] = useState<'merge' | 'replace'>('merge');
   const importRef = useRef<HTMLInputElement | null>(null);
   const tasteSummary = getTasteSummary(tasteProfile);
+
+  useEffect(() => {
+    let active = true;
+    void estimateBrowserStorageQuota().then((q) => {
+      if (active) setStorageQuota(q);
+    });
+    return () => {
+      active = false;
+    };
+  }, [
+    storageBreakdown.downloadsBytes,
+    storageBreakdown.cacheBytes,
+    storageBreakdown.localBytes,
+    storageBreakdown.artworkBytes,
+    storageBreakdown.lyricsBytes,
+  ]);
+
+  const normQuery = settingsQuery.trim().toLowerCase();
+  const matchesSection = (...keywords: string[]) => {
+    if (!normQuery) return true;
+    return keywords.some((k) => k.toLowerCase().includes(normQuery));
+  };
+
+  const audioLabSummary = useMemo(() => {
+    const parts: string[] = [];
+    if (audioLab.reverbPreset !== 'off') parts.push(`Reverb: ${REVERB_PRESETS[audioLab.reverbPreset].label}`);
+    if (audioLab.spatial8D) parts.push('8D');
+    if (audioLab.mono) parts.push('Mono');
+    if (Math.abs(audioLab.balance) > 0.02) {
+      parts.push(audioLab.balance < 0 ? `L ${Math.round(Math.abs(audioLab.balance) * 100)}%` : `R ${Math.round(audioLab.balance * 100)}%`);
+    }
+    if (audioLab.limiterEnabled) parts.push('Limiter');
+    if (audioLab.fadeMs > 0) parts.push(`${audioLab.fadeMs}ms fade`);
+    return parts.length > 0 ? parts.join(' · ') : 'Balance, Reverb, 8D Spatial, Mono & Limiter';
+  }, [audioLab]);
 
   const totalUsed =
     storageBreakdown.downloadsBytes +
@@ -162,7 +224,30 @@ export function MusicSettingsView({
       </header>
 
       <div className="mx-auto w-full max-w-xl space-y-5 px-4 py-4 pb-32">
+        {/* Live Settings Search */}
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={settingsQuery}
+            onChange={(e) => setSettingsQuery(e.target.value)}
+            placeholder="Search settings (reverb, 8D, wake lock, theme, backup)…"
+            className="min-h-[44px] w-full rounded-2xl border border-slate-200 bg-white pl-10 pr-9 text-sm font-medium text-slate-900 shadow-xs outline-none transition focus:border-[#7C3AED] dark:border-[#24304A] dark:bg-[#111827] dark:text-[#F8FAFC]"
+          />
+          {settingsQuery && (
+            <button
+              type="button"
+              onClick={() => setSettingsQuery('')}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1B253D]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
         {/* 1. STORAGE OVERVIEW CARD (Meld StorageSettingsScreen) */}
+        {matchesSection('storage', 'usage', 'offline storage', 'clean', 'downloads', 'cache', 'local', 'artwork', 'lyrics') && (
         <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#24304A] dark:bg-[#111827]">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -236,8 +321,10 @@ export function MusicSettingsView({
             <LegendItem color="bg-[#38BDF8]" label={`Lyrics (${storageBreakdown.lyricsCount})`} value={formatBytes(storageBreakdown.lyricsBytes)} />
           </div>
         </section>
+        )}
 
         {/* 2. OFFLINE & DOWNLOADS */}
+        {matchesSection('offline', 'download', 'wifi', 'liked', 'auto-cache', 'queue', 'mobile data') && (
         <SettingsGroup title="Offline & Downloads">
           <ToggleRow
             icon={<CloudOff className="h-5 w-5 text-[#7C3AED]" />}
@@ -274,8 +361,10 @@ export function MusicSettingsView({
             onClick={onOpenDownloads}
           />
         </SettingsGroup>
+        )}
 
         {/* 3. CACHE LIMITS (Meld SongCacheLimitsMb) */}
+        {matchesSection('cache', 'limit', 'cleanup', 'song cache', 'artwork cache', 'lru', 'clear', 'lyrics cache', 'downloads') && (
         <SettingsGroup title="Cache Limits & Cleanup">
           <div className="space-y-2 p-4">
             <div className="flex items-center justify-between">
@@ -361,8 +450,10 @@ export function MusicSettingsView({
             onClick={() => setConfirmAction('downloads')}
           />
         </SettingsGroup>
+        )}
 
         {/* 4. LOCAL DEVICE FILES */}
+        {matchesSection('local', 'files', 'video', 'mp4', 'import', 'sort', 'device storage') && (
         <SettingsGroup title="Local Files">
           <ToggleRow
             icon={<Video className="h-5 w-5 text-[#7C3AED]" />}
@@ -409,8 +500,10 @@ export function MusicSettingsView({
             onClick={() => setConfirmAction('local')}
           />
         </SettingsGroup>
+        )}
 
         {/* 5. PLAYBACK, EQUALIZER & LYRICS */}
+        {matchesSection('playback', 'audio', 'equalizer', 'eq', 'tempo', 'speed', 'skip silence', 'quality', 'radio', 'lyrics', 'sleep timer') && (
         <SettingsGroup title="Playback & Audio">
           <NavRow
             icon={<Sliders className="h-5 w-5 text-[#7C3AED]" />}
@@ -479,8 +572,193 @@ export function MusicSettingsView({
             </select>
           </div>
         </SettingsGroup>
+        )}
+
+        {/* 5b. AUDIO LAB & SIGNAL PATH (Echo Music offline DSP) */}
+        {matchesSection('audio lab', 'signal path', 'reverb', '8d', 'spatial', 'balance', 'mono', 'limiter', 'fade', 'dsp', 'crossmix', 'echo') && (
+        <SettingsGroup title="Audio Lab & Signal Path">
+          <NavRow
+            icon={<Activity className="h-5 w-5 text-[#38BDF8]" />}
+            title="Audio Lab & Live Signal Path"
+            subtitle={audioLabSummary}
+            onClick={() => setAudioLabOpen(true)}
+          />
+        </SettingsGroup>
+        )}
+
+        {/* 5c. PLAYER UTILITIES (Echo Music offline controls) */}
+        {matchesSection('utilities', 'quick seek', 'wake lock', 'screen awake', 'disconnect', 'headphone', 'bluetooth', 'sleep fade', 'haptic', 'vibration', 'swipe', 'gesture', 'startup', 'tab', 'echo') && (
+        <SettingsGroup title="Player Utilities">
+          <div className="flex items-center justify-between gap-3 p-4">
+            <div className="flex items-center gap-3">
+              <RefreshCw className="h-5 w-5 text-[#7C3AED]" />
+              <div>
+                <p className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                  Quick seek step
+                </p>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                  Skip backward/forward button interval in player
+                </p>
+              </div>
+            </div>
+            <select
+              value={settings.quickSeekSeconds}
+              onChange={(e) => updateSettings({ quickSeekSeconds: Number(e.target.value) })}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-800 dark:border-[#24304A] dark:bg-[#0B0F1B] dark:text-[#F8FAFC]"
+            >
+              {[5, 10, 15, 30].map((s) => (
+                <option key={s} value={s}>
+                  {s}s
+                </option>
+              ))}
+            </select>
+          </div>
+          <ToggleRow
+            icon={<Sun className="h-5 w-5 text-[#F59E0B]" />}
+            title="Keep screen awake"
+            subtitle="Prevent screen sleep while music is playing (Wake Lock)"
+            checked={settings.keepScreenAwake}
+            onChange={(v) => updateSettings({ keepScreenAwake: v })}
+          />
+          <ToggleRow
+            icon={<Headphones className="h-5 w-5 text-[#2563EB] dark:text-[#60A5FA]" />}
+            title="Pause on device disconnect"
+            subtitle="Auto-pause when headphones or Bluetooth unplug"
+            checked={settings.pauseOnDeviceDisconnect}
+            onChange={(v) => updateSettings({ pauseOnDeviceDisconnect: v })}
+          />
+          <ToggleRow
+            icon={<Moon className="h-5 w-5 text-[#7C3AED]" />}
+            title="Sleep timer fade-out"
+            subtitle="Gently fade volume over final 10s before pausing"
+            checked={audioLab.sleepFadeOut}
+            onChange={(v) => updateAudioLab({ sleepFadeOut: v })}
+          />
+          <ToggleRow
+            icon={<Smartphone className="h-5 w-5 text-[#22C55E]" />}
+            title="Haptic feedback"
+            subtitle="Subtle vibration tap on play/pause controls"
+            checked={settings.hapticFeedback}
+            onChange={(v) => updateSettings({ hapticFeedback: v })}
+          />
+          <ToggleRow
+            icon={<Hand className="h-5 w-5 text-[#38BDF8]" />}
+            title="Swipe gestures"
+            subtitle="Swipe left/right on artwork or mini-player to skip tracks"
+            checked={settings.swipeGestures}
+            onChange={(v) => updateSettings({ swipeGestures: v })}
+          />
+          <div className="flex items-center justify-between gap-3 p-4">
+            <div className="flex items-center gap-3">
+              <Sparkles className="h-5 w-5 text-[#7C3AED]" />
+              <div>
+                <p className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                  Default startup tab
+                </p>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                  Which music tab opens first
+                </p>
+              </div>
+            </div>
+            <select
+              value={settings.startupTab}
+              onChange={(e) => updateSettings({ startupTab: e.target.value as MusicStartupTab })}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-800 dark:border-[#24304A] dark:bg-[#0B0F1B] dark:text-[#F8FAFC]"
+            >
+              <option value="discover">Discover</option>
+              <option value="downloads">Downloads</option>
+              <option value="local">Local</option>
+              <option value="playlists">Playlists</option>
+              <option value="liked">Liked</option>
+              <option value="stats">Stats</option>
+            </select>
+          </div>
+        </SettingsGroup>
+        )}
+
+        {/* 5d. APPEARANCE & LYRICS STYLE (Echo Music themes) */}
+        {matchesSection('appearance', 'theme', 'oled', 'cyberpunk', 'glass', 'liquid glass', 'lyrics', 'font', 'scale', 'align', 'size', 'echo') && (
+        <SettingsGroup title="Appearance & Lyrics Style">
+          <div className="flex items-center justify-between gap-3 p-4">
+            <div className="flex items-center gap-3">
+              <Palette className="h-5 w-5 text-[#FF2E93]" />
+              <div>
+                <p className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                  Player theme
+                </p>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                  Surface style for mini & full player
+                </p>
+              </div>
+            </div>
+            <select
+              value={settings.playerTheme}
+              onChange={(e) => updateSettings({ playerTheme: e.target.value as PlayerThemeStyle })}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-800 dark:border-[#24304A] dark:bg-[#0B0F1B] dark:text-[#F8FAFC]"
+            >
+              <option value="default">Default</option>
+              <option value="oled">OLED Black</option>
+              <option value="cyberpunk">Cyberpunk Neon</option>
+              <option value="glass">Liquid Glass</option>
+            </select>
+          </div>
+          <div className="flex items-center justify-between gap-3 p-4">
+            <div className="flex items-center gap-3">
+              <Type className="h-5 w-5 text-[#7C3AED]" />
+              <div>
+                <p className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                  Lyrics font scale
+                </p>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                  Text size inside 3D synced lyrics
+                </p>
+              </div>
+            </div>
+            <select
+              value={settings.lyricsScale}
+              onChange={(e) => updateSettings({ lyricsScale: e.target.value as LyricsScale })}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-800 dark:border-[#24304A] dark:bg-[#0B0F1B] dark:text-[#F8FAFC]"
+            >
+              <option value="compact">Compact</option>
+              <option value="normal">Normal</option>
+              <option value="large">Large</option>
+              <option value="xl">Extra Large</option>
+            </select>
+          </div>
+          <div className="flex items-center justify-between gap-3 p-4">
+            <div className="flex items-center gap-3">
+              <Mic2 className="h-5 w-5 text-[#38BDF8]" />
+              <div>
+                <p className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                  Lyrics alignment
+                </p>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                  Center or left-aligned stage text
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-[#0B0F1B]">
+              {(['center', 'left'] as LyricsAlign[]).map((align) => (
+                <button
+                  key={align}
+                  type="button"
+                  onClick={() => updateSettings({ lyricsAlign: align })}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold capitalize transition ${
+                    settings.lyricsAlign === align
+                      ? 'oxmi-brand-gradient text-white'
+                      : 'text-slate-600 dark:text-[#94A3B8]'
+                  }`}
+                >
+                  {align}
+                </button>
+              ))}
+            </div>
+          </div>
+        </SettingsGroup>
+        )}
 
         {/* 6. BACKUP, RESTORE & STATS (Meld BackupRestoreScreen + StatsScreen) */}
+        {matchesSection('backup', 'restore', 'json', 'snapshot', 'stats', 'listening', 'export', 'import') && (
         <SettingsGroup title="Backup, Restore & Stats">
           <div className="space-y-3 p-4">
             <div className="flex items-center justify-between">
@@ -578,8 +856,10 @@ export function MusicSettingsView({
             onClick={() => setConfirmAction('stats')}
           />
         </SettingsGroup>
+        )}
 
         {/* TASTE & RECOMMENDATIONS ALGORITHM (Single localStorage JSON file) */}
+        {matchesSection('taste', 'recommendations', 'algorithm', 'artists', 'moods', 'genres', 'export taste') && (
         <SettingsGroup title="Taste & Recommendations">
           <div className="space-y-3 p-4">
             <div className="flex items-start justify-between gap-3">
@@ -690,13 +970,85 @@ export function MusicSettingsView({
             onClick={() => setConfirmAction('taste')}
           />
         </SettingsGroup>
+        )}
+
+        {/* TROUBLESHOOT & DIAGNOSTICS (Echo Music safe recovery) */}
+        {matchesSection('troubleshoot', 'diagnostics', 'reset audio', 'repair', 'integrity', 'quota', 'temp', 'fix', 'echo') && (
+        <SettingsGroup title="Troubleshoot & Diagnostics">
+          {storageQuota && storageQuota.quotaBytes > 0 && (
+            <div className="space-y-1.5 p-4">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-slate-700 dark:text-[#CBD5E1]">
+                  Browser Storage Quota
+                </span>
+                <span className="tabular-nums font-bold text-slate-900 dark:text-[#F8FAFC]">
+                  {formatBytes(storageQuota.usageBytes)} / {formatBytes(storageQuota.quotaBytes)}
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-[#1B253D]">
+                <div
+                  className="h-full rounded-full oxmi-brand-gradient transition-all"
+                  style={{
+                    width: `${Math.min(100, Math.max(1, (storageQuota.usageBytes / storageQuota.quotaBytes) * 100))}%`,
+                  }}
+                />
+              </div>
+              <p className="text-[10.5px] text-slate-500 dark:text-[#64748B]">
+                Safe diagnostics — never deletes your library, downloads or playlists.
+              </p>
+            </div>
+          )}
+          <NavRow
+            icon={<Wrench className="h-5 w-5 text-[#F59E0B]" />}
+            title="Reset audio engine"
+            subtitle="Re-apply Web Audio DSP graph & resume suspended context"
+            onClick={() => {
+              const status = resetAudioEngine();
+              showToast(`Audio engine reset (${status})`, 'success');
+            }}
+          />
+          <NavRow
+            icon={<RefreshCw className="h-5 w-5 text-[#2563EB] dark:text-[#60A5FA]" />}
+            title="Clear temp playback cache"
+            subtitle="Drops stale stream resolvers & artwork URL cache"
+            onClick={() => {
+              const cleared = clearTempPlaybackCache();
+              showToast(
+                cleared > 0 ? `Cleared ${cleared} temporary entries` : 'No temporary cache to clear',
+                'info'
+              );
+            }}
+          />
+          <NavRow
+            icon={<ShieldCheck className="h-5 w-5 text-[#22C55E]" />}
+            title={checkingIntegrity ? 'Verifying offline integrity…' : 'Verify offline integrity'}
+            subtitle="Checks downloaded & local IndexedDB audio blobs"
+            onClick={() => {
+              if (checkingIntegrity) return;
+              setCheckingIntegrity(true);
+              void verifyOfflineIntegrity()
+                .then((res) => {
+                  showToast(
+                    res.repaired > 0
+                      ? `Verified ${res.healthy} tracks, repaired ${res.repaired} broken refs (${formatBytes(res.totalBytes)})`
+                      : `All ${res.healthy} offline tracks healthy (${formatBytes(res.totalBytes)})`,
+                    'success'
+                  );
+                })
+                .catch(() => showToast('Integrity check failed', 'error'))
+                .finally(() => setCheckingIntegrity(false));
+            }}
+          />
+        </SettingsGroup>
+        )}
 
         <p className="px-1 text-center text-[11px] leading-relaxed text-slate-500 dark:text-[#64748B]">
-          All downloads, cached audio, local files, playlists, lyrics, EQ presets, taste profile and stats are stored privately inside OXMI CHAT on your device.
+          All downloads, cached audio, local files, playlists, lyrics, EQ presets, Audio Lab DSP, taste profile and stats are stored privately inside OXMI CHAT on your device.
         </p>
       </div>
 
       <EqualizerSpeedSheet open={eqOpen} onClose={() => setEqOpen(false)} />
+      <AudioLabSheet open={audioLabOpen} onClose={() => setAudioLabOpen(false)} />
 
       <ConfirmSheet
         open={confirmAction !== null}

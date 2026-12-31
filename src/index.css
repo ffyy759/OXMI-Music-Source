@@ -314,4 +314,31 @@ button, a {
   }
 }
 
-
+/* Echo Music player themes (scoped strictly to Music surfaces) */
+.oxmi-cyber-surface {
+  background: linear-gradient(160deg, #07051a 0%, #12062a 55%, #041222 100%);
+  position: relative;
+}
+.oxmi-cyber-surface::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 240, 255, 0.03) 0px,
+    rgba(0, 240, 255, 0.03) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  z-index: 0;
+}
+.oxmi-oled-surface {
+  background-color: #000000 !important;
+}
+.oxmi-glass-surface {
+  background: radial-gradient(circle at 18% 12%, rgba(124, 58, 237, 0.24), transparent 52%),
+    radial-gradient(circle at 82% 85%, rgba(56, 189, 248, 0.2), transparent 50%),
+    rgba(9, 13, 26, 0.92);
+  backdrop-filter: blur(22px);
+}

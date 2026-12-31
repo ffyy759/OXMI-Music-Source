@@ -10,7 +10,7 @@ import {
   SkipForward,
   Sparkles,
 } from 'lucide-react';
-import type { MusicSong } from '../types/models';
+import type { LyricsAlign, LyricsScale, MusicSong } from '../types/models';
 import { DateFormatter } from '../utils/helpers';
 
 export interface LyricLineItem {
@@ -28,6 +28,8 @@ interface Lyrics3DStageProps {
   positionSec: number;
   durationSec: number;
   fullscreen?: boolean;
+  fontScale?: LyricsScale;
+  textAlign?: LyricsAlign;
   onToggleFullscreen?: () => void;
   onSeek: (sec: number) => void;
   onTogglePlay?: () => void;
@@ -47,6 +49,8 @@ export function Lyrics3DStage({
   positionSec,
   durationSec,
   fullscreen = false,
+  fontScale = 'normal',
+  textAlign = 'center',
   onToggleFullscreen,
   onSeek,
   onTogglePlay,
@@ -84,7 +88,40 @@ export function Lyrics3DStage({
     return out;
   }, [lines, effectiveIdx, windowRadius]);
 
-  const lineSpacing = fullscreen ? 68 : 54;
+  const scaleBoost =
+    fontScale === 'compact' ? 0.86 : fontScale === 'large' ? 1.12 : fontScale === 'xl' ? 1.24 : 1;
+  const lineSpacing = Math.round((fullscreen ? 68 : 54) * scaleBoost);
+  const alignClass = textAlign === 'left' ? 'text-left' : 'text-center';
+  const activeSizeClass = fullscreen
+    ? fontScale === 'compact'
+      ? 'text-2xl sm:text-3xl'
+      : fontScale === 'large'
+        ? 'text-[2.1rem] sm:text-[2.6rem]'
+        : fontScale === 'xl'
+          ? 'text-[2.35rem] sm:text-[2.95rem]'
+          : 'text-3xl sm:text-4xl'
+    : fontScale === 'compact'
+      ? 'text-lg sm:text-xl'
+      : fontScale === 'large'
+        ? 'text-[1.6rem] sm:text-[1.75rem]'
+        : fontScale === 'xl'
+          ? 'text-[1.75rem] sm:text-[1.95rem]'
+          : 'text-[1.4rem] sm:text-2xl';
+  const inactiveSizeClass = fullscreen
+    ? fontScale === 'compact'
+      ? 'text-lg sm:text-xl'
+      : fontScale === 'large'
+        ? 'text-2xl sm:text-[1.65rem]'
+        : fontScale === 'xl'
+          ? 'text-[1.65rem] sm:text-[1.85rem]'
+          : 'text-xl sm:text-2xl'
+    : fontScale === 'compact'
+      ? 'text-sm sm:text-base'
+      : fontScale === 'large'
+        ? 'text-[1.1rem] sm:text-xl'
+        : fontScale === 'xl'
+          ? 'text-lg sm:text-[1.3rem]'
+          : 'text-base sm:text-lg';
 
   const containerClass = fullscreen
     ? 'fixed inset-0 z-[60] flex flex-col overflow-hidden bg-[#050711] text-white'
@@ -250,15 +287,15 @@ export function Lyrics3DStage({
                       'transform 540ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease, filter 420ms ease',
                     zIndex: 20 - abs,
                   }}
-                  className={`absolute w-full max-w-lg px-2 text-center font-display leading-tight tracking-tight focus:outline-none ${
+                  className={`absolute w-full max-w-lg px-2 ${alignClass} font-display leading-tight tracking-tight focus:outline-none ${
                     canSeek ? 'cursor-pointer' : 'cursor-default'
                   }`}
                 >
                   <span
                     className={`inline-block ${
                       isActive
-                        ? `${fullscreen ? 'text-3xl sm:text-4xl' : 'text-[1.4rem] sm:text-2xl'} font-extrabold oxmi-lyrics-active-shimmer oxmi-lyrics-line-pop`
-                        : `${fullscreen ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg'} font-semibold text-white/85`
+                        ? `${activeSizeClass} font-extrabold oxmi-lyrics-active-shimmer oxmi-lyrics-line-pop`
+                        : `${inactiveSizeClass} font-semibold text-white/85`
                     }`}
                   >
                     {line.text || '♪'}

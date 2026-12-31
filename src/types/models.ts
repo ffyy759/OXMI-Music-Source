@@ -286,6 +286,36 @@ export const EQUALIZER_PRESETS: Record<
   custom: { label: 'Custom', bands: [0, 0, 0, 0, 0] },
 };
 
+export type ReverbPresetId = 'off' | 'room' | 'hall' | 'studio' | 'plate' | 'ambient';
+export type PlayerThemeStyle = 'default' | 'oled' | 'cyberpunk' | 'glass';
+export type LyricsScale = 'compact' | 'normal' | 'large' | 'xl';
+export type LyricsAlign = 'center' | 'left';
+export type MusicStartupTab = 'discover' | 'downloads' | 'local' | 'playlists' | 'liked' | 'stats';
+
+export interface AudioLabSettings {
+  balance: number; // -1 (left) to +1 (right)
+  mono: boolean;
+  reverbPreset: ReverbPresetId;
+  reverbMix: number; // 0..1
+  spatial8D: boolean;
+  spatial8DSpeedSec: number; // seconds per full L->R->L cycle (2..16)
+  limiterEnabled: boolean;
+  fadeMs: number; // 0..1500ms smooth fade on play/pause
+  sleepFadeOut: boolean;
+}
+
+export const REVERB_PRESETS: Record<
+  ReverbPresetId,
+  { label: string; durationSec: number; decay: number; defaultMix: number }
+> = {
+  off: { label: 'Off', durationSec: 0, decay: 0, defaultMix: 0 },
+  room: { label: 'Room', durationSec: 0.9, decay: 2.8, defaultMix: 0.24 },
+  studio: { label: 'Studio', durationSec: 0.65, decay: 3.6, defaultMix: 0.2 },
+  hall: { label: 'Hall', durationSec: 2.4, decay: 2.2, defaultMix: 0.34 },
+  plate: { label: 'Plate', durationSec: 1.7, decay: 2.6, defaultMix: 0.3 },
+  ambient: { label: 'Ambient', durationSec: 3.6, decay: 1.7, defaultMix: 0.42 },
+};
+
 export const APP_CONSTANTS = {
   appName: 'OXMI CHAT',
   appTagline: 'Private social circle. Instant messaging.',
