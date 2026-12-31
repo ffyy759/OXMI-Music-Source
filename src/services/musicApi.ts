@@ -102,23 +102,11 @@ async function searchItunesFallback(q: string, limit: number): Promise<MusicSong
   }
 }
 
-export async function searchMusicSongs(query: string, limit = 18): Promise<MusicSong[]> {
+export async function searchMusicSongs(query: string, limit = 20): Promise<MusicSong[]> {
   const q = query.trim();
   if (!q) return [];
 
-  // 1) Native Android Capacitor plugin — JioSaavn full studio songs + YouTube inside standalone APK
-  if (Capacitor.isNativePlatform()) {
-    try {
-      const data = await OxmiMusicNative.searchSongs({ query: q, limit });
-      if (Array.isArray(data?.songs) && data.songs.length > 0) {
-        return data.songs;
-      }
-    } catch {
-      // fall through
-    }
-  }
-
-  // 2) Server full-song search (/api/music/search) — JioSaavn full tracks + YouTube
+  // 1) Server YouTube-only search (/api/music/search — uses YouTube Data API v3 when key is set, else yt-search)
   if (!isCapacitorLocal()) {
     try {
       const base = getApiBase();
@@ -128,7 +116,7 @@ export async function searchMusicSongs(query: string, limit = 18): Promise<Music
       if (res.ok) {
         const data = (await res.json()) as { songs?: MusicSong[] };
         if (Array.isArray(data.songs) && data.songs.length > 0) {
-          return data.songs;
+          return data.songs.filter((s) => s.source !== 'jiosaavn');
         }
       }
     } catch {
@@ -136,12 +124,97 @@ export async function searchMusicSongs(query: string, limit = 18): Promise<Music
     }
   }
 
-  // 3) Full-length CORS-safe Audius fallback (never 30s previews!)
+  // 2) Native Android Capacitor plugin — keep YouTube tracks only (exclude JioSaavn)
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const data = await OxmiMusicNative.searchSongs({ query: q, limit });
+      if (Array.isArray(data?.songs) && data.songs.length > 0) {
+        const ytOnly = data.songs.filter(
+          (s) => s.source === 'youtube' || Boolean(s.youtubeVideoId) || s.id.startsWith('yt_')
+        );
+        if (ytOnly.length > 0) return ytOnly;
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  // 3) Full-length CORS-safe Audius fallback (never 30s previews, never JioSaavn!)
   const audius = await searchAudiusFallback(q, limit);
   if (audius.length > 0) return audius;
 
-  // 4) Last-resort metadata catalog (previewUrl omitted so player resolves full stream!)
+  // 4) Last-resort metadata catalog (previewUrl omitted so player resolves FULL YouTube stream!)
   return searchItunesFallback(q, limit);
+}
+
+const CLIENT_DISCOVER_QUERIES = [
+  'latest hindi songs official',
+  'trending punjabi songs official',
+  'arijit singh full songs',
+  'top english pop hits official',
+  'romantic bollywood songs',
+  'diljit dosanjh ap dhillon hits',
+  'hindi lofi chill songs',
+  '90s bollywood evergreen hits',
+  'indian hip hop rap songs',
+  'shreya ghoshal atif aslam songs',
+  'the weeknd drake hits',
+  'anuv jain prateek kuhad indie',
+  'sufi songs coke studio',
+  'south indian viral hits',
+  'party dance bollywood songs',
+  'sad hindi songs lyrics',
+];
+
+export interface DiscoverPageResult {
+  songs: MusicSong[];
+  nextPage: number;
+  hasMore: boolean;
+  topic?: string;
+}
+
+export async function fetchDiscoverPage(
+  page: number,
+  limit = 18
+): Promise<DiscoverPageResult> {
+  if (!isCapacitorLocal()) {
+    try {
+      const base = getApiBase();
+      const res = await fetch(
+        `${base}/api/music/discover?page=${Math.max(0, Math.floor(page))}&limit=${limit}`
+      );
+      if (res.ok) {
+        const data = (await res.json()) as {
+          songs?: MusicSong[];
+          nextPage?: number;
+          hasMore?: boolean;
+          topic?: string;
+        };
+        if (Array.isArray(data.songs) && data.songs.length > 0) {
+          return {
+            songs: data.songs.filter((s) => s.source !== 'jiosaavn'),
+            nextPage: typeof data.nextPage === 'number' ? data.nextPage : page + 1,
+            hasMore: true,
+            topic: data.topic,
+          };
+        }
+      }
+    } catch {
+      // fall through to client rotating search
+    }
+  }
+
+  const baseQ = CLIENT_DISCOVER_QUERIES[page % CLIENT_DISCOVER_QUERIES.length];
+  const cycle = Math.floor(page / CLIENT_DISCOVER_QUERIES.length);
+  const suffixes = ['', 'official audio', 'lyrics', 'best hits', 'essentials', '2025', '2026'];
+  const q = suffixes[cycle % suffixes.length] ? `${baseQ} ${suffixes[cycle % suffixes.length]}` : baseQ;
+  const songs = await searchMusicSongs(q, limit);
+  return {
+    songs,
+    nextPage: page + 1,
+    hasMore: true,
+    topic: baseQ,
+  };
 }
 
 export async function fetchMusicSuggestions(query: string): Promise<string[]> {
@@ -213,10 +286,11 @@ export async function fetchHomeMusicSections(): Promise<MusicSection[]> {
   }
 
   const shelves: Array<{ title: string; query: string }> = [
-    { title: 'Trending Hits', query: 'trending hindi songs 2025' },
-    { title: 'Arijit Singh Hits', query: 'Arijit Singh best songs' },
-    { title: 'Late Night Vibes', query: 'The Weeknd hits' },
-    { title: 'Global Hits', query: 'Dua Lipa hits' },
+    { title: 'Trending on YouTube', query: 'trending hindi songs 2025 official' },
+    { title: 'Arijit Singh Hits', query: 'Arijit Singh best full songs' },
+    { title: 'Punjabi Bangers', query: 'top punjabi songs official' },
+    { title: 'Late Night Vibes', query: 'The Weeknd hits official audio' },
+    { title: 'Global Pop Hits', query: 'Dua Lipa hits official audio' },
     { title: 'Chill & Lo-Fi', query: 'hindi lofi chill songs' },
   ];
 

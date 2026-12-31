@@ -437,65 +437,288 @@ function pickBestCandidates(
   };
 }
 
+function parseIsoDurationToSeconds(iso?: string): number | undefined {
+  if (!iso) return undefined;
+  const m = iso.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i);
+  if (!m) return undefined;
+  const h = Number(m[1] || 0);
+  const min = Number(m[2] || 0);
+  const s = Number(m[3] || 0);
+  const total = h * 3600 + min * 60 + s;
+  return total > 0 ? total : undefined;
+}
+
+function isSpamYouTubeTitle(title: string, allowMixKeywords = false): boolean {
+  const n = normalize(title);
+  if (!n) return true;
+  const alwaysSpam = ['#shorts', 'youtube shorts', 'reaction video', 'podcast', 'full interview', 'official trailer', 'official teaser', 'news live', 'status video', 'whatsapp status', 'ringtone'];
+  if (alwaysSpam.some((kw) => title.toLowerCase().includes(kw) || n.includes(kw))) return true;
+  if (!allowMixKeywords) {
+    const mixSpam = ['jukebox', 'full album', 'nonstop', 'non stop', '1 hour', 'one hour', '2 hours', 'audio jukebox', 'video jukebox'];
+    if (mixSpam.some((kw) => n.includes(kw))) return true;
+  }
+  return false;
+}
+
+function allowMixFromQuery(q: string): boolean {
+  const l = q.toLowerCase();
+  return /\b(jukebox|album|nonstop|non stop|mashup|mix|playlist|1 hour|one hour|lofi)\b/.test(l);
+}
+
+interface YouTubeSongDTO {
+  id: string;
+  youtubeVideoId: string;
+  title: string;
+  artist: string;
+  durationSeconds?: number;
+  thumbnailUrl: string;
+  source: 'youtube';
+}
+
+function decodeBasicEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#039;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .trim();
+}
+
+function cleanYouTubeArtist(raw?: string): string {
+  return decodeBasicEntities(String(raw ?? 'YouTube Music'))
+    .replace(/\s*-\s*Topic$/i, '')
+    .trim() || 'YouTube Music';
+}
+
+async function searchYouTubeViaDataApi(
+  query: string,
+  limit: number,
+  pageToken?: string
+): Promise<{ songs: YouTubeSongDTO[]; nextPageToken?: string } | null> {
+  const apiKey = process.env.YOUTUBE_API_KEY?.trim();
+  if (!apiKey) return null;
+
+  try {
+    const allowMix = allowMixFromQuery(query);
+    const maxReq = Math.min(50, Math.max(10, limit + 8));
+    const url = new URL('https://www.googleapis.com/youtube/v3/search');
+    url.searchParams.set('part', 'snippet');
+    url.searchParams.set('q', query);
+    url.searchParams.set('type', 'video');
+    url.searchParams.set('videoEmbeddable', 'true');
+    url.searchParams.set('videoCategoryId', '10');
+    url.searchParams.set('maxResults', String(maxReq));
+    if (pageToken) url.searchParams.set('pageToken', pageToken);
+    url.searchParams.set('key', apiKey);
+
+    const res = await fetch(url.toString());
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      nextPageToken?: string;
+      items?: Array<{
+        id?: { videoId?: string };
+        snippet?: {
+          title?: string;
+          channelTitle?: string;
+          thumbnails?: {
+            high?: { url?: string };
+            medium?: { url?: string };
+            default?: { url?: string };
+          };
+        };
+      }>;
+    };
+
+    const rawItems = (data.items ?? []).filter((it) => Boolean(it.id?.videoId));
+    if (rawItems.length === 0) return { songs: [], nextPageToken: data.nextPageToken };
+
+    // Fetch exact durations and confirm embeddability
+    const ids = rawItems.map((it) => it.id!.videoId!).slice(0, 50);
+    const detailsMap = new Map<string, { duration?: number; embeddable: boolean }>();
+    try {
+      const detUrl = new URL('https://www.googleapis.com/youtube/v3/videos');
+      detUrl.searchParams.set('part', 'contentDetails,status');
+      detUrl.searchParams.set('id', ids.join(','));
+      detUrl.searchParams.set('key', apiKey);
+      const detRes = await fetch(detUrl.toString());
+      if (detRes.ok) {
+        const detData = (await detRes.json()) as {
+          items?: Array<{
+            id?: string;
+            contentDetails?: { duration?: string };
+            status?: { embeddable?: boolean };
+          }>;
+        };
+        for (const v of detData.items ?? []) {
+          if (!v.id) continue;
+          detailsMap.set(v.id, {
+            duration: parseIsoDurationToSeconds(v.contentDetails?.duration),
+            embeddable: v.status?.embeddable !== false,
+          });
+        }
+      }
+    } catch {
+      // non-fatal — continue with snippet data
+    }
+
+    const songs: YouTubeSongDTO[] = [];
+    for (const it of rawItems) {
+      const vid = it.id!.videoId!;
+      const title = decodeBasicEntities(it.snippet?.title ?? '');
+      if (!title) continue;
+      if (isSpamYouTubeTitle(title, allowMix)) continue;
+      const det = detailsMap.get(vid);
+      if (det && !det.embeddable) continue;
+      const dur = det?.duration;
+      if (typeof dur === 'number' && dur > 0) {
+        if (dur < 50) continue;
+        if (!allowMix && dur > 900) continue;
+      }
+      songs.push({
+        id: `yt_${vid}`,
+        youtubeVideoId: vid,
+        title,
+        artist: cleanYouTubeArtist(it.snippet?.channelTitle),
+        durationSeconds: dur,
+        thumbnailUrl:
+          it.snippet?.thumbnails?.high?.url ||
+          it.snippet?.thumbnails?.medium?.url ||
+          `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
+        source: 'youtube',
+      });
+      if (songs.length >= limit) break;
+    }
+
+    return { songs, nextPageToken: data.nextPageToken };
+  } catch {
+    return null;
+  }
+}
+
+async function searchYouTubeSongs(
+  query: string,
+  limit: number,
+  pageToken?: string
+): Promise<{ songs: YouTubeSongDTO[]; nextPageToken?: string }> {
+  // 1) Prefer official YouTube Data API v3 when YOUTUBE_API_KEY is configured
+  const apiRes = await searchYouTubeViaDataApi(query, limit, pageToken);
+  if (apiRes && apiRes.songs.length > 0) {
+    return apiRes;
+  }
+
+  // 2) Seamless fallback to yt-search (works even without API key or on quota limit)
+  const allowMix = allowMixFromQuery(query);
+  const result = await ytSearch(query);
+  const songs: YouTubeSongDTO[] = (result?.videos ?? [])
+    .filter((v) => {
+      if (!v.videoId || !v.title) return false;
+      if (isSpamYouTubeTitle(v.title, allowMix)) return false;
+      if (typeof v.seconds === 'number' && v.seconds > 0) {
+        if (v.seconds < 50) return false;
+        if (!allowMix && v.seconds > 900) return false;
+      }
+      return true;
+    })
+    .slice(0, limit)
+    .map((v) => ({
+      id: `yt_${v.videoId}`,
+      youtubeVideoId: v.videoId,
+      title: decodeBasicEntities(v.title),
+      artist: cleanYouTubeArtist(v.author?.name),
+      durationSeconds: typeof v.seconds === 'number' && v.seconds > 0 ? v.seconds : undefined,
+      thumbnailUrl: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
+      source: 'youtube' as const,
+    }));
+
+  return { songs };
+}
+
 async function resolveViaYouTubeApi(
   title: string,
   artist: string,
   album?: string,
-  expectedDuration?: number
+  expectedDuration?: number,
+  excludeIds: Set<string> = new Set()
 ): Promise<ResolvedVideo | null> {
   const apiKey = process.env.YOUTUBE_API_KEY?.trim();
   if (!apiKey) return null;
 
-  const [primaryQuery] = buildSearchQueries(title, artist, album);
-  const url = new URL('https://www.googleapis.com/youtube/v3/search');
-  url.searchParams.set('part', 'snippet');
-  url.searchParams.set('q', primaryQuery);
-  url.searchParams.set('type', 'video');
-  url.searchParams.set('videoEmbeddable', 'true');
-  url.searchParams.set('videoCategoryId', '10');
-  url.searchParams.set('maxResults', '10');
-  url.searchParams.set('key', apiKey);
+  const queries = buildSearchQueries(title, artist, album);
+  const gathered: Array<{ videoId: string; title: string; author: string; seconds?: number }> = [];
+  const seen = new Set<string>(excludeIds);
 
-  const res = await fetch(url.toString());
-  if (!res.ok) return null;
-  const data = (await res.json()) as {
-    items?: Array<{
-      id?: { videoId?: string };
-      snippet?: { title?: string; channelTitle?: string };
-    }>;
-  };
-  const items = (data.items ?? [])
-    .filter((it) => Boolean(it.id?.videoId))
-    .map((it) => ({
-      videoId: it.id!.videoId!,
-      title: it.snippet?.title ?? '',
-      author: it.snippet?.channelTitle ?? '',
-    }));
+  for (const q of queries.slice(0, 2)) {
+    const url = new URL('https://www.googleapis.com/youtube/v3/search');
+    url.searchParams.set('part', 'snippet');
+    url.searchParams.set('q', q);
+    url.searchParams.set('type', 'video');
+    url.searchParams.set('videoEmbeddable', 'true');
+    url.searchParams.set('videoCategoryId', '10');
+    url.searchParams.set('maxResults', '12');
+    url.searchParams.set('key', apiKey);
 
-  return pickBestCandidates(items, title, artist, album, expectedDuration);
+    const res = await fetch(url.toString());
+    if (!res.ok) continue;
+    const data = (await res.json()) as {
+      items?: Array<{
+        id?: { videoId?: string };
+        snippet?: { title?: string; channelTitle?: string };
+      }>;
+    };
+    for (const it of data.items ?? []) {
+      const vid = it.id?.videoId;
+      if (!vid || seen.has(vid)) continue;
+      seen.add(vid);
+      gathered.push({
+        videoId: vid,
+        title: decodeBasicEntities(it.snippet?.title ?? ''),
+        author: decodeBasicEntities(it.snippet?.channelTitle ?? ''),
+      });
+    }
+    const best = pickBestCandidates(gathered, title, artist, album, expectedDuration);
+    if (best) return best;
+  }
+
+  return null;
 }
 
 async function resolveViaYtSearch(
   title: string,
   artist: string,
   album?: string,
-  expectedDuration?: number
+  expectedDuration?: number,
+  excludeIds: Set<string> = new Set()
 ): Promise<ResolvedVideo | null> {
-  const queries = buildSearchQueries(title, artist, album);
+  const { coreTitle } = extractTitleParts(title);
+  const primaryArtist = splitArtists(artist).filter((a) => !isLikelyLabelChannel(a))[0] ?? '';
+  const baseQueries = buildSearchQueries(title, artist, album);
+  const extraQueries = [
+    [coreTitle, primaryArtist, 'lyrics'].filter(Boolean).join(' ').trim(),
+    [coreTitle, primaryArtist, 'audio'].filter(Boolean).join(' ').trim(),
+  ].filter(Boolean);
+  const queries = Array.from(new Set([...baseQueries, ...extraQueries])).slice(0, 3);
+
+  const collected: Array<{ videoId: string; title: string; author: string; seconds?: number }> = [];
+  const seen = new Set<string>(excludeIds);
 
   for (const query of queries) {
     const result = await ytSearch(query);
-    const videos = (result?.videos ?? []).slice(0, 12).map((v) => ({
-      videoId: v.videoId ?? '',
-      title: v.title ?? '',
-      author: v.author?.name ?? '',
-      seconds: v.seconds,
-    }));
-    const best = pickBestCandidates(videos, title, artist, album, expectedDuration);
-    if (best) return best;
+    for (const v of (result?.videos ?? []).slice(0, 14)) {
+      if (!v.videoId || seen.has(v.videoId)) continue;
+      seen.add(v.videoId);
+      collected.push({
+        videoId: v.videoId,
+        title: v.title ?? '',
+        author: v.author?.name ?? '',
+        seconds: v.seconds,
+      });
+    }
+    const best = pickBestCandidates(collected, title, artist, album, expectedDuration);
+    if (best && best.candidates.length >= 2) return best;
   }
 
-  return null;
+  return pickBestCandidates(collected, title, artist, album, expectedDuration);
 }
 
 async function startServer() {
@@ -716,66 +939,16 @@ async function startServer() {
 
   app.get('/api/music/search', async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 140) : '';
-    const limitRaw = typeof req.query.limit === 'string' ? Number(req.query.limit) : 18;
-    const maxItems = Math.min(25, Math.max(4, Number.isFinite(limitRaw) ? limitRaw : 18));
+    const limitRaw = typeof req.query.limit === 'string' ? Number(req.query.limit) : 20;
+    const maxItems = Math.min(40, Math.max(4, Number.isFinite(limitRaw) ? limitRaw : 20));
+    const pageToken = typeof req.query.pageToken === 'string' ? req.query.pageToken.trim() : undefined;
     if (!q) {
       res.json({ songs: [] });
       return;
     }
     try {
-      // Query JioSaavn full-length studio catalog AND YouTube in parallel
-      const [saavnRes, ytRes] = await Promise.allSettled([
-        searchSongsViaJioSaavn(q, Math.min(maxItems, 14)),
-        ytSearch(q),
-      ]);
-
-      const saavnSongs = saavnRes.status === 'fulfilled' ? saavnRes.value : [];
-      const ytSongs =
-        ytRes.status === 'fulfilled'
-          ? (ytRes.value?.videos ?? [])
-              .filter((v) => {
-                if (!v.videoId || !v.title) return false;
-                if (typeof v.seconds === 'number' && v.seconds > 0 && (v.seconds < 45 || v.seconds > 1500)) {
-                  return false;
-                }
-                return true;
-              })
-              .slice(0, maxItems)
-              .map((v) => ({
-                id: `yt_${v.videoId}`,
-                youtubeVideoId: v.videoId,
-                title: v.title,
-                artist: (v.author?.name ?? 'YouTube Music').replace(/\s*-\s*Topic$/i, '').trim(),
-                durationSeconds: typeof v.seconds === 'number' && v.seconds > 0 ? v.seconds : undefined,
-                thumbnailUrl: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
-                source: 'youtube' as const,
-              }))
-          : [];
-
-      // Prioritize JioSaavn full studio songs (guaranteed full duration, real artists, zero Error 150),
-      // then append unique YouTube results so covers/remixes/YouTube-only tracks still appear.
-      const merged: Array<Record<string, unknown>> = [];
-      const seenKeys = new Set<string>();
-      const pushUnique = (s: { id: string; title: string; artist: string } & Record<string, unknown>) => {
-        const key = `${extractTitleParts(s.title).coreTitle}|${normalize(s.artist).slice(0, 18)}`;
-        if (seenKeys.has(s.id) || (key.length > 3 && seenKeys.has(key))) return;
-        seenKeys.add(s.id);
-        if (key.length > 3) seenKeys.add(key);
-        merged.push(s);
-      };
-
-      for (const s of saavnSongs) pushUnique(s);
-      for (const s of ytSongs) {
-        if (merged.length >= maxItems) break;
-        pushUnique(s);
-      }
-
-      if (merged.length === 0 && saavnRes.status === 'rejected' && ytRes.status === 'rejected') {
-        res.status(502).json({ songs: [] });
-        return;
-      }
-
-      res.json({ songs: merged.slice(0, maxItems) });
+      const { songs, nextPageToken } = await searchYouTubeSongs(q, maxItems, pageToken);
+      res.json({ songs, nextPageToken: nextPageToken ?? null });
     } catch {
       res.status(502).json({ songs: [] });
     }
@@ -783,41 +956,134 @@ async function startServer() {
 
   app.get('/api/music/home', async (_req, res) => {
     const shelves: Array<{ title: string; query: string }> = [
-      { title: 'Trending Hits', query: 'trending hindi songs 2025' },
-      { title: 'Arijit Singh Hits', query: 'Arijit Singh best songs' },
-      { title: 'Late Night Vibes', query: 'The Weeknd hits' },
-      { title: 'Global Hits', query: 'Dua Lipa hits' },
+      { title: 'Trending on YouTube', query: 'trending hindi songs 2025 official' },
+      { title: 'Arijit Singh Hits', query: 'Arijit Singh best full songs' },
+      { title: 'Punjabi Bangers', query: 'top punjabi songs official' },
+      { title: 'Late Night Vibes', query: 'The Weeknd hits official audio' },
+      { title: 'Global Pop Hits', query: 'Dua Lipa hits official audio' },
       { title: 'Chill & Lo-Fi', query: 'hindi lofi chill songs' },
     ];
     try {
       const settled = await Promise.allSettled(
         shelves.map(async (shelf) => {
-          const saavn = await searchSongsViaJioSaavn(shelf.query, 10);
-          if (saavn.length >= 4) {
-            return { title: shelf.title, songs: saavn };
-          }
-          const result = await ytSearch(shelf.query);
-          const songs = (result?.videos ?? [])
-            .filter((v) => v.videoId && v.title && (!v.seconds || (v.seconds >= 60 && v.seconds <= 900)))
-            .slice(0, 10)
-            .map((v) => ({
-              id: `yt_${v.videoId}`,
-              youtubeVideoId: v.videoId,
-              title: v.title,
-              artist: (v.author?.name ?? 'YouTube Music').replace(/\s*-\s*Topic$/i, '').trim(),
-              durationSeconds: typeof v.seconds === 'number' && v.seconds > 0 ? v.seconds : undefined,
-              thumbnailUrl: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
-              source: 'youtube' as const,
-            }));
-          return { title: shelf.title, songs: saavn.length > 0 ? [...saavn, ...songs].slice(0, 10) : songs };
+          const { songs } = await searchYouTubeSongs(shelf.query, 12);
+          return { title: shelf.title, songs };
         })
       );
       const sections = settled
-        .filter((s): s is PromiseFulfilledResult<{ title: string; songs: unknown[] }> => s.status === 'fulfilled' && s.value.songs.length > 0)
+        .filter(
+          (s): s is PromiseFulfilledResult<{ title: string; songs: YouTubeSongDTO[] }> =>
+            s.status === 'fulfilled' && s.value.songs.length > 0
+        )
         .map((s) => s.value);
       res.json({ sections });
     } catch {
       res.json({ sections: [] });
+    }
+  });
+
+  // Endless YouTube Discover Feed — cycles through curated topics + dynamic modifiers forever
+  const DISCOVER_TOPICS: Array<{ topic: string; query: string }> = [
+    { topic: 'Trending Hindi', query: 'latest hindi songs official video' },
+    { topic: 'Punjabi Hits', query: 'latest punjabi songs official' },
+    { topic: 'Romantic Melodies', query: 'best romantic hindi songs' },
+    { topic: 'Global Pop', query: 'top english pop songs official' },
+    { topic: 'Arijit Singh', query: 'arijit singh songs lyrics' },
+    { topic: 'AP Dhillon & Diljit', query: 'diljit dosanjh ap dhillon songs' },
+    { topic: 'Chill & Lo-Fi', query: 'hindi lofi songs chill vibe' },
+    { topic: 'Desi Hip-Hop', query: 'indian hip hop rap songs official' },
+    { topic: '90s Evergreen', query: '90s bollywood superhit songs' },
+    { topic: 'Party Anthems', query: 'bollywood dance party songs' },
+    { topic: 'Sad & Soulful', query: 'sad hindi songs heartfelt lyrics' },
+    { topic: 'Indie & Acoustic', query: 'anuv jain prateek kuhad indie songs' },
+    { topic: 'Sufi & Qawwali', query: 'best sufi songs coke studio' },
+    { topic: 'Shreya & Atif', query: 'shreya ghoshal atif aslam songs' },
+    { topic: 'Karan Aujla & Shubh', query: 'karan aujla shubh songs official' },
+    { topic: 'Late Night English', query: 'the weeknd drake chill songs' },
+    { topic: 'South Hits', query: 'top tamil telugu viral songs' },
+    { topic: 'Workout Energy', query: 'high energy gym workout songs' },
+    { topic: 'KK & Pritam', query: 'kk pritam evergreen songs' },
+    { topic: 'Retro Classics', query: 'kishore kumar lata mangeshkar songs' },
+    { topic: 'Electronic & EDM', query: 'alan walker marshmallow edm hits' },
+    { topic: 'Jubin & Darshan', query: 'jubin nautiyal darshan raval songs' },
+    { topic: 'Coldplay & Imagine Dragons', query: 'coldplay imagine dragons best songs' },
+    { topic: 'Neha & Badshah', query: 'badshah honey singh hit songs' },
+    { topic: 'Vishal-Shekhar', query: 'vishal shekhar bollywood hits' },
+    { topic: 'Billie & Taylor', query: 'billie eilish taylor swift hits' },
+    { topic: 'A.R. Rahman', query: 'ar rahman masterpiece songs' },
+    { topic: 'Mohit & Sonu Nigam', query: 'sonu nigam mohit chauhan songs' },
+    { topic: 'Bruno Mars & Ed Sheeran', query: 'bruno mars ed sheeran hits' },
+    { topic: 'B Praak & Jaani', query: 'b praak jaani emotional songs' },
+    { topic: 'Sachet-Parampara', query: 'sachet parampara hit songs' },
+    { topic: 'Sidhu Moose Wala', query: 'sidhu moose wala hit songs' },
+    { topic: 'Armaan Malik & Ash King', query: 'armaan malik romantic songs' },
+    { topic: 'Eminem & Hip-Hop', query: 'eminem kendrick lamar best songs' },
+    { topic: 'Unplugged Sessions', query: 'bollywood unplugged cover full song' },
+    { topic: 'Justin Bieber & Shawn', query: 'justin bieber shawn mendes hits' },
+  ];
+
+  const DISCOVER_MODIFIERS = [
+    '',
+    'official audio',
+    'lyrics full song',
+    'best hits',
+    'top tracks',
+    'viral songs',
+    'classic hits',
+    'new releases',
+    'essentials',
+    'slowed vibe',
+    'acoustic version',
+    'trending now',
+    'evergreen',
+    '2024',
+    '2025',
+    '2026',
+  ];
+
+  app.get('/api/music/discover', async (req, res) => {
+    const pageRaw = typeof req.query.page === 'string' ? Number(req.query.page) : 0;
+    const page = Number.isFinite(pageRaw) && pageRaw >= 0 ? Math.floor(pageRaw) : 0;
+    const limitRaw = typeof req.query.limit === 'string' ? Number(req.query.limit) : 18;
+    const limit = Math.min(30, Math.max(8, Number.isFinite(limitRaw) ? limitRaw : 18));
+
+    const topicEntry = DISCOVER_TOPICS[page % DISCOVER_TOPICS.length];
+    const cycle = Math.floor(page / DISCOVER_TOPICS.length);
+    const modifier = DISCOVER_MODIFIERS[cycle % DISCOVER_MODIFIERS.length];
+    const query = modifier ? `${topicEntry.query} ${modifier}` : topicEntry.query;
+
+    // Fetch a slightly larger slice from a secondary topic as well on deeper pages so results always feel fresh
+    const secondaryEntry = DISCOVER_TOPICS[(page * 7 + 5) % DISCOVER_TOPICS.length];
+    const secondaryQuery = modifier ? `${secondaryEntry.query} ${modifier}` : secondaryEntry.query;
+
+    try {
+      const [primaryRes, secondaryRes] = await Promise.allSettled([
+        searchYouTubeSongs(query, Math.ceil(limit * 0.7)),
+        searchYouTubeSongs(secondaryQuery, Math.ceil(limit * 0.6)),
+      ]);
+
+      const merged: YouTubeSongDTO[] = [];
+      const seen = new Set<string>();
+      for (const r of [primaryRes, secondaryRes]) {
+        if (r.status !== 'fulfilled') continue;
+        for (const s of r.value.songs) {
+          if (seen.has(s.youtubeVideoId)) continue;
+          seen.add(s.youtubeVideoId);
+          merged.push(s);
+          if (merged.length >= limit) break;
+        }
+        if (merged.length >= limit) break;
+      }
+
+      res.json({
+        songs: merged,
+        page,
+        nextPage: page + 1,
+        hasMore: true,
+        topic: `${topicEntry.topic}${modifier ? ` · ${modifier}` : ''}`,
+      });
+    } catch {
+      res.json({ songs: [], page, nextPage: page + 1, hasMore: true, topic: topicEntry.topic });
     }
   });
 
@@ -827,6 +1093,13 @@ async function startServer() {
     const album = typeof req.query.album === 'string' ? req.query.album.trim().slice(0, 140) : '';
     const durationRaw = typeof req.query.duration === 'string' ? Number(req.query.duration) : 0;
     const expectedDuration = Number.isFinite(durationRaw) && durationRaw > 0 ? durationRaw : undefined;
+    const excludeRaw = typeof req.query.exclude === 'string' ? req.query.exclude.trim() : '';
+    const excludeIds = new Set(
+      excludeRaw
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    );
 
     if (!title) {
       res.status(400).json({ error: 'Missing title parameter' });
@@ -835,30 +1108,33 @@ async function startServer() {
 
     const parts = extractTitleParts(title);
     const cacheKey = `${parts.coreTitle}|${parts.editionHint}|${parts.movieHint}|${splitArtists(artist).slice(0, 2).join(',')}`;
-    const cached = resolveCache.get(cacheKey);
-    if (cached) {
-      res.json(cached);
-      return;
+    // Only return cached entry when caller isn't excluding specific failed video IDs
+    if (excludeIds.size === 0) {
+      const cached = resolveCache.get(cacheKey);
+      if (cached) {
+        res.json(cached);
+        return;
+      }
     }
 
     try {
-      const apiMatch = await resolveViaYouTubeApi(title, artist, album, expectedDuration);
+      const apiMatch = await resolveViaYouTubeApi(title, artist, album, expectedDuration, excludeIds);
       if (apiMatch) {
-        setCache(cacheKey, apiMatch);
+        if (excludeIds.size === 0) setCache(cacheKey, apiMatch);
         res.json(apiMatch);
         return;
       }
 
-      const ytMatch = await resolveViaYtSearch(title, artist, album, expectedDuration);
+      const ytMatch = await resolveViaYtSearch(title, artist, album, expectedDuration, excludeIds);
       if (ytMatch) {
-        setCache(cacheKey, ytMatch);
+        if (excludeIds.size === 0) setCache(cacheKey, ytMatch);
         res.json(ytMatch);
         return;
       }
 
-      res.status(404).json({ error: 'No matching full track found' });
+      res.status(404).json({ error: 'No matching full YouTube track found' });
     } catch {
-      res.status(502).json({ error: 'Unable to resolve full track right now' });
+      res.status(502).json({ error: 'Unable to resolve full YouTube track right now' });
     }
   });
 
@@ -1198,61 +1474,23 @@ async function startServer() {
   app.get('/api/music/audio-url', async (req, res) => {
     const title = typeof req.query.title === 'string' ? req.query.title.trim().slice(0, 140) : '';
     const artist = typeof req.query.artist === 'string' ? req.query.artist.trim().slice(0, 160) : '';
-    const album = typeof req.query.album === 'string' ? req.query.album.trim().slice(0, 140) : '';
-    const saavnId = typeof req.query.saavnId === 'string' ? req.query.saavnId.trim().slice(0, 40) : '';
-    const quality = typeof req.query.quality === 'string' ? req.query.quality.trim().toLowerCase() : 'auto';
     const durationRaw = typeof req.query.duration === 'string' ? Number(req.query.duration) : 0;
     const expectedDuration = Number.isFinite(durationRaw) && durationRaw > 0 ? durationRaw : undefined;
 
-    if (!title && !saavnId) {
-      res.status(400).json({ error: 'Missing title or saavnId parameter' });
-      return;
-    }
-
-    const parts = extractTitleParts(title || saavnId);
-    const cacheKey = saavnId
-      ? `sid:${saavnId}|${quality}`
-      : `${parts.coreTitle}|${parts.editionHint}|${splitArtists(artist).slice(0, 2).join(',')}|${quality}`;
-    const hit = audioUrlCache.get(cacheKey);
-    if (hit && hit.expiresAt > Date.now()) {
-      res.json(hit.value);
+    if (!title) {
+      res.status(400).json({ error: 'Missing title parameter' });
       return;
     }
 
     try {
-      if (saavnId) {
-        const direct = await resolveAudioBySaavnId(saavnId, quality);
-        if (direct) {
-          if (audioUrlCache.size >= 300) {
-            const oldest = audioUrlCache.keys().next().value;
-            if (oldest) audioUrlCache.delete(oldest);
-          }
-          audioUrlCache.set(cacheKey, { value: direct, expiresAt: Date.now() + AUDIO_CACHE_TTL_MS });
-          res.json(direct);
-          return;
-        }
+      // JioSaavn intentionally disabled — only full-length Audius fallback when direct audio blob is needed
+      const audius = await resolveAudioViaAudiusServer(title, artist, expectedDuration);
+      if (audius) {
+        res.json(audius);
+        return;
       }
 
-      if (title) {
-        const saavn = await resolveAudioViaJioSaavn(title, artist, album, expectedDuration, quality);
-        if (saavn) {
-          if (audioUrlCache.size >= 300) {
-            const oldest = audioUrlCache.keys().next().value;
-            if (oldest) audioUrlCache.delete(oldest);
-          }
-          audioUrlCache.set(cacheKey, { value: saavn, expiresAt: Date.now() + AUDIO_CACHE_TTL_MS });
-          res.json(saavn);
-          return;
-        }
-
-        const audius = await resolveAudioViaAudiusServer(title, artist, expectedDuration);
-        if (audius) {
-          res.json(audius);
-          return;
-        }
-      }
-
-      res.status(404).json({ error: 'No downloadable full audio found for this track' });
+      res.status(404).json({ error: 'No direct downloadable full audio found for this track' });
     } catch {
       res.status(502).json({ error: 'Failed to resolve downloadable audio stream' });
     }

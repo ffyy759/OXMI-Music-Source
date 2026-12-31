@@ -70,9 +70,14 @@ export function extractSaavnId(song: MusicSong): string | undefined {
   return undefined;
 }
 
-// Bumped to v4 so stale preview/old caches are cleared automatically
-const CACHE_KEY = 'oxmi_full_track_cache_v4';
-const LEGACY_CACHE_KEYS = ['oxmi_full_track_cache_v1', 'oxmi_full_track_cache_v2', 'oxmi_full_track_cache_v3'];
+// Bumped to v5 so stale JioSaavn / preview caches are cleared automatically
+const CACHE_KEY = 'oxmi_full_track_cache_v5';
+const LEGACY_CACHE_KEYS = [
+  'oxmi_full_track_cache_v1',
+  'oxmi_full_track_cache_v2',
+  'oxmi_full_track_cache_v3',
+  'oxmi_full_track_cache_v4',
+];
 const memoryCache = new Map<string, ResolvedTrack>();
 let cacheLoaded = false;
 
@@ -204,7 +209,10 @@ function scoreClientCandidate(videoTitle: string, channelTitle: string, song: Mu
   return score;
 }
 
-async function resolveViaClientYouTubeApi(song: MusicSong): Promise<ResolvedTrack | null> {
+async function resolveViaClientYouTubeApi(
+  song: MusicSong,
+  excludeSet: Set<string> = new Set()
+): Promise<ResolvedTrack | null> {
   const apiKey = (import.meta.env.VITE_YOUTUBE_API_KEY as string | undefined)?.trim();
   if (!apiKey) return null;
   try {
@@ -215,7 +223,7 @@ async function resolveViaClientYouTubeApi(song: MusicSong): Promise<ResolvedTrac
     url.searchParams.set('type', 'video');
     url.searchParams.set('videoEmbeddable', 'true');
     url.searchParams.set('videoCategoryId', '10');
-    url.searchParams.set('maxResults', '8');
+    url.searchParams.set('maxResults', '12');
     url.searchParams.set('key', apiKey);
     const res = await fetch(url.toString());
     if (!res.ok) return null;
@@ -227,7 +235,7 @@ async function resolveViaClientYouTubeApi(song: MusicSong): Promise<ResolvedTrac
     };
 
     const scored = (data.items ?? [])
-      .filter((it) => Boolean(it.id?.videoId))
+      .filter((it) => Boolean(it.id?.videoId) && !excludeSet.has(it.id!.videoId!))
       .map((it) => ({
         videoId: it.id!.videoId!,
         title: it.snippet?.title ?? '',
@@ -237,7 +245,7 @@ async function resolveViaClientYouTubeApi(song: MusicSong): Promise<ResolvedTrac
       .sort((a, b) => b.score - a.score);
 
     if (scored.length === 0) return null;
-    const candidates: ResolvedCandidate[] = scored.slice(0, 4).map(({ videoId, title }) => ({
+    const candidates: ResolvedCandidate[] = scored.slice(0, 6).map(({ videoId, title }) => ({
       videoId,
       title,
       durationSeconds: song.durationSeconds,
@@ -280,7 +288,10 @@ async function resolveViaNativeCapacitor(song: MusicSong): Promise<ResolvedTrack
   }
 }
 
-async function resolveViaServer(song: MusicSong): Promise<ResolvedTrack | null> {
+async function resolveViaServer(
+  song: MusicSong,
+  excludeSet: Set<string> = new Set()
+): Promise<ResolvedTrack | null> {
   const base = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '').replace(/\/$/, '');
   const isCapacitorLocal =
     !base &&
@@ -297,9 +308,10 @@ async function resolveViaServer(song: MusicSong): Promise<ResolvedTrack | null> 
     });
     if (song.album) params.set('album', song.album);
     if (song.durationSeconds) params.set('duration', String(song.durationSeconds));
+    if (excludeSet.size > 0) params.set('exclude', Array.from(excludeSet).join(','));
 
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    const timeout = window.setTimeout(() => controller.abort(), 9000);
     const res = await fetch(`${base}/api/music/resolve?${params.toString()}`, {
       signal: controller.signal,
     });
@@ -314,15 +326,17 @@ async function resolveViaServer(song: MusicSong): Promise<ResolvedTrack | null> 
       candidates?: ResolvedCandidate[];
     };
     if (data.source === 'youtube' && data.videoId) {
-      const candidates =
+      const rawCandidates =
         Array.isArray(data.candidates) && data.candidates.length > 0
           ? data.candidates
           : [{ videoId: data.videoId, title: data.title, durationSeconds: data.durationSeconds }];
+      const candidates = rawCandidates.filter((c) => c.videoId && !excludeSet.has(c.videoId));
+      if (candidates.length === 0) return null;
       return {
         source: 'youtube',
-        videoId: data.videoId,
+        videoId: candidates[0].videoId,
         candidates,
-        durationSeconds: data.durationSeconds ?? song.durationSeconds,
+        durationSeconds: candidates[0].durationSeconds ?? song.durationSeconds,
       };
     }
     return null;
@@ -418,8 +432,13 @@ export async function resolveViaAudius(song: MusicSong): Promise<ResolvedTrack |
   }
 }
 
-export async function resolveYoutubeTrackCandidates(song: MusicSong): Promise<ResolvedTrack | null> {
-  if (song.youtubeVideoId) {
+export async function resolveYoutubeTrackCandidates(
+  song: MusicSong,
+  excludeIds: string[] = []
+): Promise<ResolvedTrack | null> {
+  const excludeSet = new Set(excludeIds.filter(Boolean));
+
+  if (song.youtubeVideoId && !excludeSet.has(song.youtubeVideoId)) {
     return {
       source: 'youtube',
       videoId: song.youtubeVideoId,
@@ -434,80 +453,51 @@ export async function resolveYoutubeTrackCandidates(song: MusicSong): Promise<Re
     };
   }
 
-  const clientYt = await resolveViaClientYouTubeApi(song);
+  const clientYt = await resolveViaClientYouTubeApi(song, excludeSet);
   if (clientYt) return clientYt;
 
-  const nativeYt = await resolveViaNativeCapacitor(song);
-  if (nativeYt) return nativeYt;
+  if (excludeSet.size === 0) {
+    const nativeYt = await resolveViaNativeCapacitor(song);
+    if (nativeYt) return nativeYt;
+  }
 
-  const serverYt = await resolveViaServer(song);
+  const serverYt = await resolveViaServer(song, excludeSet);
   if (serverYt) return serverYt;
 
   return null;
 }
 
 /**
- * Resolves a guaranteed FULL-LENGTH track (NEVER a 30-second preview!):
- * 1) Direct JioSaavn studio AAC/MP4 (exact saavnId or title+artist — supports EQ, tempo, pitch, offline cache, zero Error 150)
- * 2) Official YouTube full track (with multiple fallback candidates)
- * 3) Direct CORS-friendly Audius full track (>= 60s)
+ * Resolves a guaranteed FULL-LENGTH track from YouTube (NEVER JioSaavn, NEVER a 30-second preview!):
+ * 1) Official YouTube full track (exact videoId or best embeddable candidates via YouTube API / yt-search)
+ * 2) Direct CORS-friendly Audius full track (>= 60s) only if zero YouTube uploads exist
  */
 export async function resolveFullTrack(
   song: MusicSong,
   quality: 'auto' | 'high' | 'low' = 'auto'
 ): Promise<ResolvedTrack> {
   loadCache();
-  const key = `${song.id}|${quality}`;
+  const key = `${song.id}|yt|${quality}`;
   const cached = memoryCache.get(key);
-  if (cached && cached.source !== 'preview') {
-    // Do not reuse stale expiring stream URLs forever for YouTube/Audius; JioSaavn clean URLs are stable
-    if (cached.source === 'youtube' || cached.source === 'audius' || cached.source === 'jiosaavn') {
-      return cached;
-    }
+  if (cached && cached.source === 'youtube' && cached.videoId) {
+    return cached;
   }
 
-  // 1) Direct JioSaavn FULL studio audio (native Android plugin or Express server)
-  const nativeSaavn = await resolveAudioViaNativeCapacitor(song, quality);
-  if (nativeSaavn?.streamUrl) {
-    const resolved: ResolvedTrack = {
-      source: nativeSaavn.source === 'audius' ? 'audius' : 'jiosaavn',
-      streamUrl: nativeSaavn.streamUrl,
-      durationSeconds: nativeSaavn.durationSeconds ?? song.durationSeconds,
-      bitrate: nativeSaavn.bitrate,
-      thumbnailUrl: nativeSaavn.thumbnailUrl,
-    };
-    saveCache(key, resolved);
-    return resolved;
-  }
-
-  const serverSaavn = await resolveAudioViaServerApi(song, quality);
-  if (serverSaavn?.streamUrl) {
-    const resolved: ResolvedTrack = {
-      source: serverSaavn.source === 'audius' ? 'audius' : 'jiosaavn',
-      streamUrl: serverSaavn.streamUrl,
-      durationSeconds: serverSaavn.durationSeconds ?? song.durationSeconds,
-      bitrate: serverSaavn.bitrate,
-      thumbnailUrl: serverSaavn.thumbnailUrl,
-    };
-    saveCache(key, resolved);
-    return resolved;
-  }
-
-  // 2) Full-length YouTube track (exact videoId or best scored candidates)
+  // 1) Full-length YouTube track (exact videoId or scored embeddable candidates)
   const ytTrack = await resolveYoutubeTrackCandidates(song);
   if (ytTrack) {
     saveCache(key, ytTrack);
     return ytTrack;
   }
 
-  // 3) Direct CORS-friendly Audius full-track stream (>= 60s)
+  // 2) Last-resort full-length Audius stream (>= 60s) if YouTube has zero matches
   const audius = await resolveViaAudius(song);
   if (audius) {
     saveCache(key, audius);
     return audius;
   }
 
-  // Never silently return a 30-second iTunes preview!
+  // Never silently return a 30-second iTunes preview or JioSaavn track!
   return {
     source: 'preview',
     streamUrl: undefined,
@@ -652,8 +642,8 @@ async function resolveItunesPreviewBySearch(song: MusicSong): Promise<string | n
 }
 
 /**
- * Resolves real downloadable FULL-LENGTH audio bytes (JioSaavn 320/160/96kbps AAC MP4 -> Audius).
- * By default `allowPreviewFallback` is false so playback/downloads never silently downgrade to 30s previews.
+ * Resolves real downloadable FULL-LENGTH audio bytes (Audius only — JioSaavn disabled).
+ * By default `allowPreviewFallback` is false so playback/downloads never downgrade to 30s previews.
  */
 export async function resolveDownloadableAudioCandidates(
   song: MusicSong,
@@ -668,15 +658,14 @@ export async function resolveDownloadableAudioCandidates(
     candidates.push(item);
   };
 
-  // 1) Native Android Capacitor plugin (works standalone inside APK with zero backend)
-  push(await resolveAudioViaNativeCapacitor(song, quality));
+  // 1) Server Audius full-track resolver (JioSaavn disabled)
+  const serverAudio = await resolveAudioViaServerApi(song, quality);
+  if (serverAudio && serverAudio.source === 'audius') {
+    push(serverAudio);
+  }
 
-  // 2) Server JioSaavn/Audius full-track resolver (works in web & hosted APK)
-  push(await resolveAudioViaServerApi(song, quality));
-
-  // 3) Direct browser-safe Audius full-track fallback (always added as backup if primary stream fails!)
-  const hasAudius = candidates.some((c) => c.source === 'audius');
-  if (!hasAudius) {
+  // 2) Direct browser-safe Audius full-track fallback (>= 60s)
+  if (candidates.length === 0) {
     const audius = await resolveViaAudius(song);
     if (audius?.streamUrl) {
       push({
@@ -688,7 +677,7 @@ export async function resolveDownloadableAudioCandidates(
     }
   }
 
-  // 4) Optional 30s preview fallback ONLY when explicitly requested
+  // 3) Optional 30s preview fallback ONLY when explicitly requested (never default)
   if (allowPreviewFallback) {
     const previewUrl = await resolveItunesPreviewBySearch(song);
     if (previewUrl) {

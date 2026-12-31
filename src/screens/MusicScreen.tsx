@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -47,6 +47,7 @@ import {
 import { useMusic, type SaveSongResult } from '../context/MusicContext';
 import { useOxmi } from '../context/OxmiContext';
 import {
+  fetchDiscoverPage,
   fetchHomeMusicSections,
   fetchMusicSuggestions,
   parseLyrics,
@@ -272,6 +273,58 @@ export function MusicScreen() {
   const [editLocalSong, setEditLocalSong] = useState<MusicSong | null>(null);
 
   const localInputRef = useRef<HTMLInputElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const discoverSentinelRef = useRef<HTMLDivElement | null>(null);
+
+  // Endless infinite-scroll YouTube Discover feed state
+  const [discoverSongs, setDiscoverSongs] = useState<MusicSong[]>([]);
+  const [discoverLoading, setDiscoverLoading] = useState(false);
+  const [discoverError, setDiscoverError] = useState(false);
+  const [discoverTopic, setDiscoverTopic] = useState('');
+  const discoverPageRef = useRef(0);
+  const discoverLoadingRef = useRef(false);
+  const discoverSeenIdsRef = useRef<Set<string>>(new Set());
+
+  const loadMoreDiscover = useCallback(async () => {
+    if (effectiveOffline || discoverLoadingRef.current) return;
+    discoverLoadingRef.current = true;
+    setDiscoverLoading(true);
+    setDiscoverError(false);
+    try {
+      let addedCount = 0;
+      let attempts = 0;
+      let lastTopic = '';
+      const freshBatch: MusicSong[] = [];
+
+      // Retry up to 2 pages if a batch happens to contain mostly already-shown YouTube IDs
+      while (addedCount < 6 && attempts < 2) {
+        const res = await fetchDiscoverPage(discoverPageRef.current, 18);
+        discoverPageRef.current = res.nextPage;
+        if (res.topic) lastTopic = res.topic;
+        for (const s of res.songs) {
+          const key = s.youtubeVideoId || s.id;
+          if (!key || discoverSeenIdsRef.current.has(key)) continue;
+          discoverSeenIdsRef.current.add(key);
+          freshBatch.push(s);
+          addedCount += 1;
+        }
+        attempts += 1;
+        if (res.songs.length === 0) break;
+      }
+
+      if (lastTopic) setDiscoverTopic(lastTopic);
+      if (freshBatch.length > 0) {
+        setDiscoverSongs((prev) => [...prev, ...freshBatch]);
+      } else if (attempts >= 2) {
+        setDiscoverError(true);
+      }
+    } catch {
+      setDiscoverError(true);
+    } finally {
+      discoverLoadingRef.current = false;
+      setDiscoverLoading(false);
+    }
+  }, [effectiveOffline]);
 
   useEffect(() => {
     setSortMode(settings.defaultOfflineSort);
@@ -298,6 +351,41 @@ export function MusicScreen() {
       active = false;
     };
   }, [effectiveOffline]);
+
+  // Seed endless YouTube Discover feed on boot (and whenever returning online)
+  useEffect(() => {
+    if (effectiveOffline || tab !== 'discover' || submittedQuery) return;
+    if (discoverSongs.length === 0 && !discoverLoadingRef.current) {
+      void loadMoreDiscover();
+    }
+  }, [effectiveOffline, tab, submittedQuery, discoverSongs.length, loadMoreDiscover]);
+
+  // IntersectionObserver for automatic infinite scrolling on Discover
+  useEffect(() => {
+    if (effectiveOffline || tab !== 'discover' || submittedQuery) return;
+    const sentinel = discoverSentinelRef.current;
+    const root = scrollContainerRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          void loadMoreDiscover();
+        }
+      },
+      { root: root ?? null, rootMargin: '500px 0px', threshold: 0.01 }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [effectiveOffline, tab, submittedQuery, discoverSongs.length, loadMoreDiscover]);
+
+  const handleContainerScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    if (effectiveOffline || tab !== 'discover' || submittedQuery) return;
+    const el = e.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 650) {
+      void loadMoreDiscover();
+    }
+  };
 
   useEffect(() => {
     if (effectiveOffline || !query.trim() || submittedQuery) {
@@ -433,7 +521,11 @@ export function MusicScreen() {
   }
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto bg-[#F8FAFC] dark:bg-[#070A14]">
+    <div
+      ref={scrollContainerRef}
+      onScroll={handleContainerScroll}
+      className="flex h-full flex-col overflow-y-auto bg-[#F8FAFC] dark:bg-[#070A14]"
+    >
       {/* Hidden device file picker (audio + optional video like Meld) */}
       <input
         ref={localInputRef}
@@ -1195,6 +1287,80 @@ export function MusicScreen() {
                       </div>
                     </section>
                   ))
+                )}
+
+                {/* Endless Infinite-Scroll YouTube Discover Feed */}
+                {!effectiveOffline && (
+                  <section className="space-y-2.5 pt-1">
+                    <div className="flex items-center justify-between gap-2 px-0.5">
+                      <div className="min-w-0">
+                        <h2 className="flex items-center gap-1.5 font-display text-sm font-extrabold text-slate-900 dark:text-[#F8FAFC]">
+                          <Music2 className="h-4 w-4 shrink-0 text-[#7C3AED]" />
+                          Keep Discovering on YouTube
+                        </h2>
+                        {discoverTopic && (
+                          <p className="truncate text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                            {discoverSongs.length} full tracks · Latest: {discoverTopic}
+                          </p>
+                        )}
+                      </div>
+                      {discoverSongs.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => playQueue(discoverSongs, 0)}
+                          className="inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-full oxmi-brand-gradient px-3 text-[11px] font-bold text-white shadow-sm active:scale-95"
+                        >
+                          <Play className="h-3 w-3" />
+                          Play All
+                        </button>
+                      )}
+                    </div>
+
+                    {discoverSongs.length > 0 && (
+                      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#24304A] dark:bg-[#111827]">
+                        {discoverSongs.map((song, idx) => (
+                          <SongRow
+                            key={`${song.id}_${idx}`}
+                            song={song}
+                            active={currentSong?.id === song.id}
+                            playing={currentSong?.id === song.id && isPlaying}
+                            savedInfo={getSavedSong(song.id)}
+                            bordered={idx > 0}
+                            onPlay={() => playQueue(discoverSongs, idx)}
+                            onDownload={
+                              song.isLocal || isSaved(song.id)
+                                ? undefined
+                                : () => {
+                                    const res = saveSong(song);
+                                    const t = getSaveToast(res);
+                                    showToast(t.msg, t.type);
+                                  }
+                            }
+                            onMore={() => setActionSong({ song })}
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Infinite-scroll sentinel */}
+                    <div ref={discoverSentinelRef} className="flex flex-col items-center justify-center gap-2 py-5">
+                      {discoverLoading ? (
+                        <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-[#94A3B8]">
+                          <Loader2 className="h-4 w-4 animate-spin text-[#7C3AED]" />
+                          Loading more YouTube songs...
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void loadMoreDiscover()}
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-[#7C3AED] active:scale-95 dark:border-[#24304A] dark:bg-[#111827] dark:text-[#CBD5E1]"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5 text-[#7C3AED]" />
+                          {discoverError ? 'Retry loading more songs' : 'Load more YouTube songs'}
+                        </button>
+                      )}
+                    </div>
+                  </section>
                 )}
               </div>
             )}
@@ -2525,13 +2691,11 @@ export function FullPlayerModal() {
           ? 'Cached Offline'
           : playbackSource === 'youtube'
             ? 'YouTube Full'
-            : playbackSource === 'jiosaavn'
-              ? 'Full Audio (AAC)'
-              : playbackSource === 'audius'
-                ? 'Full Audio'
-                : playbackSource === 'preview'
-                  ? '30s Preview'
-                  : 'Offline';
+            : playbackSource === 'audius' || playbackSource === 'jiosaavn'
+              ? 'Full Audio'
+              : playbackSource === 'preview'
+                ? 'Unavailable'
+                : 'Offline';
 
   const sleepRemainingSec =
     sleepMode === 'minutes' && sleepEndsAt

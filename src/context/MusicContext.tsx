@@ -466,6 +466,8 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   const desiredYtVideoIdRef = useRef<string | null>(null);
   const ytCandidatesRef = useRef<ResolvedCandidate[]>([]);
   const ytCandidateIdxRef = useRef(0);
+  const failedYtIdsRef = useRef<Set<string>>(new Set());
+  const ytBackupSearchedRef = useRef(false);
   const shouldPlayRef = useRef(false);
   const ytMismatchFixCountRef = useRef(0);
   const audioFallbackTriedRef = useRef<Set<string>>(new Set());
@@ -1216,11 +1218,19 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const fallbackAfterYouTubeError = useCallback(() => {
-    const nextIdx = ytCandidateIdxRef.current + 1;
-    const candidates = ytCandidatesRef.current;
-    const desiredNow = desiredYtVideoIdRef.current;
+    const failedNow = desiredYtVideoIdRef.current;
+    if (failedNow) {
+      failedYtIdsRef.current.add(failedNow);
+    }
 
-    if (desiredNow && nextIdx < candidates.length && ytPlayerRef.current && ytReadyRef.current) {
+    // 1) Try next pre-resolved YouTube candidate that hasn't failed yet
+    const candidates = ytCandidatesRef.current;
+    let nextIdx = ytCandidateIdxRef.current + 1;
+    while (nextIdx < candidates.length && failedYtIdsRef.current.has(candidates[nextIdx].videoId)) {
+      nextIdx += 1;
+    }
+
+    if (nextIdx < candidates.length && ytPlayerRef.current && ytReadyRef.current) {
       ytCandidateIdxRef.current = nextIdx;
       const nextCand = candidates[nextIdx];
       desiredYtVideoIdRef.current = nextCand.videoId;
@@ -1232,20 +1242,59 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    setIsBuffering(false);
-    setYtVideoConfirmed(false);
+    // 2) Automatically search YouTube for alternate embeddable FULL-LENGTH uploads (audio/lyrics/Topic)
     const s = currentSongRef.current;
     const seqNow = resolveSeqRef.current;
-    if (s) {
-      void resolveDownloadableAudioCandidates(s, settingsRef.current.audioQuality, false).then((streams) => {
+    if (s && !ytBackupSearchedRef.current) {
+      ytBackupSearchedRef.current = true;
+      setIsBuffering(true);
+      void resolveYoutubeTrackCandidates(s, Array.from(failedYtIdsRef.current)).then((alt) => {
         if (seqNow !== resolveSeqRef.current) return;
-        const first = streams[0];
-        if (first?.streamUrl) {
-          playHtmlAudio(
-            first.streamUrl,
-            first.source === 'audius' ? 'audius' : 'jiosaavn',
-            first.durationSeconds ?? s.durationSeconds
-          );
+        const freshCandidates = (alt?.candidates ?? (alt?.videoId ? [{ videoId: alt.videoId, durationSeconds: alt.durationSeconds }] : []))
+          .filter((c) => c.videoId && !failedYtIdsRef.current.has(c.videoId));
+
+        if (freshCandidates.length > 0 && ytPlayerRef.current && ytReadyRef.current) {
+          ytCandidatesRef.current = freshCandidates;
+          ytCandidateIdxRef.current = 0;
+          desiredYtVideoIdRef.current = freshCandidates[0].videoId;
+          playbackSourceRef.current = 'youtube';
+          setPlaybackSource('youtube');
+          if (freshCandidates[0].durationSeconds && freshCandidates[0].durationSeconds > 30) {
+            setDurationSec(freshCandidates[0].durationSeconds);
+          }
+          loadSpecificVideoId(ytPlayerRef.current, freshCandidates[0].videoId);
+          startYtPolling();
+          return;
+        }
+
+        // 3) Last-resort full-length Audius (>= 60s) if NO embeddable YouTube upload exists (never JioSaavn, never 30s preview!)
+        void resolveViaAudius(s).then((audius) => {
+          if (seqNow !== resolveSeqRef.current) return;
+          if (audius?.streamUrl) {
+            playHtmlAudio(audius.streamUrl, 'audius', audius.durationSeconds ?? s.durationSeconds);
+            return;
+          }
+          setIsBuffering(false);
+          setYtVideoConfirmed(false);
+          desiredYtVideoIdRef.current = null;
+          playbackSourceRef.current = null;
+          setPlaybackSource(null);
+          setYoutubeVideoId(null);
+          setIsPlaying(false);
+          setError('No embeddable full YouTube version found for this track.');
+        });
+      });
+      return;
+    }
+
+    // 3) Last-resort full-length Audius (>= 60s) if backup YouTube lookup already ran
+    setIsBuffering(false);
+    setYtVideoConfirmed(false);
+    if (s) {
+      void resolveViaAudius(s).then((audius) => {
+        if (seqNow !== resolveSeqRef.current) return;
+        if (audius?.streamUrl) {
+          playHtmlAudio(audius.streamUrl, 'audius', audius.durationSeconds ?? s.durationSeconds);
           return;
         }
         desiredYtVideoIdRef.current = null;
@@ -1253,7 +1302,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         setPlaybackSource(null);
         setYoutubeVideoId(null);
         setIsPlaying(false);
-        setError('Full audio unavailable for this track right now.');
+        setError('No embeddable full YouTube version found for this track.');
       });
     } else {
       desiredYtVideoIdRef.current = null;
@@ -1472,6 +1521,8 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
       desiredYtVideoIdRef.current = null;
       ytCandidatesRef.current = [];
       ytCandidateIdxRef.current = 0;
+      failedYtIdsRef.current = new Set();
+      ytBackupSearchedRef.current = false;
       audioFallbackTriedRef.current = new Set();
       playbackSourceRef.current = null;
 
@@ -1498,13 +1549,13 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // 2) Downloaded or auto-cached FULL audio blob in IndexedDB.
-      // IMPORTANT: Never let a stale 30s preview_audio cache hijack online full-song playback!
+      // 2) Explicitly downloaded offline FULL audio blob in IndexedDB (or cached blob only when offline).
+      // Online playback always uses FULL YouTube — never hijacked by old JioSaavn or 30s preview caches!
       const offlineRec = await getOfflineAudio(song.id);
       if (seq !== resolveSeqRef.current) return;
       if (offlineRec?.blob) {
-        const isFullBlob = offlineRec.kind === 'full_audio';
-        if (isFullBlob || effectiveOfflineRef.current) {
+        const isExplicitFullDownload = offlineRec.category === 'download' && offlineRec.kind === 'full_audio';
+        if (isExplicitFullDownload || effectiveOfflineRef.current) {
           void touchOfflineAudio(song.id);
           const url = URL.createObjectURL(offlineRec.blob);
           playHtmlAudio(
@@ -1515,7 +1566,6 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
           );
           return;
         }
-        // Stale 30s preview blob while online — fall through to resolve & cache FULL audio!
       }
 
       // 3) Respect Offline Mode / No Internet — never hang trying to reach remote servers
@@ -1526,24 +1576,11 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // 4) Online FULL-LENGTH resolution (JioSaavn full AAC/MP4 -> YouTube full -> Audius full — NEVER 30s preview!)
+      // 4) Online FULL-LENGTH resolution (YouTube FULL first -> Audius full last resort — NEVER JioSaavn, NEVER 30s preview!)
       const resolved = await resolveFullTrack(song, settingsRef.current.audioQuality);
       if (seq !== resolveSeqRef.current) return;
 
-      if ((resolved.source === 'jiosaavn' || resolved.source === 'audius') && resolved.streamUrl) {
-        audioFallbackTriedRef.current.add(resolved.streamUrl);
-        playHtmlAudio(
-          resolved.streamUrl,
-          resolved.source,
-          resolved.durationSeconds ?? song.durationSeconds
-        );
-        void backgroundCacheAudio(song, resolved.streamUrl, 'full_audio');
-        if (settingsRef.current.autoCachePlayed && (resolved.thumbnailUrl || song.thumbnailUrl)) {
-          void cacheArtworkFromUrl(song.id, (resolved.thumbnailUrl || song.thumbnailUrl)!).then(() =>
-            enforceArtworkCacheLimit(settingsRef.current.maxArtworkCacheMb)
-          );
-        }
-      } else if (resolved.source === 'youtube' && resolved.videoId) {
+      if (resolved.source === 'youtube' && resolved.videoId) {
         audioFallbackTriedRef.current.add('__youtube__');
         const candidates =
           resolved.candidates && resolved.candidates.length > 0
@@ -1555,15 +1592,27 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
             enforceArtworkCacheLimit(settingsRef.current.maxArtworkCacheMb)
           );
         }
+      } else if (resolved.source === 'audius' && resolved.streamUrl) {
+        audioFallbackTriedRef.current.add(resolved.streamUrl);
+        playHtmlAudio(
+          resolved.streamUrl,
+          'audius',
+          resolved.durationSeconds ?? song.durationSeconds
+        );
+        if (settingsRef.current.autoCachePlayed && (resolved.thumbnailUrl || song.thumbnailUrl)) {
+          void cacheArtworkFromUrl(song.id, (resolved.thumbnailUrl || song.thumbnailUrl)!).then(() =>
+            enforceArtworkCacheLimit(settingsRef.current.maxArtworkCacheMb)
+          );
+        }
       } else {
         playbackSourceRef.current = 'offline';
         setPlaybackSource('offline');
         setIsBuffering(false);
         setIsPlaying(false);
-        setError('Full audio unavailable for this track right now.');
+        setError('Full YouTube audio unavailable for this track right now.');
       }
     },
-    [addRecentAndStat, backgroundCacheAudio, ensureYouTubeAndPlay, pauseAllEngines, playHtmlAudio]
+    [addRecentAndStat, ensureYouTubeAndPlay, pauseAllEngines, playHtmlAudio]
   );
 
   // Seamless full-audio fallback chain when an active HTML5 stream errors (proxy -> Audius -> YouTube full; never 30s preview!)
@@ -1575,35 +1624,24 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
 
     const tried = audioFallbackTriedRef.current;
 
-    // 1) Try CORS-safe server proxy for the same full-length URL if available
-    if (currentUrl && !currentUrl.startsWith('blob:') && !currentUrl.includes('/api/music/download-proxy')) {
+    // 1) Try CORS-safe server proxy for an Audius stream if available
+    if (
+      playbackSourceRef.current === 'audius' &&
+      currentUrl &&
+      !currentUrl.startsWith('blob:') &&
+      !currentUrl.includes('/api/music/download-proxy')
+    ) {
       const proxyUrl = getAudioDownloadProxyUrl(currentUrl);
       if (proxyUrl && !tried.has(proxyUrl)) {
         tried.add(proxyUrl);
-        playHtmlAudio(
-          proxyUrl,
-          playbackSourceRef.current === 'audius' ? 'audius' : 'jiosaavn',
-          song.durationSeconds
-        );
+        playHtmlAudio(proxyUrl, 'audius', song.durationSeconds);
         return true;
       }
     }
 
-    // 2) Async cascade: Audius full -> YouTube full candidates (never 30s preview!)
-    if (!tried.has('__audius_async__') || !tried.has('__youtube__')) {
+    // 2) Async cascade: YouTube full candidates (never JioSaavn, never 30s preview!)
+    if (!tried.has('__youtube__')) {
       void (async () => {
-        if (!tried.has('__audius_async__')) {
-          tried.add('__audius_async__');
-          const audius = await resolveViaAudius(song);
-          if (seqNow !== resolveSeqRef.current) return;
-          if (audius?.streamUrl && !tried.has(audius.streamUrl)) {
-            tried.add(audius.streamUrl);
-            playHtmlAudio(audius.streamUrl, 'audius', audius.durationSeconds ?? song.durationSeconds);
-            void backgroundCacheAudio(song, audius.streamUrl, 'full_audio');
-            return;
-          }
-        }
-
         if (!tried.has('__youtube__')) {
           tried.add('__youtube__');
           const yt = await resolveYoutubeTrackCandidates(song);
@@ -1617,17 +1655,16 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
             return;
           }
         }
-
         if (seqNow !== resolveSeqRef.current) return;
         setIsBuffering(false);
         setIsPlaying(false);
-        setError('Full audio stream unavailable for this track right now.');
+        setError('Full YouTube audio unavailable for this track right now.');
       })();
       return true;
     }
 
     return false;
-  }, [backgroundCacheAudio, ensureYouTubeAndPlay, playHtmlAudio]);
+  }, [ensureYouTubeAndPlay, playHtmlAudio]);
 
   tryFullAudioFallbackRef.current = tryFullAudioFallback;
 
@@ -1989,7 +2026,7 @@ export function MusicProvider({ children }: { children: React.ReactNode }) {
         try {
           let audioBlob: Blob | null = null;
           let assetKind: 'full_audio' | 'preview_audio' = 'full_audio';
-          let audioSource: 'jiosaavn' | 'audius' | 'preview' = 'jiosaavn';
+          let audioSource: 'jiosaavn' | 'audius' | 'preview' = 'audius';
           let resolvedThumb: string | undefined;
           let resolvedDuration: number | undefined;
 
